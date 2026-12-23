@@ -897,17 +897,6 @@ if(myId)bootApp();else if(localStorage.getItem('nava_welcomed'))showScr('scr-log
     bar.insertBefore(d,bar.firstChild);
   };
   if(myId)rndSt();
-
-  // ۳. پر کردن فضای خالی تب شماره‌گیر با لیست تماس سریع مخاطبین + دکمه‌های بزرگ و خوش‌دست
-  const tCall=document.getElementById('t-call');
-  if(tCall&&!document.getElementById('quickCallBox')){
-    const q=document.createElement('div');q.id='quickCallBox';q.className='box';
-    q.innerHTML='<b style="font-size:13px;color:var(--cyan);display:block;margin-bottom:8px">📞 تماس سریع با مخاطبین</b><div id="qcList"></div>';
-    tCall.insertBefore(q,tCall.firstChild);
-    const valid=(typeof cnts!=='undefined'?cnts:[]).filter(c=>c&&!String(c.num).startsWith('grp_')&&c.num!=='nava_bot');
-    document.getElementById('qcList').innerHTML=valid.length?valid.map(c=>'<div class="row" style="padding:9px 4px;border-bottom:1px solid var(--brd)"><div style="display:flex;align-items:center;gap:8px"><div class="wa-av" style="width:36px;height:36px;min-width:36px;margin:0;font-size:14px">'+(c.name||'ن')[0]+'</div><b>'+c.name+'</b></div><div style="display:flex;gap:6px"><button class="btn-g" style="padding:6px 10px" onclick="qCall(\''+c.num+'\',false)">📞</button><button class="btn-gr" style="padding:6px 10px" onclick="qCall(\''+c.num+'\',true)">📹</button></div></div>').join(''):'<div style="color:var(--mut);font-size:12px;text-align:center;padding:8px">مخاطبی ثبت نشده است</div>';
-  }
-
   // ۴. جمع‌شونده کردن پنل مدیریت و جایگزینی مربع ؋ با «افغانی»
   const adm=document.getElementById('adminBox'),prof=document.getElementById('t-prof');
   if(adm&&prof&&adm.style.display!=='none'&&!document.getElementById('tgAdmBtn')){
