@@ -21,6 +21,8 @@ firebase.initializeApp({
   appId: "1:259217276930:web:271427b6c8eed6a90fe71b"
 });
 
+const messaging = firebase.messaging();
+
 function showNavaBgNotif(title, body, callUrl, isCall) {
   const ringVibrate = [];
   for (let i = 0; i < (isCall ? 30 : 2); i++) ringVibrate.push(600, 300);
@@ -29,7 +31,7 @@ function showNavaBgNotif(title, body, callUrl, isCall) {
     body: body,
     icon: './icon-192.png',
     badge: './icon-192.png',
-    tag: isCall ? 'nava-incoming-call-' + Date.now() : 'nava-msg-' + Date.now(),
+    tag: isCall ? 'nava-incoming-call' : 'nava-msg-' + Date.now(),
     renotify: true,
     requireInteraction: !!isCall,
     silent: false,
@@ -41,6 +43,16 @@ function showNavaBgNotif(title, body, callUrl, isCall) {
     ] : []
   });
 }
+
+messaging.onBackgroundMessage((payload) => {
+  const n = payload.notification || {};
+  const dt = payload.data || {};
+  const title = n.title || dt.title || dt.callerName || '📞 تماس ورودی نوا (Nava)';
+  const body = n.body || dt.body || 'شما یک تماس دریافتی دارید...';
+  const callUrl = dt.url || './';
+  const isCall = title.includes('تماس') || body.includes('تماس') || dt.isVideo !== undefined;
+  return showNavaBgNotif(title, body, callUrl, isCall);
+});
 
 self.addEventListener('push', (event) => {
   let d = {};
