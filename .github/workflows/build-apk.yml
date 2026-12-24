@@ -1,4 +1,4 @@
-name: Build Nava Release AAB and APK
+name: Build Nava Final Release
 on:
   push:
     branches: [ main ]
@@ -16,23 +16,54 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '21'
-      - name: Wrap with Capacitor, Icon & Push
+      - name: Prepare Web, Icon & Push Bridge
         run: |
           mkdir -p www
           cp -r * www/ 2>/dev/null || true
           rm -rf www/.git www/.github www/www
+
+          # Inject Android Notification & Bell permission bridge into index.html
+          cat << 'JS' >> www/index.html
+          <script>
+          document.addEventListener('DOMContentLoaded', async () => {
+            try {
+              if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.PushNotifications) {
+                const Push = window.Capacitor.Plugins.PushNotifications;
+                let perm = await Push.checkPermissions();
+                if (perm.receive !== 'granted') {
+                  perm = await Push.requestPermissions();
+                }
+                if (perm.receive === 'granted') {
+                  await Push.register();
+                }
+                document.querySelectorAll('button, span, div').forEach(el => {
+                  if (el.textContent && el.textContent.trim() === '🔔') {
+                    el.style.cursor = 'pointer';
+                    el.addEventListener('click', async () => {
+                      const res = await Push.requestPermissions();
+                      alert(res.receive === 'granted' ? '✅ اعلان‌های نوا فعال است' : '⚠️ لطفاً از تنظیمات گوشی اعلان‌ها را فعال کنید');
+                    });
+                  }
+                });
+              }
+            } catch (e) { console.log(e); }
+          });
+          </script>
+          JS
+
           npm init -y
           npm install @capacitor/core @capacitor/cli @capacitor/android @capacitor/push-notifications
           npx cap init "Nava" "com.nava.connect.app" --web-dir=www
           npx cap add android
           npx cap sync android
-          
-          # Auto-set Nava icon if found in repo
-          ICON_FILE=$(find www -maxdepth 2 -iname "*icon*.png" -o -iname "*logo*.png" | head -n 1)
+
+          # Find any PNG icon/logo in repo (including subfolders) and apply to all Android mipmaps
+          ICON_FILE=$(find www -type f -iname "*.png" | head -n 1)
           if [ -n "$ICON_FILE" ]; then
             for dir in android/app/src/main/res/mipmap-*; do
-              cp "$ICON_FILE" "$dir/ic_launcher.png" 2>/dev/null || true
-              cp "$ICON_FILE" "$dir/ic_launcher_round.png" 2>/dev/null || true
+              rm -f "$dir"/*.webp "$dir"/*.xml 2>/dev/null || true
+              cp "$ICON_FILE" "$dir/ic_launcher.png"
+              cp "$ICON_FILE" "$dir/ic_launcher_round.png"
             done
           fi
 
@@ -66,7 +97,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Nava-GooglePlay-Ready
+          name: Nava-Final-Release
           path: |
             android/app/build/outputs/bundle/release/app-release.aab
             android/app/build/outputs/apk/release/app-release.apk
