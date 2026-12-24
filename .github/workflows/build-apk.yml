@@ -1,4 +1,4 @@
-name: Build Nava APK
+name: Build Nava Release AAB and APK
 on:
   push:
     branches: [ main ]
@@ -16,22 +16,58 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '21'
-      - name: Wrap with Capacitor
+      - name: Wrap with Capacitor, Icon & Push
         run: |
           mkdir -p www
           cp -r * www/ 2>/dev/null || true
           rm -rf www/.git www/.github www/www
           npm init -y
-          npm install @capacitor/core @capacitor/cli @capacitor/android
-          npx cap init "Nava" "com.nava.connect.app2" --web-dir=www
+          npm install @capacitor/core @capacitor/cli @capacitor/android @capacitor/push-notifications
+          npx cap init "Nava" "com.nava.connect.app" --web-dir=www
           npx cap add android
           npx cap sync android
-      - name: Build Debug APK
+          
+          # Auto-set Nava icon if found in repo
+          ICON_FILE=$(find www -maxdepth 2 -iname "*icon*.png" -o -iname "*logo*.png" | head -n 1)
+          if [ -n "$ICON_FILE" ]; then
+            for dir in android/app/src/main/res/mipmap-*; do
+              cp "$ICON_FILE" "$dir/ic_launcher.png" 2>/dev/null || true
+              cp "$ICON_FILE" "$dir/ic_launcher_round.png" 2>/dev/null || true
+            done
+          fi
+
+          # Generate Release Keystore
+          keytool -genkey -v -keystore android/app/nava-release.jks -keyalg RSA -keysize 2048 -validity 10000 -alias nava -storepass Nava2026! -keypass Nava2026! -dname "CN=Nava, OU=Dev, O=Nava, L=Kabul, S=Kabul, C=AF"
+
+          # Configure signing in build.gradle
+          cat << 'GRADLE' >> android/app/build.gradle
+          android {
+              signingConfigs {
+                  release {
+                      storeFile file('nava-release.jks')
+                      storePassword 'Nava2026!'
+                      keyAlias 'nava'
+                      keyPassword 'Nava2026!'
+                  }
+              }
+              buildTypes {
+                  release {
+                      signingConfig signingConfigs.release
+                  }
+              }
+          }
+          GRADLE
+
+      - name: Build Signed AAB & APK
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew bundleRelease assembleRelease
+
       - uses: actions/upload-artifact@v4
         with:
-          name: Nava-Real-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: Nava-GooglePlay-Ready
+          path: |
+            android/app/build/outputs/bundle/release/app-release.aab
+            android/app/build/outputs/apk/release/app-release.apk
+            android/app/nava-release.jks
