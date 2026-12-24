@@ -1798,6 +1798,105 @@ async function exportCardImg(mode) {
   }, 1200);
 })();
 </script>
+<!-- === اصلاح نهایی پروفایل و زنگ تماس پس‌زمینه نوا === -->
+<style>
+  .nava-prof-header {
+    display: flex !important;
+    align-items: center !important;
+    gap: 14px !important;
+    padding-bottom: 14px !important;
+    border-bottom: 1px solid var(--brd) !important;
+  }
+  .nava-prof-av {
+    width: 74px !important;
+    height: 74px !important;
+    min-width: 74px !important;
+    border-radius: 50% !important;
+    border: 2.5px solid var(--cyan) !important;
+    background: var(--elev) !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    font-size: 30px !important;
+    overflow: hidden !important;
+    cursor: pointer !important;
+  }
+  .nava-prof-actions {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr !important;
+    gap: 8px !important;
+    margin-top: 12px !important;
+    margin-bottom: 14px !important;
+  }
+  .nava-prof-actions button {
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 9px 8px !important;
+    font-size: 12px !important;
+    border-radius: 14px !important;
+  }
+</style>
+
+<script>
+(function(){
+  const _origSendPush = window.sendWakePush;
+  window.sendWakePush = async function(targetId, title, body, isCall) {
+    if (_origSendPush) {
+      try { _origSendPush.apply(this, arguments); } catch(e) {}
+    }
+    const tid = cleanId(targetId);
+    if (!tid || tid === cleanId(myId) || tid === 'nava_bot') return;
+
+    try {
+      const tokRes = await fetch(DB + '/users/' + tid + '/fcmToken.json');
+      const targetTok = await tokRes.json();
+      if (targetTok) {
+        fetch('https://broad-lake-506a.nava-connect-app' + '.workers.dev', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            token: targetTok,
+            callerName: myName || 'کاربر نوا',
+            callerId: myId,
+            title: title,
+            body: body,
+            isVideo: title.includes('تصویری')
+          })
+        }).catch(() => {});
+      }
+    } catch (e) {}
+  };
+
+  setTimeout(() => {
+    const av = document.getElementById('profAvBox');
+    const nm = document.getElementById('myNameTxt');
+    const idEl = document.getElementById('myId');
+    if (av && nm && idEl) {
+      const card = av.closest('.box');
+      if (card && !card.querySelector('.nava-prof-header')) {
+        const hdr = document.createElement('div');
+        hdr.className = 'nava-prof-header';
+        av.className = 'nava-prof-av';
+        const info = document.createElement('div');
+        info.style.flex = '1';
+        info.appendChild(nm);
+        info.appendChild(idEl);
+        hdr.appendChild(av);
+        hdr.appendChild(info);
+
+        const acts = document.createElement('div');
+        acts.className = 'nava-prof-actions';
+        card.querySelectorAll('button').forEach(b => {
+          if (!b.classList.contains('btn-f')) acts.appendChild(b);
+        });
+
+        card.insertBefore(acts, card.firstChild);
+        card.insertBefore(hdr, card.firstChild);
+      }
+    }
+  }, 1500);
+})();
+</script>
 
 </body
 </html>
