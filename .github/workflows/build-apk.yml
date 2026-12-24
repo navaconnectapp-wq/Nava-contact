@@ -1,74 +1,24 @@
-name: Build Nava Clean Release
+name: Setup Assetlinks Automatically
 on:
   push:
     branches: [ main ]
   workflow_dispatch:
 
 jobs:
-  build:
+  assetlinks:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-      - uses: actions/setup-java@v4
-        with:
-          distribution: 'temurin'
-          java-version: '21'
-      - name: Prepare Web, Icon & Permissions
+      - name: Extract assetlinks.json from ZIP
         run: |
-          mkdir -p www
-          cp -r * www/ 2>/dev/null || true
-          rm -rf www/.git www/.github www/www
-
-          npm init -y
-          npm install @capacitor/core @capacitor/cli @capacitor/android
-          npx cap init "Nava" "com.nava.connect.app" --web-dir=www
-          npx cap add android
-          npx cap sync android
-
-          sed -i 's|<application|<uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>\n    <application|' android/app/src/main/AndroidManifest.xml
-
-          ICON_FILE=$(find www -type f -iname "*.png" | head -n 1)
-          if [ -n "$ICON_FILE" ]; then
-            for dir in android/app/src/main/res/mipmap-*; do
-              rm -f "$dir"/*.webp "$dir"/*.xml 2>/dev/null || true
-              cp "$ICON_FILE" "$dir/ic_launcher.png"
-              cp "$ICON_FILE" "$dir/ic_launcher_round.png"
-            done
-          fi
-
-          keytool -genkey -v -keystore android/app/nava-release.jks -keyalg RSA -keysize 2048 -validity 10000 -alias nava -storepass Nava2026! -keypass Nava2026! -dname "CN=Nava, OU=Dev, O=Nava, L=Kabul, S=Kabul, C=AF"
-
-          cat << 'GRADLE' >> android/app/build.gradle
-          android {
-              signingConfigs {
-                  release {
-                      storeFile file('nava-release.jks')
-                      storePassword 'Nava2026!'
-                      keyAlias 'nava'
-                      keyPassword 'Nava2026!'
-                  }
-              }
-              buildTypes {
-                  release {
-                      signingConfig signingConfigs.release
-                  }
-              }
-          }
-          GRADLE
-
-      - name: Build Signed AAB & APK
-        run: |
-          cd android
-          chmod +x gradlew
-          ./gradlew bundleRelease assembleRelease
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Nava-Clean-Release
-          path: |
-            android/app/build/outputs/bundle/release/app-release.aab
-            android/app/build/outputs/apk/release/app-release.apk
-            android/app/nava-release.jks
+          mkdir -p temp_pkg .well-known
+          unzip -o "Nava - Google Play package*.zip" -d temp_pkg
+          cp temp_pkg/assetlinks.json .well-known/assetlinks.json
+          rm -rf temp_pkg "Nava - Google Play package"*.zip
+          git config user.name "github-actions"
+          git config user.email "github-actions@github.com"
+          git add -A
+          git commit -m "Add .well-known/assetlinks.json automatically" || true
+          git push
