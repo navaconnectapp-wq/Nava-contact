@@ -1,4 +1,4 @@
-name: Build Nava Final Release
+name: Build Nava Clean Release
 on:
   push:
     branches: [ main ]
@@ -16,48 +16,22 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '21'
-      - name: Prepare Web, Icon & Push Bridge
+      - name: Prepare Web, Icon & Permissions
         run: |
           mkdir -p www
           cp -r * www/ 2>/dev/null || true
           rm -rf www/.git www/.github www/www
 
-          # Inject Android Notification & Bell permission bridge into index.html
-          cat << 'JS' >> www/index.html
-          <script>
-          document.addEventListener('DOMContentLoaded', async () => {
-            try {
-              if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.PushNotifications) {
-                const Push = window.Capacitor.Plugins.PushNotifications;
-                let perm = await Push.checkPermissions();
-                if (perm.receive !== 'granted') {
-                  perm = await Push.requestPermissions();
-                }
-                if (perm.receive === 'granted') {
-                  await Push.register();
-                }
-                document.querySelectorAll('button, span, div').forEach(el => {
-                  if (el.textContent && el.textContent.trim() === '🔔') {
-                    el.style.cursor = 'pointer';
-                    el.addEventListener('click', async () => {
-                      const res = await Push.requestPermissions();
-                      alert(res.receive === 'granted' ? '✅ اعلان‌های نوا فعال است' : '⚠️ لطفاً از تنظیمات گوشی اعلان‌ها را فعال کنید');
-                    });
-                  }
-                });
-              }
-            } catch (e) { console.log(e); }
-          });
-          </script>
-          JS
-
           npm init -y
-          npm install @capacitor/core @capacitor/cli @capacitor/android @capacitor/push-notifications
+          npm install @capacitor/core @capacitor/cli @capacitor/android
           npx cap init "Nava" "com.nava.connect.app" --web-dir=www
           npx cap add android
           npx cap sync android
 
-          # Find any PNG icon/logo in repo (including subfolders) and apply to all Android mipmaps
+          # Add Android Notification Permission safely without Firebase crash
+          sed -i 's|<application|<uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>\n    <application|' android/app/src/main/AndroidManifest.xml
+
+          # Apply Nava icon safely
           ICON_FILE=$(find www -type f -iname "*.png" | head -n 1)
           if [ -n "$ICON_FILE" ]; then
             for dir in android/app/src/main/res/mipmap-*; do
@@ -97,7 +71,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Nava-Final-Release
+          name: Nava-Clean-Release
           path: |
             android/app/build/outputs/bundle/release/app-release.aab
             android/app/build/outputs/apk/release/app-release.apk
