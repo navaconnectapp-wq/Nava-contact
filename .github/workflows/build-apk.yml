@@ -28,10 +28,8 @@ jobs:
           npx cap add android
           npx cap sync android
 
-          # Add Android Notification Permission safely without Firebase crash
           sed -i 's|<application|<uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>\n    <application|' android/app/src/main/AndroidManifest.xml
 
-          # Apply Nava icon safely
           ICON_FILE=$(find www -type f -iname "*.png" | head -n 1)
           if [ -n "$ICON_FILE" ]; then
             for dir in android/app/src/main/res/mipmap-*; do
@@ -41,10 +39,8 @@ jobs:
             done
           fi
 
-          # Generate Release Keystore
           keytool -genkey -v -keystore android/app/nava-release.jks -keyalg RSA -keysize 2048 -validity 10000 -alias nava -storepass Nava2026! -keypass Nava2026! -dname "CN=Nava, OU=Dev, O=Nava, L=Kabul, S=Kabul, C=AF"
 
-          # Configure signing in build.gradle
           cat << 'GRADLE' >> android/app/build.gradle
           android {
               signingConfigs {
