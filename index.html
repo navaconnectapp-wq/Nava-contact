@@ -2127,75 +2127,121 @@ async function exportCardImg(mode) {
   setInterval(drawCallHistory, 1200);
 })();
 </script>
-<!-- === فیلتر مستقیم استوری‌ها از ورودی دیتابیس فایربیس === -->
+<!-- === ماژول نهایی استوری خصوصی (فقط مخاطبین) + دکمه حذف استوری === -->
 <script>
-(function initFirebaseStoryInterceptor() {
-  function getMyAllowedSet() {
-    const s = new Set();
-    if (typeof myId !== 'undefined' && myId) s.add(cleanId(myId));
+(function initExactNavaStories() {
+  function getMyContactNums() {
+    const set = new Set();
+    if (typeof myId !== 'undefined' && myId) set.add(cleanId(myId));
     if (typeof cnts !== 'undefined' && Array.isArray(cnts)) {
       cnts.forEach(c => {
         if (c && c.num && !String(c.num).startsWith('grp_') && c.num !== 'nava_bot') {
-          s.add(cleanId(c.num));
+          set.add(cleanId(c.num));
         }
       });
     }
-    return s;
+    return set;
   }
 
-  const _origPush = firebase.database.Reference.prototype.push;
-  firebase.database.Reference.prototype.push = function(val, onComplete) {
-    if (this.toString().toLowerCase().includes('stor') && val && typeof val === 'object') {
-      val.allowedContacts = Array.from(getMyAllowedSet());
+  window.addSt = async function() {
+    const txt = document.getElementById('stInp').value.trim();
+        const f = document.getElementById('stImg').files[0];
+
+    if (!txt && !f) return alert('متن، عکس یا ویدیو را انتخاب کنید');
+    let img = '', type = 'text';
+    if (f) {
+      if (f.type.startsWith('video/')) {
+        if (f.size > 6 * 1024 * 1024) return alert('حجم ویدیو حداکثر ۶ مگابایت باشد');
+        type = 'video';
+        img = await new Promise(r => {
+          const fr = new FileReader();
+          fr.onload = e => r(e.target.result);
+          fr.readAsDataURL(f);
+        });
+      } else {
+        type = 'image';
+        img = await compImg(f, 600, 0.55);
+      }
     }
-    return _origPush.call(this, val, onComplete);
+    const allowed = Array.from(getMyContactNums());
+    await dbPush('stories', { from: myId, name: myName, img, type, txt, likes: 0, t: Date.now(), allowed });
+    document.getElementById('stInp').value = '';
+    document.getElementById('stImg').value = '';
+    document.getElementById('stPost').style.display = 'none';
+    rndSt();
   };
 
-  const _origOn = firebase.database.Query.prototype.on;
-  firebase.database.Query.prototype.on = function(eventType, callback, cancelCallback, context) {
-    if (this.toString().toLowerCase().includes('stor') && typeof callback === 'function') {
-      const wrappedCb = function(snap, prevKey) {
-        const myClean = (typeof myId !== 'undefined') ? cleanId(myId) : '';
-        const mySet = getMyAllowedSet();
-        const rawVal = snap.val();
+  window.rndSt = async function() {
+    const bar = document.getElementById('stBar');
+    if (!bar) return;
+    let h = '<div class="st-cir" onclick="document.getElementById(\'stPost\').style.display=\'flex\'"><div class="st-ring add">+</div><div class="st-lbl">وضعیت من</div></div>';
+    const data = await dbGet('stories');
+    const now = Date.now();
+    const groups = {};
+    const myClean = cleanId(myId);
+    const myContacts = getMyContactNums();
+    if (data) {
+      for (const [id, s] of Object.entries(data)) {
+        if (!s || !s.t) continue;
+        if (now - s.t > 86400000) { dbDel('stories/' + id); continue; }
+        const uid = cleanId(s.from || 'u');
 
-        const isAllowedStory = (item) => {
-          if (!item || typeof item !== 'object') return false;
-          const author = cleanId(item.num || item.phone || item.uid || item.from || item.sender || item.user || item.id || '');
-          if (!author || author === myClean) return true;
-          if (!mySet.has(author)) return false;
-          if (Array.isArray(item.allowedContacts) && !item.allowedContacts.includes(myClean)) return false;
-          return true;
-        };
-
-        if (eventType !== 'value') {
-          if (!isAllowedStory(rawVal)) return;
-          return callback.call(this, snap, prevKey);
+        if (uid !== myClean) {
+          if (!myContacts.has(uid)) continue;
+          if (Array.isArray(s.allowed) && !s.allowed.includes(myClean)) continue;
         }
 
-        if (rawVal && typeof rawVal === 'object') {
-          const filteredObj = Array.isArray(rawVal) ? [] : {};
-          Object.keys(rawVal).forEach(k => {
-            if (isAllowedStory(rawVal[k])) {
-              if (Array.isArray(filteredObj)) filteredObj.push(rawVal[k]);
-              else filteredObj[k] = rawVal[k];
-            }
-          });
-          const fakeSnap = Object.create(snap);
-          fakeSnap.val = () => filteredObj;
-          fakeSnap.forEach = (fn) => {
-            Object.keys(filteredObj).forEach(k => {
-              fn({ key: k, val: () => filteredObj[k] });
-            });
-          };
-          return callback.call(this, fakeSnap, prevKey);
-        }
-        return callback.call(this, snap, prevKey);
-      };
-      return _origOn.call(this, eventType, wrappedCb, cancelCallback, context);
+        const localContact = cnts.find(c => cleanId(c.num) === uid);
+        const dispName = (uid === myClean) ? 'وضعیت‌های من' : (localContact ? localContact.name : (s.name || uid));
+        if (!groups[uid]) groups[uid] = { uid, name: dispName, items: [] };
+        groups[uid].items.push({ id, ...s });
+      }
     }
-    return _origOn.call(this, eventType, callback, cancelCallback, context);
+    Object.values(groups).forEach(g => g.items.sort((a, b) => a.t - b.t));
+    stGroups = groups;
+
+    Object.values(groups).forEach(g => {
+      const last = g.items[g.items.length - 1];
+      const thumb = (last.type !== 'video' && last.img) ? last.img : (avatarsMap[g.uid] || '');
+      const av = thumb ? '<img class="st-img" src="' + thumb + '">' : '<div class="st-av">' + (last.type === 'video' ? '🎬' : g.name[0]) + '</div>';
+      h += '<div class="st-cir" onclick="openStSeq(\'' + g.uid + '\')"><div class="st-ring">' + av + '</div><div class="st-lbl">' + g.name + '</div></div>';
+    });
+    bar.innerHTML = h;
   };
+
+  window.deleteCurrentStory = async function() {
+    if (!curSt || !curSt.id) return;
+    if (!confirm('این استوری برای همیشه حذف شود؟')) return;
+    clearTimeout(stTimer);
+    await dbDel('stories/' + curSt.id);
+    closeSt();
+    await rndSt();
+    alert('✅ استوری حذف شد');
+  };
+
+  const _origPlaySt = window.playStSlide;
+  window.playStSlide = async function(i) {
+    await _origPlaySt.apply(this, arguments);
+    const hdrEl = document.getElementById('stVFrom');
+    if (!hdrEl || !curSt) return;
+    let delBtn = document.getElementById('navaDelStoryBtn');
+    if (cleanId(curSt.from) === cleanId(myId)) {
+      if (!delBtn) {
+        delBtn = document.createElement('button');
+        delBtn.id = 'navaDelStoryBtn';
+        delBtn.type = 'button';
+        delBtn.style.cssText = 'background:#ef4444;color:#fff;padding:4px 10px;border-radius:10px;font-size:11px;font-weight:bold;margin-right:8px;cursor:pointer;';
+        delBtn.textContent = '🗑️ حذف';
+        delBtn.onclick = (e) => { e.stopPropagation(); window.deleteCurrentStory(); };
+        hdrEl.parentElement.insertBefore(delBtn, hdrEl.nextSibling);
+      }
+      delBtn.style.display = 'inline-block';
+    } else if (delBtn) {
+      delBtn.style.display = 'none';
+    }
+  };
+
+  if (typeof rndSt === 'function') rndSt();
 })();
 </script>
 
