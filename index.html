@@ -2127,10 +2127,10 @@ async function exportCardImg(mode) {
   setInterval(drawCallHistory, 1200);
 })();
 </script>
-<!-- === ماژول ۱۰۰٪ قطعی خصوصی‌سازی استوری‌ها از ریشه داده === -->
+<!-- === فیلتر مستقیم استوری‌ها از ورودی دیتابیس فایربیس === -->
 <script>
-(function initStrictStoryFilter() {
-  function getAllowedContacts() {
+(function initFirebaseStoryInterceptor() {
+  function getMyAllowedSet() {
     const s = new Set();
     if (typeof myId !== 'undefined' && myId) s.add(cleanId(myId));
     if (typeof cnts !== 'undefined' && Array.isArray(cnts)) {
@@ -2143,36 +2143,63 @@ async function exportCardImg(mode) {
     return s;
   }
 
-  // ۱. هنگام آپلود استوری جدید، لیست مخاطبین مجاز را ثبت کن
+  // ۱. هنگام ارسال استوری جدید، لیست مخاطبین من را ضمیمه کن
   const _origPush = firebase.database.Reference.prototype.push;
   firebase.database.Reference.prototype.push = function(val, onComplete) {
-    if (this.toString().includes('stories') && val && typeof val === 'object') {
-      val.allowedContacts = Array.from(getAllowedContacts());
+    if (this.toString().toLowerCase().includes('stor') && val && typeof val === 'object') {
+      val.allowedContacts = Array.from(getMyAllowedSet());
     }
     return _origPush.call(this, val, onComplete);
   };
 
-  // ۲. فیلتر مستقیم داده‌های استوری قبل از رسم روی صفحه
-  setInterval(() => {
-    if (typeof allStories === 'undefined' || !Array.isArray(allStories)) return;
-    const myClean = (typeof myId !== 'undefined') ? cleanId(myId) : '';
-    const mySet = getAllowedContacts();
-    const beforeLen = allStories.length;
+  // ۲. رهگیری لحظه‌ای داده‌های استوری هنگام دریافت از فایربیس
+  const _origOn = firebase.database.Query.prototype.on;
+  firebase.database.Query.prototype.on = function(eventType, callback, cancelCallback, context) {
+    if (this.toString().toLowerCase().includes('stor') && typeof callback === 'function') {
+      const wrappedCb = function(snap, prevKey) {
+        const myClean = (typeof myId !== 'undefined') ? cleanId(myId) : '';
+        const mySet = getMyAllowedSet();
+        const rawVal = snap.val();
 
-    allStories = allStories.filter(st => {
-      const author = cleanId(st.num || st.phone || st.uid || st.from || st.sender || st.id || '');
-      if (!author || author === myClean) return true;
-      // اگر شماره نویسنده در لیست چت‌ها/مخاطبین من نیست، حذفش کن
-      if (!mySet.has(author)) return false;
-      // اگر لیست مجاز دارد و من در آن نیستم، حذفش کن
-      if (Array.isArray(st.allowedContacts) && !st.allowedContacts.includes(myClean)) return false;
-      return true;
-    });
+        const isAllowedStory = (item) => {
+          if (!item || typeof item !== 'object') return false;
+          const author = cleanId(item.num || item.phone || item.uid || item.from || item.sender || item.user || item.id || '');
+          if (!author || author === myClean) return true;
+          if (!mySet.has(author)) return false;
+          if (Array.isArray(item.allowedContacts) && !item.allowedContacts.includes(myClean)) return false;
+          return true;
+        };
 
-    if (allStories.length !== beforeLen && typeof renderStories === 'function') {
-      renderStories();
+        // اگر تک‌استوری بود (child_added)
+        if (eventType !== 'value') {
+          if (!isAllowedStory(rawVal)) return;
+          return callback.call(this, snap, prevKey);
+        }
+
+        // اگر کل لیست استوری‌ها بود (value)
+        if (rawVal && typeof rawVal === 'object') {
+          const filteredObj = Array.isArray(rawVal) ? [] : {};
+          Object.keys(rawVal).forEach(k => {
+            if (isAllowedStory(rawVal[k])) {
+              if (Array.isArray(filteredObj)) filteredObj.push(rawVal[k]);
+              else filteredObj[k] = rawVal[k];
+            }
+          });
+          const fakeSnap = Object.create(snap);
+          fakeSnap.val = () => filteredObj;
+          fakeSnap.forEach = (fn) => {
+            Object.keys(filteredObj).forEach(k => {
+              fn({ key: k, val: () => filteredObj[k] });
+            });
+          };
+          return callback.call(this, fakeSnap, prevKey);
+        }
+        return callback.call(this, snap, prevKey);
+      };
+      return _origOn.call(this, eventType, wrappedCb, cancelCallback, context);
     }
-  }, 500);
+    return _origOn.call(this, eventType, callback, cancelCallback, context);
+  };
 })();
 </script>
 
