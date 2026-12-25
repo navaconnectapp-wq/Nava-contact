@@ -2127,58 +2127,69 @@ async function exportCardImg(mode) {
   setInterval(drawCallHistory, 1200);
 })();
 </script>
-<!-- === ماژول خصوصی‌سازی استوری‌ها (فقط برای مخاطبین ذخیره‌شده) === -->
+<!-- === ماژول قطعی خصوصی‌سازی استوری‌ها (فقط مخاطبین دوطرفه) === -->
 <script>
-(function initPrivateStoriesOnly() {
-  function getAllowedSet() {
-    const set = new Set();
-    if (typeof myId !== 'undefined' && myId) set.add(cleanId(myId));
+(function initExactPrivateStories() {
+  function getMyContactsSet() {
+    const s = new Set();
+    if (typeof myId !== 'undefined' && myId) s.add(cleanId(myId));
     if (typeof cnts !== 'undefined' && Array.isArray(cnts)) {
       cnts.forEach(c => {
         if (c && c.num && !String(c.num).startsWith('grp_') && c.num !== 'nava_bot') {
-          set.add(cleanId(c.num));
+          s.add(cleanId(c.num));
         }
       });
     }
-    return set;
+    return s;
   }
 
-  // ۱. هنگام آپلود استوری جدید، لیست شماره‌های مجاز (مخاطبین من) را ضمیمه کن
+  // ۱. هنگام ارسال استوری به فایربیس، لیست مخاطبین مجاز را ثبت کن
   const _origPush = firebase.database.Reference.prototype.push;
   firebase.database.Reference.prototype.push = function(val, onComplete) {
-    if (this.toString().includes('nava_stories') && val && typeof val === 'object') {
-      val.allowedContacts = Array.from(getAllowedSet());
+    if (this.toString().includes('stories') && val && typeof val === 'object') {
+      val.allowedContacts = Array.from(getMyContactsSet());
     }
     return _origPush.call(this, val, onComplete);
   };
 
-  // ۲. هنگام نمایش استوری‌ها، فقط استوری مخاطبین را نشان بده و غریبه‌ها را مخفی کن
+  // ۲. پنهان کردن هر استوری که در مخاطبین من نیست یا مرا در لیستش ندارد
   setInterval(() => {
     const row = document.getElementById('storiesRow');
-    if (!row || typeof allStories === 'undefined' || !Array.isArray(allStories)) return;
+    if (!row) return;
     const myClean = (typeof myId !== 'undefined') ? cleanId(myId) : '';
-    const myContacts = getAllowedSet();
+    const mySet = getMyContactsSet();
 
-    row.querySelectorAll('.story-item').forEach(el => {
-      if (el.id === 'myStoryBtn') return;
-      const onClickStr = el.getAttribute('onclick') || '';
-      const match = onClickStr.match(/openStory\(['"]([^'"]+)['"]\)/);
-      if (!match) return;
-      const authorId = cleanId(match[1]);
+    Array.from(row.children).forEach(el => {
+      if (el.id === 'myStoryBtn' || el.textContent.includes('پروفایل من') || el.textContent.includes('وضعیت من')) return;
+      const html = el.outerHTML || '';
+      const numMatch = html.match(/['"]([0-9]{5,15})['"]/);
+      if (!numMatch) return;
+      const authorClean = cleanId(numMatch[1]);
+      if (authorClean === myClean) return;
 
-      // بررسی اینکه آیا من این شخص را در مخاطبین دارم؟
-      const iHaveHim = myContacts.has(authorId);
-      // بررسی اینکه آیا او هم مرا در لیست مجاز استوری‌اش قرار داده؟
-      const authorStories = allStories.filter(s => cleanId(s.uid || s.from || s.id) === authorId);
-      const heAllowsMe = authorStories.some(s => !Array.isArray(s.allowedContacts) || s.allowedContacts.includes(myClean));
-
-      if (!iHaveHim || !heAllowsMe) {
-        el.style.display = 'none';
-      } else {
-        el.style.display = '';
+      // اگر من شماره او را در لیست چت‌ها/مخاطبین خودم ندارم، مخفی کن
+      if (!mySet.has(authorClean)) {
+        el.style.setProperty('display', 'none', 'important');
+        return;
       }
+
+      // اگر او هم لیست مجاز گذاشته و من در آن نیستم، مخفی کن
+      if (typeof allStories !== 'undefined' && Array.isArray(allStories)) {
+        const hisStories = allStories.filter(st => {
+          const sid = cleanId(st.num || st.phone || st.uid || st.from || st.id || '');
+          return sid === authorClean;
+        });
+        if (hisStories.length > 0) {
+          const allowed = hisStories.some(st => !Array.isArray(st.allowedContacts) || st.allowedContacts.includes(myClean));
+          if (!allowed) {
+            el.style.setProperty('display', 'none', 'important');
+            return;
+          }
+        }
+      }
+      el.style.display = '';
     });
-  }, 600);
+  }, 400);
 })();
 </script>
 
