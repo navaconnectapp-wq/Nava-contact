@@ -2127,6 +2127,60 @@ async function exportCardImg(mode) {
   setInterval(drawCallHistory, 1200);
 })();
 </script>
+<!-- === ماژول خصوصی‌سازی استوری‌ها (فقط برای مخاطبین ذخیره‌شده) === -->
+<script>
+(function initPrivateStoriesOnly() {
+  function getAllowedSet() {
+    const set = new Set();
+    if (typeof myId !== 'undefined' && myId) set.add(cleanId(myId));
+    if (typeof cnts !== 'undefined' && Array.isArray(cnts)) {
+      cnts.forEach(c => {
+        if (c && c.num && !String(c.num).startsWith('grp_') && c.num !== 'nava_bot') {
+          set.add(cleanId(c.num));
+        }
+      });
+    }
+    return set;
+  }
+
+  // ۱. هنگام آپلود استوری جدید، لیست شماره‌های مجاز (مخاطبین من) را ضمیمه کن
+  const _origPush = firebase.database.Reference.prototype.push;
+  firebase.database.Reference.prototype.push = function(val, onComplete) {
+    if (this.toString().includes('nava_stories') && val && typeof val === 'object') {
+      val.allowedContacts = Array.from(getAllowedSet());
+    }
+    return _origPush.call(this, val, onComplete);
+  };
+
+  // ۲. هنگام نمایش استوری‌ها، فقط استوری مخاطبین را نشان بده و غریبه‌ها را مخفی کن
+  setInterval(() => {
+    const row = document.getElementById('storiesRow');
+    if (!row || typeof allStories === 'undefined' || !Array.isArray(allStories)) return;
+    const myClean = (typeof myId !== 'undefined') ? cleanId(myId) : '';
+    const myContacts = getAllowedSet();
+
+    row.querySelectorAll('.story-item').forEach(el => {
+      if (el.id === 'myStoryBtn') return;
+      const onClickStr = el.getAttribute('onclick') || '';
+      const match = onClickStr.match(/openStory\(['"]([^'"]+)['"]\)/);
+      if (!match) return;
+      const authorId = cleanId(match[1]);
+
+      // بررسی اینکه آیا من این شخص را در مخاطبین دارم؟
+      const iHaveHim = myContacts.has(authorId);
+      // بررسی اینکه آیا او هم مرا در لیست مجاز استوری‌اش قرار داده؟
+      const authorStories = allStories.filter(s => cleanId(s.uid || s.from || s.id) === authorId);
+      const heAllowsMe = authorStories.some(s => !Array.isArray(s.allowedContacts) || s.allowedContacts.includes(myClean));
+
+      if (!iHaveHim || !heAllowsMe) {
+        el.style.display = 'none';
+      } else {
+        el.style.display = '';
+      }
+    });
+  }, 600);
+})();
+</script>
 
 </body
 </html>
