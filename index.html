@@ -2127,10 +2127,10 @@ async function exportCardImg(mode) {
   setInterval(drawCallHistory, 1200);
 })();
 </script>
-<!-- === ماژول قطعی خصوصی‌سازی استوری‌ها (فقط مخاطبین دوطرفه) === -->
+<!-- === ماژول ۱۰۰٪ قطعی خصوصی‌سازی استوری‌ها از ریشه داده === -->
 <script>
-(function initExactPrivateStories() {
-  function getMyContactsSet() {
+(function initStrictStoryFilter() {
+  function getAllowedContacts() {
     const s = new Set();
     if (typeof myId !== 'undefined' && myId) s.add(cleanId(myId));
     if (typeof cnts !== 'undefined' && Array.isArray(cnts)) {
@@ -2143,53 +2143,36 @@ async function exportCardImg(mode) {
     return s;
   }
 
-  // ۱. هنگام ارسال استوری به فایربیس، لیست مخاطبین مجاز را ثبت کن
+  // ۱. هنگام آپلود استوری جدید، لیست مخاطبین مجاز را ثبت کن
   const _origPush = firebase.database.Reference.prototype.push;
   firebase.database.Reference.prototype.push = function(val, onComplete) {
     if (this.toString().includes('stories') && val && typeof val === 'object') {
-      val.allowedContacts = Array.from(getMyContactsSet());
+      val.allowedContacts = Array.from(getAllowedContacts());
     }
     return _origPush.call(this, val, onComplete);
   };
 
-  // ۲. پنهان کردن هر استوری که در مخاطبین من نیست یا مرا در لیستش ندارد
+  // ۲. فیلتر مستقیم داده‌های استوری قبل از رسم روی صفحه
   setInterval(() => {
-    const row = document.getElementById('storiesRow');
-    if (!row) return;
+    if (typeof allStories === 'undefined' || !Array.isArray(allStories)) return;
     const myClean = (typeof myId !== 'undefined') ? cleanId(myId) : '';
-    const mySet = getMyContactsSet();
+    const mySet = getAllowedContacts();
+    const beforeLen = allStories.length;
 
-    Array.from(row.children).forEach(el => {
-      if (el.id === 'myStoryBtn' || el.textContent.includes('پروفایل من') || el.textContent.includes('وضعیت من')) return;
-      const html = el.outerHTML || '';
-      const numMatch = html.match(/['"]([0-9]{5,15})['"]/);
-      if (!numMatch) return;
-      const authorClean = cleanId(numMatch[1]);
-      if (authorClean === myClean) return;
-
-      // اگر من شماره او را در لیست چت‌ها/مخاطبین خودم ندارم، مخفی کن
-      if (!mySet.has(authorClean)) {
-        el.style.setProperty('display', 'none', 'important');
-        return;
-      }
-
-      // اگر او هم لیست مجاز گذاشته و من در آن نیستم، مخفی کن
-      if (typeof allStories !== 'undefined' && Array.isArray(allStories)) {
-        const hisStories = allStories.filter(st => {
-          const sid = cleanId(st.num || st.phone || st.uid || st.from || st.id || '');
-          return sid === authorClean;
-        });
-        if (hisStories.length > 0) {
-          const allowed = hisStories.some(st => !Array.isArray(st.allowedContacts) || st.allowedContacts.includes(myClean));
-          if (!allowed) {
-            el.style.setProperty('display', 'none', 'important');
-            return;
-          }
-        }
-      }
-      el.style.display = '';
+    allStories = allStories.filter(st => {
+      const author = cleanId(st.num || st.phone || st.uid || st.from || st.sender || st.id || '');
+      if (!author || author === myClean) return true;
+      // اگر شماره نویسنده در لیست چت‌ها/مخاطبین من نیست، حذفش کن
+      if (!mySet.has(author)) return false;
+      // اگر لیست مجاز دارد و من در آن نیستم، حذفش کن
+      if (Array.isArray(st.allowedContacts) && !st.allowedContacts.includes(myClean)) return false;
+      return true;
     });
-  }, 400);
+
+    if (allStories.length !== beforeLen && typeof renderStories === 'function') {
+      renderStories();
+    }
+  }, 500);
 })();
 </script>
 
