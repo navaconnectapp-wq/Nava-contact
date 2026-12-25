@@ -1897,6 +1897,229 @@ async function exportCardImg(mode) {
   }, 1500);
 })();
 </script>
+<!-- === ماژول نهایی یک‌جا: دفترچه تلفن گوشی + ثبت خودکار شماره ناشناس در تماس و چت === -->
+<script>
+(function initNavaSmartContactsAndCalls() {
+  const LOG_KEY = 'nava_call_records';
+  const getLogs = () => { try { return JSON.parse(localStorage.getItem(LOG_KEY) || '[]'); } catch (e) { return []; } };
+  const saveLogs = (arr) => localStorage.setItem(LOG_KEY, JSON.stringify(arr.slice(0, 35)));
+
+  function cleanPhone(raw) {
+    let s = String(raw || '').replace(/[\s\-\(\)]/g, '');
+    if (s.startsWith('+')) s = s.slice(1);
+    return cleanId(s);
+  }
+
+  // ۱. دکمه انتخاب از دفترچه تلفن گوشی دقیقاً کنار دکمه «ذخیره در مخاطبین» (یک‌جا و تمیز)
+  window.pickFromPhoneBook = async function() {
+    if (!('contacts' in navigator && 'ContactsManager' in window)) {
+      alert('این گوشی اجازه باز کردن مستقیم دفترچه تلفن را نمی‌دهد؛ لطفاً شماره و نام را در کادر بالا وارد کنید.');
+      return;
+    }
+    try {
+      const picked = await navigator.contacts.select(['name', 'tel'], { multiple: true });
+      if (!picked || !picked.length) return;
+      let count = 0;
+      picked.forEach(p => {
+        const nm = (p.name && p.name[0]) ? p.name[0].trim() : '';
+        (p.tel || []).forEach(t => {
+          const num = cleanPhone(t);
+          if (num.length >= 4 && !cnts.some(c => cleanId(c.num) === num)) {
+            cnts.push({ name: nm || t, num: num, raw: t });
+            count++;
+          }
+        });
+      });
+      if (count > 0) {
+        localStorage.setItem('n_cnts', JSON.stringify(cnts));
+        if (typeof rndC === 'function') rndC();
+        alert('✅ ' + count + ' نفر به مخاطبین اضافه شدند');
+      } else {
+        alert('این مخاطبین قبلاً ذخیره شده‌اند');
+      }
+    } catch (e) {}
+  };
+
+  setInterval(() => {
+    const saveBtn = Array.from(document.querySelectorAll('#t-prof button')).find(b => b.textContent && b.textContent.includes('ذخیره در مخاطبین'));
+    if (saveBtn && !document.getElementById('navaPhoneBookOneBtn')) {
+      const wrap = document.createElement('div');
+      wrap.style.cssText = 'display:flex;gap:8px;margin-top:10px;';
+      saveBtn.parentElement.insertBefore(wrap, saveBtn);
+      saveBtn.style.marginTop = '0';
+      saveBtn.style.flex = '1';
+      wrap.appendChild(saveBtn);
+
+      const pbBtn = document.createElement('button');
+      pbBtn.id = 'navaPhoneBookOneBtn';
+      pbBtn.type = 'button';
+      pbBtn.className = 'btn-g';
+      pbBtn.style.cssText = 'flex:1;margin:0;padding:12px 8px;font-size:13px;border-radius:22px;display:flex;align-items:center;justify-content:center;gap:5px;';
+      pbBtn.innerHTML = '📱 از دفترچه تلفن';
+      pbBtn.onclick = window.pickFromPhoneBook;
+      wrap.appendChild(pbBtn);
+    }
+  }, 700);
+
+  // ۲. ذخیره نام برای شماره ناشناس (قابل استفاده از همه‌جا: چت و شماره‌گیر)
+  window.saveUnknownNumberEverywhere = function(rawNum) {
+    const cid = cleanId(rawNum);
+    if (!cid) return;
+    const nm = prompt('نام این شماره (' + rawNum + ') را وارد کنید:');
+    if (!nm || !nm.trim()) return;
+    const cleanNm = nm.trim();
+
+    const idx = cnts.findIndex(c => cleanId(c.num) === cid);
+    if (idx !== -1) {
+      cnts[idx].name = cleanNm;
+      cnts[idx].raw = cnts[idx].raw || rawNum;
+    } else {
+      cnts.unshift({ name: cleanNm, num: cid, raw: rawNum });
+    }
+    localStorage.setItem('n_cnts', JSON.stringify(cnts));
+    saveLogs(getLogs().map(x => x.num === cid ? { ...x, name: cleanNm } : x));
+
+    if (typeof rndC === 'function') rndC();
+    drawCallHistory();
+    if (typeof activeChat !== 'undefined' && cleanId(activeChat) === cid) {
+      const tEl = document.getElementById('crTitle');
+      if (tEl) tEl.innerText = cleanNm;
+    }
+    alert('✅ به نام «' + cleanNm + '» ذخیره شد');
+  };
+
+  // ۳. ثبت خودکار شماره در تماس‌های ورودی و خروجی + افزودن به لیست چت‌ها اگر ناشناس بود
+  function registerInteraction(rawNum, callerName, dir) {
+    const num = cleanId(rawNum);
+    if (!num || num === 'nava_bot' || String(rawNum).startsWith('grp_')) return;
+
+    const logs = getLogs();
+    if (!logs.length || logs[0].num !== num || (Date.now() - logs[0].ts > 12000)) {
+      const found = cnts.find(c => cleanId(c.num) === num);
+      logs.unshift({
+        num: num,
+        raw: rawNum,
+        name: found ? found.name : (callerName && cleanId(callerName) !== num ? callerName : ''),
+        type: dir,
+        time: new Date().toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' }),
+        ts: Date.now()
+      });
+      saveLogs(logs);
+    }
+
+    if (!cnts.some(c => cleanId(c.num) === num)) {
+      cnts.unshift({ name: rawNum, num: num, raw: rawNum });
+      localStorage.setItem('n_cnts', JSON.stringify(cnts));
+      if (typeof rndC === 'function') rndC();
+    }
+    drawCallHistory();
+  }
+
+  if (typeof window.goCall === 'function') {
+    const _go = window.goCall;
+    window.goCall = function() {
+      const v = document.getElementById('trgId')?.value.trim();
+      if (v) registerInteraction(v, '', '↗️');
+      return _go.apply(this, arguments);
+    };
+  }
+
+  let lastIncSig = '';
+  setInterval(() => {
+    if (typeof incData !== 'undefined' && incData && incData.from) {
+      const sig = incData.from + '_' + (incData.sdp || '').slice(0, 12);
+      if (lastIncSig !== sig) {
+        lastIncSig = sig;
+        registerInteraction(incData.from, incData.name || '', '↙️');
+      }
+    }
+  }, 700);
+
+  // ۴. نمایش دکمه کوچک «➕ ثبت» کنار شماره‌های ناشناس در لیست چت‌ها و بالای صفحه چت
+  setInterval(() => {
+    const list = document.getElementById('chatList');
+    if (list && typeof cnts !== 'undefined') {
+      list.querySelectorAll('.cnt-item').forEach((row, idx) => {
+        const c = cnts[idx];
+        if (!c || String(c.num).startsWith('grp_') || c.num === 'nava_bot') return;
+        const isUnknown = cleanId(c.name) === cleanId(c.num);
+        let btn = row.querySelector('.nava-quick-save-chat');
+        if (isUnknown) {
+          if (!btn) {
+            btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'nava-quick-save-chat';
+            btn.style.cssText = 'display:inline-flex !important;background:#00a884 !important;color:#081218 !important;padding:5px 10px !important;border-radius:12px !important;font-size:11px !important;font-weight:bold !important;margin-right:auto !important;flex-shrink:0 !important;';
+            btn.textContent = '➕ ثبت';
+            btn.onclick = (e) => {
+              e.stopPropagation();
+              window.saveUnknownNumberEverywhere(c.raw || c.num);
+            };
+            row.appendChild(btn);
+          }
+        } else if (btn) {
+          btn.remove();
+        }
+      });
+    }
+
+    const hdr = document.querySelector('#chatRoom .cr-hdr');
+    if (hdr && typeof activeChat !== 'undefined' && activeChat && !String(activeChat).startsWith('grp_') && activeChat !== 'nava_bot') {
+      const cid = cleanId(activeChat);
+      const found = cnts.find(c => cleanId(c.num) === cid);
+      const isUnknown = !found || cleanId(found.name) === cid;
+      let hBtn = document.getElementById('navaHdrSaveUnknown');
+      if (isUnknown) {
+        if (!hBtn) {
+          hBtn = document.createElement('button');
+          hBtn.id = 'navaHdrSaveUnknown';
+          hBtn.type = 'button';
+          hBtn.style.cssText = 'background:#00a884 !important;color:#081218 !important;padding:5px 10px !important;border-radius:12px !important;font-size:11px !important;font-weight:bold !important;margin-left:4px !important;display:inline-flex !important;';
+          hBtn.textContent = '➕ ثبت';
+          hBtn.onclick = (e) => {
+            e.stopPropagation();
+            window.saveUnknownNumberEverywhere(found?.raw || activeChat);
+          };
+          const dots = document.getElementById('navaMenuDots');
+          if (dots) hdr.insertBefore(hBtn, dots);
+          else hdr.appendChild(hBtn);
+        }
+      } else if (hBtn) {
+        hBtn.remove();
+      }
+    }
+  }, 800);
+
+  // ۵. نمایش تماس‌های اخیر همراه با دکمه «➕ ثبت» و تماس سریع در تب شماره‌گیر
+  function drawCallHistory() {
+    const histBox = document.getElementById('navaCallHistoryBox');
+    if (!histBox) return;
+    let sec = document.getElementById('navaSimpleCallSec');
+    if (!sec) {
+      sec = document.createElement('div');
+      sec.id = 'navaSimpleCallSec';
+      sec.style.cssText = 'margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid rgba(255,255,255,0.08);';
+      histBox.insertBefore(sec, histBox.firstChild);
+    }
+    const list = getLogs();
+    if (!list.length) { sec.style.display = 'none'; return; }
+    sec.style.display = 'block';
+    sec.innerHTML = '<div style="font-size:12px;font-weight:bold;color:#38bdf8;margin-bottom:6px;">تماس‌های اخیر</div>' +
+      list.map(x => {
+        const found = cnts.find(c => cleanId(c.num) === x.num);
+        const isUnknown = !found || cleanId(found.name) === x.num;
+        const title = !isUnknown ? found.name : (x.name || (x.raw || x.num));
+        const safeNum = String(x.raw || x.num).replace(/'/g, '');
+        return `
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 2px;border-bottom:1px solid rgba(255,255,255,0.05);">
+            <div>
+              <div style="font-size:13px;font-weight:bold;color:${isUnknown ? '#fbbf24' : '#e9edef'};">${title}</div>
+              <div style="font-size:11px;color:#8696a0;direction:ltr;text-align:right;">${x.raw || x.num} • ${x.type} ${x.time}</div>
+            </div>
+            <div style="display:flex;gap:6px;align-items:center;">
+              ${isUnknown ? `<button type="button" onclick="saveUnknownNumberEverywhere('${safeNum}')" style="background:#00a884;color:#081218;padding:5px 10px;border-radius:12px;font-size:11px;font-weight:bold;">➕ ثبت</button>` : ''}
+              <button type="button" onclick="document.getElementById('trgId').value='${safeNum}';goCall(false)" style="background:#1f2c34;color:#00c4b4;width:34px;height:34px;border-radius:50%;padding:0;">📞</button>
+            </div>
 
 </body
 </html>
