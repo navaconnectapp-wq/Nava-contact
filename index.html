@@ -2120,6 +2120,13 @@ async function exportCardImg(mode) {
               ${isUnknown ? `<button type="button" onclick="saveUnknownNumberEverywhere('${safeNum}')" style="background:#00a884;color:#081218;padding:5px 10px;border-radius:12px;font-size:11px;font-weight:bold;">➕ ثبت</button>` : ''}
               <button type="button" onclick="document.getElementById('trgId').value='${safeNum}';goCall(false)" style="background:#1f2c34;color:#00c4b4;width:34px;height:34px;border-radius:50%;padding:0;">📞</button>
             </div>
+          `;
+      }).join('');
+  }
+
+  setInterval(drawCallHistory, 1200);
+})();
+</script>
 
 </body
 </html>
