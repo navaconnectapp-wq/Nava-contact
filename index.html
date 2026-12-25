@@ -2143,7 +2143,6 @@ async function exportCardImg(mode) {
     return s;
   }
 
-  // ۱. هنگام ارسال استوری جدید، لیست مخاطبین من را ضمیمه کن
   const _origPush = firebase.database.Reference.prototype.push;
   firebase.database.Reference.prototype.push = function(val, onComplete) {
     if (this.toString().toLowerCase().includes('stor') && val && typeof val === 'object') {
@@ -2152,7 +2151,6 @@ async function exportCardImg(mode) {
     return _origPush.call(this, val, onComplete);
   };
 
-  // ۲. رهگیری لحظه‌ای داده‌های استوری هنگام دریافت از فایربیس
   const _origOn = firebase.database.Query.prototype.on;
   firebase.database.Query.prototype.on = function(eventType, callback, cancelCallback, context) {
     if (this.toString().toLowerCase().includes('stor') && typeof callback === 'function') {
@@ -2170,13 +2168,11 @@ async function exportCardImg(mode) {
           return true;
         };
 
-        // اگر تک‌استوری بود (child_added)
         if (eventType !== 'value') {
           if (!isAllowedStory(rawVal)) return;
           return callback.call(this, snap, prevKey);
         }
 
-        // اگر کل لیست استوری‌ها بود (value)
         if (rawVal && typeof rawVal === 'object') {
           const filteredObj = Array.isArray(rawVal) ? [] : {};
           Object.keys(rawVal).forEach(k => {
@@ -2203,5 +2199,5 @@ async function exportCardImg(mode) {
 })();
 </script>
 
-</body
+</body>
 </html>
