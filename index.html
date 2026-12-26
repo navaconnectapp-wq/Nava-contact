@@ -2244,6 +2244,364 @@ async function exportCardImg(mode) {
   if (typeof rndSt === 'function') rndSt();
 })();
 </script>
+<!-- === ماژول نهایی حل ۳ مشکل: کد کشورها (۹۰، ۹۸، ۹۳) + ریپلای و قلب روی عکس + زنگ یکنواخت واتساپی === -->
+<style>
+  .nava-react-bar {
+    position: fixed;
+    z-index: 99999;
+    background: #1f2c34;
+    border: 1.5px solid #00c4b4;
+    border-radius: 26px;
+    padding: 6px 10px;
+    display: none;
+    align-items: center;
+    gap: 8px;
+    box-shadow: 0 8px 28px rgba(0,0,0,0.65);
+    animation: popIn .15s ease-out;
+  }
+  @keyframes popIn { from { transform: scale(0.85); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  .nava-react-bar button {
+    background: rgba(255,255,255,0.07);
+    border: none;
+    border-radius: 50%;
+    width: 36px;
+    height: 36px;
+    font-size: 18px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .nava-react-bar .act-pill {
+    width: auto;
+    border-radius: 16px;
+    padding: 0 11px;
+    font-size: 12px;
+    background: #00a884;
+    color: #081218;
+    font-weight: bold;
+  }
+  .nava-msg-reactions {
+    display: inline-flex;
+    gap: 3px;
+    background: rgba(15, 23, 42, 0.85);
+    border: 1px solid rgba(0, 196, 180, 0.35);
+    border-radius: 12px;
+    padding: 2px 6px;
+    font-size: 12px;
+    margin-top: 4px;
+    margin-left: 4px;
+  }
+</style>
+
+<div id="navaReactBar" class="nava-react-bar" onclick="event.stopPropagation()">
+  <button type="button" onclick="applyMsgReaction('❤️')">❤️</button>
+  <button type="button" onclick="applyMsgReaction('👍')">👍</button>
+  <button type="button" onclick="applyMsgReaction('😂')">😂</button>
+  <button type="button" onclick="applyMsgReaction('😍')">😍</button>
+  <button type="button" onclick="applyMsgReaction('🙏')">🙏</button>
+  <button type="button" class="act-pill" onclick="triggerBarReply()">↩️ پاسخ</button>
+  <button type="button" id="navaZoomPicBtn" class="act-pill" style="background:#334155;color:#fff;display:none" onclick="triggerBarZoom()">🔍</button>
+</div>
+
+<script>
+(function initNavaThreeFixes() {
+  // =========================================================================
+  // ۱. استانداردسازی هوشمند شماره تلفن (ترکیه +90، ایران +98، افغانستان +93 و بدون کد)
+  // =========================================================================
+  window.normalizeNavaPhone = function(raw) {
+    let s = String(raw || '').trim().toLowerCase();
+    if (!s) return '';
+    if (s.startsWith('grp_') || s === 'nava_bot') return s;
+
+    // اگر حروف انگلیسی دارد (یعنی آیدی متنی مثل @ali است نه شماره تلفن)
+    if (/[a-z]/.test(s)) {
+      return s.replace(/[^a-z0-9_]/g, '');
+    }
+
+    // حذف تمام علائم و فاصله‌ها از شماره تلفن
+    let digits = s.replace(/\D/g, '');
+    if (!digits) return '';
+
+    // حذف 00 از ابتدای کد کشور
+    if (digits.startsWith('00')) digits = digits.slice(2);
+
+    // ترکیه (90) -> شماره 10 رقمی بدون صفر اول (مثلاً 5380885057)
+    if (digits.startsWith('90') && digits.length === 12) {
+      return digits.slice(2);
+    }
+    // ایران (98) -> شماره 10 رقمی بدون صفر اول (مثلاً 9123456789)
+    if (digits.startsWith('98') && digits.length === 12) {
+      return digits.slice(2);
+    }
+    // افغانستان (93) -> شماره 9 رقمی بدون صفر اول (مثلاً 791234567)
+    if (digits.startsWith('93') && digits.length === 11) {
+      return digits.slice(2);
+    }
+    // اگر شماره با 0 شروع شده و 10 یا 11 رقم است (مثل 0538... یا 0912... یا 079...)
+    if (digits.startsWith('0') && (digits.length === 10 || digits.length === 11)) {
+      return digits.slice(1);
+    }
+    return digits;
+  };
+
+  // بازنویسی cleanId تا در تمام بخش‌های چت، تماس، دفترچه تلفن و استوری از همین استاندارد استفاده شود
+  window.cleanId = function(r) {
+    return window.normalizeNavaPhone(r);
+  };
+  // به‌روزرسانی خودکار شناسه کاربر فعلی و لیست مخاطبین ذخیره‌شده بر اساس استاندارد جدید
+  if (typeof myId !== 'undefined' && myId) {
+    myId = window.normalizeNavaPhone(myId);
+    localStorage.setItem('nava_id', myId);
+  }
+  if (typeof cnts !== 'undefined' && Array.isArray(cnts)) {
+    let changed = false;
+    cnts.forEach(c => {
+      if (c && c.num) {
+        const norm = window.normalizeNavaPhone(c.raw || c.num);
+        if (norm && norm !== c.num) {
+          c.num = norm;
+          changed = true;
+        }
+      }
+    });
+    if (changed) localStorage.setItem('n_cnts', JSON.stringify(cnts));
+  }
+
+  // =========================================================================
+  // ۲. منوی ریپلای (پاسخ) و واکنش (قلب و ایموجی) روی عکس، ویدیو، ویس و پیام‌ها
+  // =========================================================================
+  let selectedMsgKey = null;
+  let selectedMsgData = null;
+
+  document.addEventListener('click', () => {
+    const bar = document.getElementById('navaReactBar');
+    if (bar) bar.style.display = 'none';
+  });
+
+  window.openMsgActionMenu = function(e, k, mData) {
+    e.preventDefault();
+    e.stopPropagation();
+    selectedMsgKey = k;
+    selectedMsgData = mData;
+
+    const bar = document.getElementById('navaReactBar');
+    const zoomBtn = document.getElementById('navaZoomPicBtn');
+    if (!bar) return;
+
+    zoomBtn.style.display = mData.img ? 'inline-flex' : 'none';
+    bar.style.display = 'flex';
+
+    const rect = e.currentTarget.getBoundingClientRect();
+    let topPos = rect.top - 54;
+    if (topPos < 60) topPos = rect.bottom + 8;
+    bar.style.top = topPos + 'px';
+    bar.style.left = '50%';
+    bar.style.transform = 'translateX(-50%)';
+  };
+
+  window.applyMsgReaction = async function(emoji) {
+    const bar = document.getElementById('navaReactBar');
+    if (bar) bar.style.display = 'none';
+    if (!activeChat || !selectedMsgKey || !myId) return;
+
+    const rPath = 'chats/' + roomKey(myId, activeChat) + '/' + selectedMsgKey + '/reactions/' + myId;
+    const current = selectedMsgData?.reactions?.[myId];
+    if (current === emoji) {
+      await dbDel(rPath);
+    } else {
+      await dbSet(rPath, emoji);
+    }
+    lastChatHash = '';
+    loadChat(false);
+  };
+
+  window.triggerBarReply = function() {
+    const bar = document.getElementById('navaReactBar');
+    if (bar) bar.style.display = 'none';
+    if (!selectedMsgData) return;
+
+    let label = selectedMsgData.txt || '';
+    if (!label) {
+      if (selectedMsgData.img) label = '📷 تصویر';
+      else if (selectedMsgData.vid) label = '🎥 ویدیو';
+      else if (selectedMsgData.aud) label = '🎤 پیام صوتی';
+      else label = 'پیام';
+    }
+    setReply(label);
+  };
+
+  window.triggerBarZoom = function() {
+    const bar = document.getElementById('navaReactBar');
+    if (bar) bar.style.display = 'none';
+    if (selectedMsgData && selectedMsgData.img) {
+      openPicFull(selectedMsgData.img);
+    }
+  };
+  // بازنویسی loadChat برای نمایش واکنش‌ها (❤️، 👍 و...) و باز کردن منوی ریپلای/قلب با ضربه روی عکس و پیام
+  window.loadChat = async function(silent) {
+    if (!activeChat) return;
+    const rPath = 'chats/' + roomKey(myId, activeChat);
+    const data = await dbGet(rPath);
+    const b = document.getElementById('cBox');
+    if (!data) {
+      if (lastChatHash !== 'empty') {
+        lastChatHash = 'empty';
+        b.innerHTML = '<div style="text-align:center;color:var(--mut);margin-top:30px;font-size:13px">هنوز پیامی در این گفت‌وگو نیست</div>';
+      }
+      return;
+    }
+
+    const entries = Object.entries(data).sort((a, b) => (a[1].t || 0) - (b[1].t || 0));
+    const hash = entries.map(e => {
+      const rx = e[1].reactions ? Object.values(e[1].reactions).join('') : '';
+      return e[0] + ':' + (e[1].seen ? 1 : 0) + ':' + rx;
+    }).join('|');
+
+    if (hash === lastChatHash) return;
+    lastChatHash = hash;
+    b.innerHTML = '';
+
+    for (const [k, m] of entries) {
+      const isMe = cleanId(m.from) === cleanId(myId);
+      if (!isMe && !m.seen) dbSet(rPath + '/' + k + '/seen', true);
+
+      const div = document.createElement('div');
+      div.className = 'msg ' + (isMe ? 'me' : 'ot');
+      div.onclick = (e) => window.openMsgActionMenu(e, k, m);
+
+      let pressTimer = null;
+      div.ontouchstart = (e) => {
+        pressTimer = setTimeout(() => window.openMsgActionMenu(e, k, m), 380);
+      };
+      div.ontouchend = () => clearTimeout(pressTimer);
+      div.oncontextmenu = (e) => {
+        e.preventDefault();
+        delSingleMsg(e, k);
+      };
+
+      if (m.img) {
+        const im = document.createElement('img');
+        im.src = m.img;
+        im.style.cssText = 'max-width:210px;max-height:250px;border-radius:10px;display:block;margin-bottom:4px;cursor:pointer';
+        div.appendChild(im);
+      }
+      if (m.vid) {
+        const vd = document.createElement('video');
+        vd.src = m.vid;
+        vd.controls = true;
+        vd.playsInline = true;
+        vd.style.cssText = 'max-width:210px;max-height:250px;border-radius:10px;display:block;margin-bottom:4px;background:#000';
+        vd.onclick = (e) => e.stopPropagation();
+        div.appendChild(vd);
+      }
+      if (m.aud) {
+        const au = document.createElement('audio');
+        au.src = m.aud;
+        au.controls = true;
+        au.style.cssText = 'max-width:210px;height:36px;display:block;margin-bottom:4px';
+        au.onclick = (e) => e.stopPropagation();
+        div.appendChild(au);
+      }
+      if (m.txt) {
+        const txtDiv = document.createElement('div');
+        txtDiv.innerHTML = String(m.txt).replace(/</g, '&lt;').replace(/\n/g, '<br>');
+        div.appendChild(txtDiv);
+      }
+
+      if (m.reactions && Object.keys(m.reactions).length > 0) {
+        const rxBox = document.createElement('div');
+        rxBox.className = 'nava-msg-reactions';
+        rxBox.textContent = Object.values(m.reactions).join(' ');
+        div.appendChild(rxBox);
+      }
+
+      const tm = m.t ? new Date(m.t).toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' }) : '';
+      const tick = isMe ? (m.seen ? '<span class="tk-r">✓✓</span>' : '<span class="tk-s">✓</span>') : '';
+      const tmDiv = document.createElement('div');
+      tmDiv.className = 'm-tm';
+      tmDiv.innerHTML = '<span>' + tm + '</span>' + tick;
+      div.appendChild(tmDiv);
+
+      b.appendChild(div);
+    }
+    b.scrollTop = b.scrollHeight;
+  };
+  // =========================================================================
+  // ۳. یکسان‌سازی صدای زنگ تماس (یک زنگ دلنشین، یکنواخت و ممتد شبیه واتساپ)
+  // =========================================================================
+  let waRingInterval = null;
+
+  function playWhatsAppStyleRingOnce() {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!audioCtx) audioCtx = new AC();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+
+      const now = audioCtx.currentTime;
+      // ملودی زنگ دوگانه و ملایم شبیه واتساپ (تریل سریع + زنگ شفاف)
+      const notes = [
+        { f: 659.25, t: 0.00, d: 0.14 }, // E5
+        { f: 880.00, t: 0.15, d: 0.14 }, // A5
+        { f: 659.25, t: 0.30, d: 0.14 }, // E5
+        { f: 880.00, t: 0.45, d: 0.28 }, // A5
+        { f: 987.77, t: 0.78, d: 0.35 }  // B5
+      ];
+
+      notes.forEach(n => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(n.f, now + n.t);
+
+        gain.gain.setValueAtTime(0.001, now + n.t);
+        gain.gain.linearRampToValueAtTime(0.45, now + n.t + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + n.t + n.d);
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now + n.t);
+        osc.stop(now + n.t + n.d + 0.02);
+      });
+    } catch (e) {}
+  }
+
+  // جایگزینی کامل تابع زنگ ورودی برای پخش یکنواخت و بدون تداخل با نوتیفیکیشن
+  window.startRing = function() {
+    window.stopRing();
+    if (navigator.vibrate) navigator.vibrate([600, 400, 600, 1400]);
+    playWhatsAppStyleRingOnce();
+    waRingInterval = setInterval(() => {
+      if (!pc && incData) {
+        playWhatsAppStyleRingOnce();
+        if (navigator.vibrate) navigator.vibrate([600, 400, 600]);
+      } else {
+        window.stopRing();
+      }
+    }, 2800);
+  };
+
+  window.stopRing = function() {
+    if (ringTmr) { clearInterval(ringTmr); ringTmr = null; }
+    if (waRingInterval) { clearInterval(waRingInterval); waRingInterval = null; }
+    if (navigator.vibrate) navigator.vibrate(0);
+  };
+
+  // جلوگیری از پخش هم‌زمان صدای نوتیفیکیشن سیستم هنگام زنگ خوردن برنامه (برای حذف دوگانگی صدا)
+  const _origShowNotifRing = window.showNotif;
+  window.showNotif = function(t, b) {
+    if (String(t).includes('تماس')) {
+      if ('Notification' in window && Notification.permission === 'granted') {
+        try {
+          new Notification(t, { body: b, tag: 'nava_call_single', silent: true, renotify: false });
+        } catch (e) {}
+      }
+      return;
+    }
+    if (_origShowNotifRing) _origShowNotifRing.apply(this, arguments);
+  };
+})();
+</script>
 
 </body>
 </html>
