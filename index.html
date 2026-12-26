@@ -2602,6 +2602,117 @@ async function exportCardImg(mode) {
   };
 })();
 </script>
+<!-- === اصلاح انتخاب از دفترچه تلفن + نمایش شماره افراد ناشناس در چت و تماس === -->
+<script>
+(function fixPhonebookAndUnknownNumbers() {
+  // ۱. استانداردسازی خودکار شماره‌های انتخاب‌شده از دفترچه تلفن گوشی
+  const _origAddCnt = window.addCnt;
+  window.addCnt = async function() {
+    const numInp = document.getElementById('cNum');
+    if (numInp && numInp.value) {
+      const rawVal = numInp.value.trim();
+      const normVal = window.normalizeNavaPhone ? window.normalizeNavaPhone(rawVal) : rawVal;
+      if (normVal) {
+        // ذخیره شماره تمیز شده در ورودی تا تابع اصلی با شناسه استاندارد ثبتش کند
+        numInp.value = normVal;
+      }
+    }
+    if (typeof _origAddCnt === 'function') {
+      return await _origAddCnt.apply(this, arguments);
+    }
+  };
+
+  // رهگیری ورودی دفترچه تلفن (Contact Picker API) در لحظه انتخاب مخاطب
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('button');
+    if (btn && btn.textContent.includes('دفترچه تلفن')) {
+      setTimeout(() => {
+        const numInp = document.getElementById('cNum');
+        if (numInp && numInp.value && window.normalizeNavaPhone) {
+          numInp.value = window.normalizeNavaPhone(numInp.value);
+        }
+      }, 600);
+    }
+  }, true);
+
+  // ۲. فرمت خوانا برای نمایش شماره ناشناس (مثلاً 05380885057 یا +9379...)
+  function formatDisplayPhone(id) {
+    const clean = String(id || '').trim();
+    if (!clean || clean.startsWith('grp_') || clean === 'nava_bot') return clean;
+    if (/^\d{9,10}$/.test(clean) && !clean.startsWith('0')) {
+      return '0' + clean;
+    }
+    return clean;
+  }
+
+  // ۳. بررسی خودکار پیام‌های دریافتی از شماره‌های ناشناس و افزودن به لیست چت با شماره کامل
+  async function syncUnknownSenders() {
+    if (!myId || typeof DB === 'undefined') return;
+    try {
+      const res = await fetch(DB + '/chats.json?shallow=true');
+      const rooms = await res.json();
+      if (!rooms || typeof rooms !== 'object') return;
+
+      const myNorm = window.normalizeNavaPhone(myId);
+      let updated = false;
+
+      for (const rKey of Object.keys(rooms)) {
+        if (rKey.startsWith('grp_')) continue;
+        const parts = rKey.split('_');
+        if (parts.length !== 2) continue;
+
+        const p0 = window.normalizeNavaPhone(parts[0]);
+        const p1 = window.normalizeNavaPhone(parts[1]);
+        let peerId = null;
+
+        if (p0 === myNorm && p1 !== myNorm) peerId = p1;
+        else if (p1 === myNorm && p0 !== myNorm) peerId = p0;
+
+        if (peerId && peerId !== 'nava_bot') {
+          const exists = cnts.some(c => window.normalizeNavaPhone(c.num) === peerId);
+          if (!exists) {
+            const dispNum = formatDisplayPhone(peerId);
+            cnts.unshift({
+              name: 'ناشناس (' + dispNum + ')',
+              num: peerId,
+              raw: dispNum,
+              isUnknown: true
+            });
+            updated = true;
+          }
+        }
+      }
+
+      if (updated) {
+        localStorage.setItem('n_cnts', JSON.stringify(cnts));
+        if (typeof rndC === 'function') rndC();
+      }
+    } catch (e) {}
+  }
+
+  // ۴. نمایش شماره کامل فرد ناشناس روی صفحه تماس ورودی (incUI)
+  const incFromEl = document.getElementById('incFrom');
+  if (incFromEl) {
+    const obs = new MutationObserver(() => {
+      const txt = incFromEl.textContent.trim();
+      if (txt && !txt.includes('(') && typeof incData !== 'undefined' && incData && incData.from) {
+        const callerNum = formatDisplayPhone(window.normalizeNavaPhone(incData.from));
+        const known = cnts.find(c => window.normalizeNavaPhone(c.num) === window.normalizeNavaPhone(incData.from));
+        if (known && !known.isUnknown) {
+          incFromEl.textContent = known.name + ' (' + callerNum + ')';
+        } else {
+          incFromEl.textContent = 'شماره ناشناس: ' + callerNum;
+        }
+      }
+    });
+    obs.observe(incFromEl, { childList: true, characterData: true, subtree: true });
+  }
+
+  // اجرای بررسی شماره‌های ناشناس هر ۶ ثانیه
+  setTimeout(syncUnknownSenders, 2500);
+  setInterval(syncUnknownSenders, 6000);
+})();
+</script>
 
 </body>
 </html>
