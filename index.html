@@ -2727,7 +2727,7 @@ async function exportCardImg(mode) {
     box.innerHTML = '<div style="grid-column:1/-1;text-align:center;color:var(--mut);padding:10px">در حال دریافت نرخ لحظه‌ای به افغانی...</div>';
 
     try {
-      const res = await fetch('https://er-api.com');
+            const res = await fetch('https://' + 'open.er-api' + '.com/v6/latest/USD');
       const data = await res.json();
       const r = data && data.rates;
       if (!r || !r.AFN) throw new Error('no rates');
