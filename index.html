@@ -2765,6 +2765,37 @@ async function exportCardImg(mode) {
   setTimeout(window.updRates, 800);
 })();
 </script>
+<!-- === رفع تکراری بودن مخاطبین در لیست + بازگرداندن پنل مدیریت صرافی === -->
+<script>
+(function fixDuplicatesAndAdmin() {
+  // ۱. ادغام مخاطبین تکراری در لیست چت‌ها (مثل اسلم خان با کد و بدون کد)
+  if (typeof cnts !== 'undefined' && Array.isArray(cnts)) {
+    const seenIds = new Set();
+    const uniqueCnts = [];
+    for (const c of cnts) {
+      if (!c) continue;
+      const norm = window.normalizeNavaPhone ? window.normalizeNavaPhone(c.num) : c.num;
+      if (!seenIds.has(norm)) {
+        seenIds.add(norm);
+        c.num = norm;
+        uniqueCnts.push(c);
+      }
+    }
+    if (uniqueCnts.length !== cnts.length) {
+      cnts = uniqueCnts;
+      localStorage.setItem('n_cnts', JSON.stringify(cnts));
+      if (typeof rndC === 'function') rndC();
+    }
+  }
+
+  // ۲. فعال‌سازی مجدد پنل مدیریت برای شماره مدیر (با کد، با صفر یا بدون صفر)
+  const myNorm = window.normalizeNavaPhone ? window.normalizeNavaPhone(myId) : myId;
+  if (myNorm === '5380885057') {
+    const admBox = document.getElementById('adminBox');
+    if (admBox) admBox.style.display = 'block';
+  }
+})();
+</script>
 
 </body>
 </html>
