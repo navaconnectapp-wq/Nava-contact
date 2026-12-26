@@ -2796,6 +2796,15 @@ async function exportCardImg(mode) {
   }
 })();
 </script>
+<!-- === قرار دادن کادر پروفایل در بالاترین نقطه صفحه (بالاتر از پنل مدیریت) === -->
+<script>
+(function moveProfileAboveAdmin() {
+  const adm = document.getElementById('adminBox');
+  if (adm && adm.nextElementSibling) {
+    adm.parentNode.insertBefore(adm.nextElementSibling, adm);
+  }
+})();
+</script>
 
 </body>
 </html>
