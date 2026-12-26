@@ -2713,6 +2713,58 @@ async function exportCardImg(mode) {
   setInterval(syncUnknownSenders, 6000);
 })();
 </script>
+<!-- === تبدیل جدول نرخ جهانی ارزها به معادل مستقیم افغانی (AFN) === -->
+<script>
+(function fixGlobalRatesToAFN() {
+  window.updRates = async function() {
+    const box = document.getElementById('rateBox');
+    if (!box) return;
+
+    // تغییر عنوان بخش به نرخ ارزها به افغانی
+    const hdrTitle = box.parentElement && box.parentElement.querySelector('b');
+    if (hdrTitle) hdrTitle.textContent = '💱 نرخ جهانی ارزها به افغانی (AFN)';
+
+    box.innerHTML = '<div style="grid-column:1/-1;text-align:center;color:var(--mut);padding:10px">در حال دریافت نرخ لحظه‌ای به افغانی...</div>';
+
+    try {
+      const res = await fetch('https://er-api.com');
+      const data = await res.json();
+      const r = data && data.rates;
+      if (!r || !r.AFN) throw new Error('no rates');
+
+      const afnPerUsd = r.AFN; // ارزش ۱ دلار به افغانی
+
+      // محاسبه ارزش هر ارز به افغانی: (ارزش ۱ دلار به افغانی ÷ نرخ آن ارز به دلار)
+      const list = [
+        { flag: '🇺🇸', name: 'دلار آمریکا', val: afnPerUsd.toFixed(2) },
+        { flag: '🇪🇺', name: 'یورو اروپا', val: (afnPerUsd / r.EUR).toFixed(2) },
+        { flag: '🇬🇧', name: 'پوند انگلیس', val: (afnPerUsd / r.GBP).toFixed(2) },
+        { flag: '🇹🇷', name: 'لیر ترکیه', val: (afnPerUsd / r.TRY).toFixed(2) },
+        { flag: '🇦🇪', name: 'درهم امارات', val: (afnPerUsd / r.AED).toFixed(2) },
+        { flag: '🇸🇦', name: 'ریال عربستان', val: (afnPerUsd / r.SAR).toFixed(2) },
+        { flag: '🇨🇦', name: 'دلار کانادا', val: (afnPerUsd / r.CAD).toFixed(2) },
+        { flag: '🇦🇺', name: 'دلار استرالیا', val: (afnPerUsd / r.AUD).toFixed(2) },
+        { flag: '🇨🇭', name: 'فرانک سوئیس', val: (afnPerUsd / r.CHF).toFixed(2) },
+        { flag: '🇵🇰', name: 'هزار کلدار پاکستان', val: ((afnPerUsd / r.PKR) * 1000).toFixed(2) },
+        { flag: '🇮🇷', name: 'میلیون تومان ایران', val: ((afnPerUsd / (r.IRR / 10)) * 1000000).toFixed(2) }
+      ];
+
+      box.style.gridTemplateColumns = 'repeat(2, 1fr)';
+      box.innerHTML = list.map(item => `
+        <div class="rate-pill" style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;text-align:right">
+          <span style="font-size:12px;color:var(--txt)">${item.flag} ${item.name}</span>
+          <b style="font-size:13px;color:#10b981;direction:ltr">${item.val} <span style="font-size:10px;color:var(--mut)">افغانی</span></b>
+        </div>
+      `).join('');
+    } catch (e) {
+      box.innerHTML = '<div style="grid-column:1/-1;text-align:center;color:#f87171">خطا در دریافت نرخ ارز</div>';
+    }
+  };
+
+  // اجرای خودکار بلافاصله پس از بارگذاری
+  setTimeout(window.updRates, 800);
+})();
+</script>
 
 </body>
 </html>
