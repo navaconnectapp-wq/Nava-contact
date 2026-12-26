@@ -37,8 +37,7 @@ self.addEventListener('push', (event) => {
   // یک اعلان واحد با ویبره طولانی پیوسته (بدون تکرار تا کروم اسپم تشخیص ندهد)
   const longCallVibrate = isCall
     ? [800, 300, 800, 300, 800, 300, 800, 300, 800, 300, 800]
-    :;
-
+        : null;
   event.waitUntil(
     self.registration.showNotification(title, {
       body: body,
