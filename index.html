@@ -1375,6 +1375,55 @@ createPC=function(to){_origCreatePC(to);lockScreenWake();};
 const _origEndC=endC;
 endC=async function(s){if(navaWakeLock){try{await navaWakeLock.release();}catch(e){}navaWakeLock=null;}return _origEndC(s);};
 </script>
-
+<script>
+tgPinChat=function(e,num){
+  if(e&&e.preventDefault)e.preventDefault();
+  const c=cnts.find(x=>x.num===num);
+  const name=c?c.name:num;
+  const isPinned=pinnedChats.includes(num);
+  let ov=document.getElementById('navaChatOptOv');
+  if(!ov){
+    ov=document.createElement('div');
+    ov.id='navaChatOptOv';
+    ov.style.cssText='position:fixed;inset:0;background:rgba(5,10,20,0.85);backdrop-filter:blur(4px);z-index:9999999;display:flex;align-items:center;justify-content:center;padding:20px';
+    ov.onclick=(ev)=>{if(ev.target===ov)ov.style.display='none';};
+    document.body.appendChild(ov);
+  }
+  ov.innerHTML='<div style="width:100%;max-width:310px;background:#111b21;border:1.5px solid #00c4b4;border-radius:20px;padding:18px;text-align:center;box-shadow:0 12px 35px rgba(0,0,0,0.75)"><div style="font-size:15px;font-weight:bold;color:#00c4b4;margin-bottom:14px">'+name+'</div><button id="coPin" style="width:100%;background:#1f2c34;color:#e9edef;border:1px solid rgba(255,255,255,0.1);border-radius:14px;padding:11px;font-weight:bold;font-size:13px;margin-bottom:8px;cursor:pointer">'+(isPinned?'📍 برداشتن سنجاق (Unpin)':'📌 سنجاق کردن به بالا (Pin)')+'</button><button id="coDel" style="width:100%;background:#dc2626;color:#fff;border:none;border-radius:14px;padding:11px;font-weight:bold;font-size:13px;margin-bottom:8px;cursor:pointer">🗑️ حذف مخاطب و چت</button><button id="coCls" style="width:100%;background:transparent;color:#8696a0;border:none;padding:8px;font-size:12px;cursor:pointer">بستن</button></div>';
+  ov.style.display='flex';
+  ov.querySelector('#coPin').onclick=()=>{
+    ov.style.display='none';
+    pinnedChats=isPinned?pinnedChats.filter(x=>x!==num):[...pinnedChats,num];
+    localStorage.setItem('nava_pinned_chats',JSON.stringify(pinnedChats));
+    rndC();
+    showNavaToast(isPinned?'📍 سنجاق برداشته شد':'📌 به بالای لیست سنجاق شد');
+  };
+  ov.querySelector('#coDel').onclick=async()=>{
+    ov.style.display='none';
+    if(await navaConfirm('مخاطب «'+name+'» به‌طور کامل حذف شود؟')){
+      const cid=cleanId(num);
+      cnts=cnts.filter(x=>cleanId(x.num)!==cid);
+      pinnedChats=pinnedChats.filter(x=>cleanId(x)!==cid);
+      localStorage.setItem('n_cnts',JSON.stringify(cnts));
+      localStorage.setItem('nava_pinned_chats',JSON.stringify(pinnedChats));
+      rndC();
+      showNavaToast('🗑️ مخاطب حذف شد');
+    }
+  };
+  ov.querySelector('#coCls').onclick=()=>{ov.style.display='none';};
+};
+</script>
+function formatLastSeen(ts){
+  if(!ts)return '';
+  if(Date.now()-ts<25000)return '● آنلاین';
+  const d=new Date(ts),now=new Date();
+  const tm=d.toLocaleTimeString('fa-IR',{hour:'2-digit',minute:'2-digit'});
+  const d0=new Date(now.getFullYear(),now.getMonth(),now.getDate()).getTime();
+  const d1=new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime();
+  const diff=Math.round((d0-d1)/86400000);
+  if(diff===0)return 'آخرین بازدید: امروز ساعت '+tm;
+  if(diff===1)return 'آخرین بازدید: دیروز ساعت '+tm;
+  return 'آخرین بازدید: '+d.toLocaleDateString('fa-IR',{month:'long',day:'numeric'})+' ساعت '+tm;
+}
 </body>
 </html>
