@@ -2957,6 +2957,45 @@ async function exportCardImg(mode) {
   };
 })();
 </script>
+<!-- === اصلاح خودکار شماره‌های فارسی و عربی در مخاطبین و ورودی‌ها === -->
+<script>
+(function fixPersianNumbersCleanly() {
+  function toEn(str) {
+    return String(str || '')
+      .replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d))
+      .replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+  }
+
+  // ۱. تبدیل خودکار در لحظه تایپ در تمام کادرهای ورودی برنامه
+  document.addEventListener('input', function(e) {
+    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) {
+      const val = e.target.value;
+      const fixed = toEn(val);
+      if (val !== fixed) e.target.value = fixed;
+    }
+  }, true);
+
+  // ۲. تعمیر یک‌باره شماره‌های فارسی ذخیره شده قبلی (مثل سالم خان جدید)
+  try {
+    let list = JSON.parse(localStorage.getItem('n_cnts') || '[]');
+    let changed = false;
+    list.forEach(c => {
+      const rawEn = toEn(c.raw || c.num || '');
+      const cleanEn = rawEn.replace(/\D/g, '').replace(/^00/, '').replace(/^(90|98|93)(?=\d{9,10}$)/, '').replace(/^0(?=\d{9,10}$)/, '');
+      if (cleanEn && c.num !== cleanEn) {
+        c.num = cleanEn;
+        c.raw = rawEn;
+        changed = true;
+      }
+    });
+    if (changed) {
+      localStorage.setItem('n_cnts', JSON.stringify(list));
+      if (typeof cnts !== 'undefined') cnts = list;
+      if (typeof rndC === 'function') rndC();
+    }
+  } catch (err) {}
+})();
+</script>
 
 </body>
 </html>
