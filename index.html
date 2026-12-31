@@ -6,6 +6,7 @@
 <title>نوا (Nava) - صدای شما، بدون مرز</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0b141a">
+<link rel="stylesheet" href="nava-redesign.css">
 <script>
 (function(){
   const h='https://',b=h+'www.gstatic.'+'com/firebasejs/10.12.2/';
@@ -35,15 +36,13 @@ async function registerFcmToken(uid){
   if(!uid||!window.fcmMessaging)return;
   try{
     if(await Notification.requestPermission()==='granted'){
-      const reg=await navigator.serviceWorker.register('./sw.js');
+      const reg=await navigator.serviceWorker.register('/Nava-contact/sw.js');
       const tok=await window.fcmMessaging.getToken({
-            vapidKey: 'BNsMSKSCOWZwilzMnLRT0ZjxJkHCCPZpSupRix5s6LydVvCgbHgldvzXQSdkJ3qZVRKVv2VigJOdWb1QJP3Gx10',
+        vapidKey:'BNsMSKSCOWZwilzMnLRT0ZjxJkHCCPZpSupRix5s6LydVvCgbHgldvzXQSdkJ3qZVRKVv2VigJOdWb1QJP3Gx10',
         serviceWorkerRegistration:reg
       });
       if(tok){
-            await fetch(DB+'/users/'+uid+'/fcmToken.json',{
-          method:'PUT',body:JSON.stringify(tok)
-        });
+        await fetch(DB+'/users/'+uid+'/fcmToken.json',{method:'PUT',body:JSON.stringify(tok)});
       }
     }
   }catch(e){}
@@ -69,7 +68,6 @@ body{background:var(--bg);color:var(--txt);min-height:100vh;padding-bottom:78px;
 .st-cir{display:flex;flex-direction:column;align-items:center;gap:5px;cursor:pointer;flex:0 0 auto;position:relative}
 .st-ring{width:60px;height:60px;border-radius:50%;padding:2.5px;background:linear-gradient(135deg,var(--cyan),var(--teal));display:flex;align-items:center;justify-content:center}
 .st-ring.add{background:var(--elev);border:1.5px dashed var(--cyan);color:var(--cyan);font-size:22px}
-.st-cir.seen .st-ring{background:#475569}
 .st-img,.st-av{width:100%;height:100%;border-radius:50%;object-fit:cover;background:var(--card);display:flex;align-items:center;justify-content:center;font-weight:bold;color:var(--cyan);font-size:18px}
 .st-lbl{font-size:11px;color:var(--txt);max-width:64px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ad-ban{margin:10px 12px;padding:10px 14px;border-radius:14px;background:linear-gradient(90deg,#112233,#0d2b36);border:1px solid rgba(0,196,180,0.3);display:flex;justify-content:space-between;align-items:center;cursor:pointer;color:#e9edef}
@@ -90,19 +88,21 @@ button:active{transform:scale(0.96)}
 .pill-row{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;margin-bottom:8px}
 .pill-row::-webkit-scrollbar{display:none}
 .pill-btn{flex:0 0 auto;height:33px;border-radius:17px;padding:0 13px;font-size:12px;background:var(--elev);color:var(--cyan);border:1px solid rgba(0,196,180,0.3);display:inline-flex;align-items:center;gap:5px}
-.cnt-item{display:flex;align-items:center;justify-content:space-between;padding:11px 8px;border-bottom:1px solid var(--brd);cursor:pointer;border-radius:12px}
+.cnt-item{display:flex;align-items:center;justify-content:space-between;padding:11px 8px;border-bottom:1px solid var(--brd);cursor:pointer;border-radius:12px;gap:8px}
 .cnt-item:active{background:rgba(0,196,180,0.08)}
 .cnt-item.pinned{border-right:3px solid var(--cyan);background:rgba(0,196,180,0.05)}
 .wa-av{width:48px;height:48px;min-width:48px;border-radius:50%;background:linear-gradient(135deg,#00a884,#0284c7);color:#fff;font-weight:bold;font-size:18px;display:flex;align-items:center;justify-content:center;margin-left:12px;overflow:hidden}
 .wa-av img{width:100%;height:100%;object-fit:cover}
-.unread-badge{background:#25d366;color:#000;font-weight:bold;font-size:11px;min-width:21px;height:21px;padding:0 6px;border-radius:11px;display:inline-flex;align-items:center;justify-content:center}
+.unread-badge{background:#25d366;color:#000;font-weight:bold;font-size:11px;min-width:21px;height:21px;padding:0 6px;border-radius:11px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}
+.save-unk-btn{background:#00a884;color:#081218;padding:6px 11px;border-radius:12px;font-size:11px;font-weight:bold;flex-shrink:0}
 .tab-p{display:none}.tab-p.act{display:block}
 .nav{position:fixed;bottom:0;left:0;right:0;background:var(--card);display:flex;border-top:1px solid var(--brd);z-index:25;height:62px}
 .nav button{flex:1;background:none;border-radius:0;color:var(--mut);font-size:12px;position:relative}
 .nav button.act{color:var(--cyan)}
 .nav button.act::after{content:'';position:absolute;top:0;left:25%;right:25%;height:3px;background:var(--cyan);border-radius:0 0 4px 4px}
-.dial{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;max-width:280px;margin:14px auto;justify-items:center;direction:ltr}
-.dial button{width:64px;height:64px;border-radius:50%;background:var(--elev);color:var(--txt);font-size:21px;border:1px solid var(--brd);display:flex;align-items:center;justify-content:center}
+#t-call > .box:last-child{margin:0;border-radius:24px 24px 0 0;min-height:calc(100vh - 180px);display:flex;flex-direction:column;justify-content:space-between}
+.dial{display:grid;grid-template-columns:repeat(3,1fr);gap:15px;max-width:320px;width:100%;margin:14px auto;justify-items:center;direction:ltr}
+.dial button{width:70px;height:70px;border-radius:50%;background:var(--elev);color:var(--txt);font-size:23px;border:1px solid var(--brd);display:flex;align-items:center;justify-content:center}
 .dial button:active{background:var(--cyan);color:#081218}
 .screen{position:fixed;inset:0;background:radial-gradient(circle at top,#11222c,#0b141a 75%);z-index:90;display:none;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center;color:#e9edef}
 .ob-ico{width:88px;height:88px;border-radius:26px;background:rgba(0,196,180,0.12);border:1.5px solid rgba(0,196,180,0.35);display:flex;align-items:center;justify-content:center;font-size:40px;margin-bottom:18px}
@@ -127,22 +127,38 @@ button:active{transform:scale(0.96)}
 .c-bar{position:fixed;bottom:24px;left:0;right:0;margin:0 auto;width:max-content;max-width:94vw;background:rgba(20,25,35,0.9);backdrop-filter:blur(10px);border-radius:30px;padding:9px 14px;display:flex;justify-content:center;gap:10px;z-index:88}
 #incUI{background:rgba(9,15,29,0.96);z-index:89;flex-direction:column;align-items:center;justify-content:center;gap:16px}
 #stView,#stPost{background:rgba(5,10,20,0.96);z-index:75;flex-direction:column;align-items:center;justify-content:space-between;padding:16px}
-#stProg{width:100%;height:3px;background:rgba(255,255,255,.25);border-radius:3px;overflow:hidden;margin-bottom:8px}
-#stProgBar{height:100%;width:0%;background:var(--cyan);transition:width .1s linear}
 #stVImg{max-width:100%;max-height:60vh;border-radius:14px;object-fit:contain}
 .modal-ov{background:rgba(5,10,20,0.94);z-index:95;flex-direction:column;padding:16px;justify-content:center}
 .drop-menu{position:fixed;top:54px;left:12px;background:#233138;border:1px solid var(--brd);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.5);z-index:99;display:none;flex-direction:column;min-width:175px;overflow:hidden}
 .drop-menu button{background:transparent;color:#e9edef;padding:12px 15px;text-align:right;font-size:13px;border-radius:0;border-bottom:1px solid rgba(255,255,255,.06)}
 .emoji-pop{position:fixed;bottom:70px;left:14px;right:14px;background:#1f2c34;border:1.5px solid var(--cyan);border-radius:18px;padding:10px;display:none;grid-template-columns:repeat(8,1fr);gap:6px;z-index:98}
 .emoji-pop button{background:rgba(255,255,255,.06);font-size:21px;padding:5px 0;border-radius:10px}
-.rate-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
-.rate-pill{background:var(--elev);border:1px solid rgba(0,196,180,0.22);border-radius:14px;padding:9px 6px;text-align:center}
+.rate-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:8px}
+.rate-pill{background:var(--elev);border:1px solid rgba(0,196,180,0.22);border-radius:14px;padding:9px 12px;display:flex;justify-content:space-between;align-items:center}
 .sarai-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:13px;margin:10px 0}
 .sarai-item{background:var(--elev);padding:8px 10px;border-radius:10px;border:1px solid var(--brd)}
+.nava-react-bar{position:fixed;z-index:99999;background:#1f2c34;border:1.5px solid #00c4b4;border-radius:26px;padding:6px 10px;display:none;align-items:center;gap:8px;box-shadow:0 8px 28px rgba(0,0,0,0.65)}
+.nava-react-bar button{background:rgba(255,255,255,0.07);border:none;border-radius:50%;width:36px;height:36px;font-size:18px;padding:0;display:inline-flex;align-items:center;justify-content:center}
+.nava-react-bar .act-pill{width:auto;border-radius:16px;padding:0 11px;font-size:12px;background:#00a884;color:#081218;font-weight:bold}
+.nava-msg-reactions{display:inline-flex;gap:3px;background:rgba(15,23,42,0.85);border:1px solid rgba(0,196,180,0.35);border-radius:12px;padding:2px 6px;font-size:12px;margin-top:4px;margin-left:4px}
+.nava-prof-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.nava-prof-actions button{width:100%;margin:0;padding:8px;font-size:12px;border-radius:14px}
+#navaToast{position:fixed;bottom:84px;left:50%;transform:translateX(-50%) translateY(20px);background:rgba(15,23,42,0.97);color:#e9edef;border:1.5px solid #00c4b4;padding:11px 18px;border-radius:22px;font-size:13px;font-weight:bold;z-index:999999;box-shadow:0 8px 25px rgba(0,0,0,0.65);opacity:0;pointer-events:none;transition:all 0.25s ease;max-width:90vw;text-align:center}
+#navaToast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 </style>
-  <link rel="stylesheet" href="nava-redesign.css">
 </head>
 <body>
+<div id="navaToast"></div>
+
+<div id="navaPinOverlay" style="display:none;position:fixed;inset:0;background:#0b141a;z-index:9999;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center">
+  <div style="font-size:44px;margin-bottom:10px">🔒</div>
+  <h3 style="color:#00c4b4;margin-bottom:6px">برنامه نوا قفل است</h3>
+  <p style="font-size:12px;color:#8696a0;margin-bottom:18px">لطفاً رمز ۴ رقمی خود را وارد کنید</p>
+  <input id="navaPinUnlockInp" type="password" inputmode="numeric" maxlength="4" placeholder="• • • •" style="max-width:180px;text-align:center;font-size:24px;letter-spacing:10px;margin-bottom:14px" oninput="checkNavaPin()">
+  <div id="navaPinErr" style="color:#f87171;font-size:12px;height:18px;margin-bottom:10px"></div>
+  <button class="btn-g" style="font-size:11px;margin-top:10px" onclick="if(confirm('با خروج از حساب، رمز قفل حذف می‌شود. ادامه می‌دهید؟')){localStorage.removeItem('nava_app_pin');logout();}">فراموشی رمز (خروج از حساب)</button>
+</div>
+
 <div id="scr-ob1" class="screen"><div class="ob-ico">💠</div><h2>به نوا (Nava) خوش آمدید</h2><p style="color:#cbd5e1;font-size:14px;line-height:1.7;max-width:300px;margin-top:8px">پیام‌رسان و تماس صوتی و تصویری سریع، امن و بدون مرز.</p><div class="dots"><span class="on"></span><span></span><span></span></div><button class="btn-b" style="width:100%;max-width:260px" onclick="showScr('scr-ob2')">بعدی</button></div>
 <div id="scr-ob2" class="screen"><div class="ob-ico">📶</div><h2>بهینه برای اینترنت ضعیف</h2><p style="color:#cbd5e1;font-size:14px;line-height:1.7;max-width:300px;margin-top:8px">تماس پایدار و نرخ لحظه‌ای سرای شهزاده کابل و ارزهای جهانی.</p><div class="dots"><span></span><span class="on"></span><span></span></div><button class="btn-b" style="width:100%;max-width:260px" onclick="showScr('scr-login')">شروع استفاده</button></div>
 <div id="scr-login" class="screen">
@@ -151,9 +167,14 @@ button:active{transform:scale(0.96)}
     <p style="font-size:12px;color:#94a3b8;margin-bottom:14px">نام و شماره موبایل یا آیدی دلخواه خود را وارد کنید</p>
     <input id="regName" placeholder="نام نمایشی شما" style="margin-bottom:10px">
     <input id="loginIdInp" placeholder="شماره موبایل یا آیدی (@ali)" dir="auto">
+    <label style="display:flex;align-items:flex-start;gap:8px;text-align:right;font-size:11px;color:#cbd5e1;margin-top:12px;cursor:pointer;line-height:1.5">
+      <input id="eulaCheck" type="checkbox" checked style="width:16px;height:16px;margin-top:2px;flex-shrink:0">
+      <span>قوانین استفاده و <a href="privacy.html" target="_blank" style="color:#00c4b4;text-decoration:underline">سیاست حریم خصوصی نوا</a> را می‌پذیرم.</span>
+    </label>
     <button class="btn-gr" style="width:100%;margin-top:14px" onclick="completeLogin()">ورود به نوا</button>
   </div>
 </div>
+
 <div class="hdr">
   <div class="brand">💠 نوا (Nava)</div>
   <div style="display:flex;gap:6px;align-items:center">
@@ -171,17 +192,24 @@ button:active{transform:scale(0.96)}
   </div>
   <span class="btn-b" style="padding:5px 10px;font-size:11px">اطلاعات</span>
 </div>
+
 <div id="t-chats" class="tab-p act">
   <div class="box">
-    <div class="search-wrap"><input id="chatSearch" placeholder="🔍 جستجو در چت‌ها و مخاطبین..." oninput="rndC()"></div>
+    <div class="search-wrap" style="margin-bottom:8px"><input id="chatSearch" placeholder="🔍 جستجو در چت‌ها و مخاطبین..." oninput="rndC()"></div>
     <div class="pill-row">
       <button class="pill-btn" onclick="tab('t-prof',document.querySelectorAll('.nav button')[2])">➕ افزودن دوست</button>
       <button class="pill-btn" style="background:rgba(0,196,180,0.16);border-color:#00c4b4" onclick="openCreateGroup()">👥 گروه جدید</button>
+      <button class="pill-btn" style="background:rgba(245,158,11,0.18);border-color:#f59e0b;color:#fbbf24" onclick="openCardMaker()">🎴 کارت تبریک</button>
     </div>
     <div id="chatList"></div>
   </div>
 </div>
+
 <div id="t-call" class="tab-p">
+  <div id="quickCallBox" class="box">
+    <b style="font-size:13px;color:var(--cyan);display:block;margin-bottom:8px">📞 تماس‌های اخیر و سریع</b>
+    <div id="qcList"></div>
+  </div>
   <div class="box">
     <div class="row" style="margin-bottom:6px">
       <span style="font-size:12px;color:var(--mut)">حالت اقتصادی (اینترنت ضعیف):</span>
@@ -201,37 +229,46 @@ button:active{transform:scale(0.96)}
     </div>
   </div>
 </div>
+
 <div id="t-prof" class="tab-p">
+  <div class="box">
+    <div style="display:flex;align-items:center;gap:14px;padding-bottom:12px;border-bottom:1px solid var(--brd)">
+      <div onclick="document.getElementById('avInp').click()" style="width:72px;height:72px;min-width:72px;border-radius:50%;border:2.5px solid var(--cyan);background:var(--elev);display:flex;align-items:center;justify-content:center;font-size:28px;overflow:hidden;cursor:pointer" id="profAvBox">👤</div>
+      <input id="avInp" type="file" accept="image/*" style="display:none" onchange="upMyAvatar(this)">
+      <div style="flex:1">
+        <b id="myNameTxt" style="font-size:16px;color:var(--cyan)"></b>
+        <div id="myId" class="id-txt" style="display:block;font-size:12px;margin-top:3px"></div>
+      </div>
+    </div>
+    <div class="nava-prof-actions">
+      <button class="btn-g" onclick="chgName()">✏️ ویرایش نام</button>
+      <button class="btn-g" onclick="logout()">🔄 تغییر حساب</button>
+      <button class="btn-b" onclick="shareNavaInvite()">📤 دعوت دوستان</button>
+      <button id="navaPinSetBtn" class="btn-g" style="border-color:#00c4b4;color:#00c4b4" onclick="setupNavaPin()">🔓 تنظیم رمز ۴ رقمی</button>
+    </div>
+    <div style="font-size:13px;font-weight:bold;margin:14px 0 8px;padding-top:12px;border-top:1px solid var(--brd)">➕ افزودن مخاطب جدید:</div>
+    <div class="btns">
+      <input id="cNum" placeholder="آیدی یا شماره" dir="auto">
+      <input id="cName" placeholder="نام مخاطب">
+    </div>
+    <div style="display:flex;gap:8px;margin-top:10px">
+      <button class="btn-f" style="margin-top:0;flex:1" onclick="addCnt()">ذخیره در مخاطبین</button>
+      <button class="btn-g" style="flex:1;border-radius:22px" onclick="pickFromPhoneBook()">📱 از دفترچه تلفن</button>
+    </div>
+  </div>
+  <div id="adminWrap" style="display:none;margin:10px 12px">
+    <button id="tgAdmBtn" class="btn-g" style="width:100%;border:1px solid #f59e0b;color:#fbbf24" onclick="toggleAdminPanel()">🛡️ باز کردن پنل مدیریت (نرخ ارز و تبلیغات) ▼</button>
+  </div>
   <div id="adminBox" class="box" style="display:none;border:1.5px solid #f59e0b">
     <div class="row" style="margin-bottom:8px"><b style="color:#fbbf24;font-size:14px">🛡️ پنل مدیریت نوا</b></div>
     <input id="admAdTitle" placeholder="عنوان تبلیغ بالای برنامه" style="margin-bottom:6px">
     <input id="admAdSub" placeholder="توضیح یا شماره تماس تبلیغ" style="margin-bottom:8px">
     <button class="btn-b" style="width:100%;margin-bottom:12px" onclick="saveAdminAd()">🚀 انتشار تبلیغ</button>
-    <div style="font-size:12px;color:#34d399;margin-bottom:6px">🏦 نرخ سرای شهزاده کابل (افغانی):</div>
+    <div style="font-size:12px;color:#34d399;margin-bottom:6px">✏️ ویرایش نرخ‌های سرای شهزاده (مخصوص مدیر):</div>
     <div class="sarai-grid" id="admRatesGrid"></div>
     <button class="btn-gr" style="width:100%" onclick="saveAdminRates()">💾 ذخیره و انتشار نرخ‌ها</button>
   </div>
-  <div class="box">
-    <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid var(--brd)">
-      <div onclick="document.getElementById('avInp').click()" style="width:68px;height:68px;min-width:68px;border-radius:50%;border:2px solid var(--cyan);background:var(--elev);display:flex;align-items:center;justify-content:center;font-size:26px;overflow:hidden;cursor:pointer" id="profAvBox">👤</div>
-      <input id="avInp" type="file" accept="image/*" style="display:none" onchange="upMyAvatar(this)">
-      <div style="flex:1">
-        <b id="myNameTxt" style="font-size:16px;color:var(--cyan)"></b>
-        <div id="myId" class="id-txt" style="display:block;font-size:12px;margin-top:3px"></div>
-        <div style="display:flex;gap:6px;margin-top:8px">
-          <button class="btn-g" style="padding:5px 10px;font-size:11px" onclick="chgName()">ویرایش نام</button>
-          <button class="btn-g" style="padding:5px 10px;font-size:11px" onclick="logout()">تغییر حساب</button>
-        </div>
-      </div>
-    </div>
-    <div style="font-size:13px;font-weight:bold;margin-bottom:8px">➕ افزودن مخاطب جدید:</div>
-    <div class="btns">
-      <input id="cNum" placeholder="آیدی یا شماره" dir="auto">
-      <input id="cName" placeholder="نام مخاطب">
-    </div>
-    <button class="btn-f" onclick="addCnt()">ذخیره در مخاطبین</button>
-  </div>
-  <div class="box">
+  <div id="saraiCardBox" class="box">
     <div class="row"><b style="font-size:13px;color:var(--cyan)">🏦 نرخ سرای شهزاده کابل (افغانی)</b><span id="saraiDate" style="font-size:11px;color:#10b981">به‌روز</span></div>
     <div class="sarai-grid" id="saraiGrid"></div>
     <div style="border-top:1px solid var(--brd);padding-top:10px;margin-top:8px">
@@ -244,8 +281,11 @@ button:active{transform:scale(0.96)}
     </div>
   </div>
   <div class="box">
-    <div class="row"><b style="font-size:13px;color:var(--cyan)">💱 نرخ جهانی ارز (دلار)</b><button class="btn-g" style="padding:5px 10px;font-size:11px" onclick="updRates()">به‌روزرسانی</button></div>
+    <div class="row"><b style="font-size:13px;color:var(--cyan)">💱 نرخ جهانی ارزها به افغانی (AFN)</b><button class="btn-g" style="padding:5px 10px;font-size:11px" onclick="updRates()">به‌روزرسانی</button></div>
     <div class="rate-grid" id="rateBox">در حال دریافت...</div>
+  </div>
+  <div style="text-align:center;padding:12px;font-size:12px;color:var(--mut)">
+    <a href="privacy.html" target="_blank" style="color:var(--cyan);text-decoration:none">🛡️ قوانین و سیاست حفظ حریم خصوصی نوا (Privacy Policy)</a>
   </div>
 </div>
 <div class="nav">
@@ -253,6 +293,7 @@ button:active{transform:scale(0.96)}
   <button onclick="tab('t-call',this)">📞 شماره‌گیر</button>
   <button onclick="tab('t-prof',this)">👤 پروفایل و صرافی</button>
 </div>
+
 <div id="chatRoom">
   <div class="cr-hdr">
     <div style="display:flex;align-items:center;gap:8px;overflow:hidden">
@@ -264,6 +305,7 @@ button:active{transform:scale(0.96)}
       </div>
     </div>
     <div style="display:flex;gap:5px;align-items:center;flex-shrink:0">
+      <button id="navaHdrSaveUnknown" type="button" class="save-unk-btn" style="display:none" onclick="saveUnknownNumberEverywhere(activeChat)">➕ ثبت</button>
       <button class="hdr-circle-btn" style="color:#00c4b4" onclick="qCall(activeChat,false)">📞</button>
       <button class="hdr-circle-btn" style="color:#10b981" onclick="qCall(activeChat,true)">📹</button>
       <button class="hdr-circle-btn" style="background:#b45309;color:#fff;font-size:14px" onclick="reportChat()">🚩</button>
@@ -286,11 +328,21 @@ button:active{transform:scale(0.96)}
     <button class="c-send-btn" onclick="sndMsg()">➤</button>
     <button class="c-icon-btn" onclick="tgEmoji(event)">😊</button>
     <input id="mInp" placeholder="پیام خود را بنویسید..." oninput="onTyping()" onkeydown="if(event.key==='Enter')sndMsg()">
+    <button id="navaVoiceBtn" type="button" class="c-icon-btn" onclick="toggleVoiceRec()">🎤</button>
     <button class="c-icon-btn" onclick="document.getElementById('chatPicInp').click()">📷</button>
     <input id="chatPicInp" type="file" accept="image/*" style="display:none" onchange="sndChatImg(this)">
   </div>
 </div>
 
+<div id="navaReactBar" class="nava-react-bar" onclick="event.stopPropagation()">
+  <button type="button" onclick="applyMsgReaction('❤️')">❤️</button>
+  <button type="button" onclick="applyMsgReaction('👍')">👍</button>
+  <button type="button" onclick="applyMsgReaction('😂')">😂</button>
+  <button type="button" onclick="applyMsgReaction('😍')">😍</button>
+  <button type="button" onclick="applyMsgReaction('🙏')">🙏</button>
+  <button type="button" class="act-pill" onclick="triggerBarReply()">↩️ پاسخ</button>
+  <button type="button" id="navaZoomPicBtn" class="act-pill" style="background:#334155;color:#fff;display:none" onclick="triggerBarZoom()">🔍</button>
+</div>
 <div id="stPost">
   <div class="box" style="width:100%;max-width:350px;margin:auto">
     <div class="row" style="margin-bottom:10px"><b>ارسال وضعیت جدید (۲۴ ساعته)</b><button class="btn-g" onclick="document.getElementById('stPost').style.display='none'">✕</button></div>
@@ -301,8 +353,16 @@ button:active{transform:scale(0.96)}
 </div>
 
 <div id="stView" onclick="if(!event.target.closest('button,input'))nextStSlide()">
-  <div style="width:100%"><div id="stProg"><div id="stProgBar"></div></div>
-  <div class="row"><span id="stVFrom" style="color:#00c4b4;font-weight:bold"></span><button class="btn-g" onclick="closeSt()">✕</button></div></div>
+  <div style="width:100%">
+    <div class="row">
+      <span id="stVFrom" style="color:#00c4b4;font-weight:bold"></span>
+      <div style="display:flex;gap:6px">
+        <button id="navaDelStoryBtn" type="button" style="display:none;background:#ef4444;color:#fff;padding:6px 10px;font-size:12px" onclick="event.stopPropagation();deleteCurrentStory()">🗑️ حذف</button>
+        <button type="button" style="background:#b45309;color:#fff;padding:6px 10px;font-size:12px" onclick="event.stopPropagation();reportStory()">🚩 گزارش</button>
+        <button class="btn-g" onclick="closeSt()">✕</button>
+      </div>
+    </div>
+  </div>
   <div id="stMediaWrap" style="display:flex;align-items:center;justify-content:center;width:100%"><img id="stVImg" src=""></div>
   <div id="stVTxt" style="text-align:center;font-size:14px"></div>
   <div class="btns" style="width:100%;align-items:center">
@@ -331,45 +391,211 @@ button:active{transform:scale(0.96)}
   </div>
 </div>
 
-<div id="modalBox" class="modal-ov" onclick="if(event.target===this)this.style.display='none'"></div>
- <script>
-const DB='https://nava-7e52d-default-rtdb'+'.firebaseio.com';
-const ADMIN_IDS=['05380885057'];
-let myId=localStorage.getItem('nava_id')||'';
-let myName=localStorage.getItem('nava_name')||'کاربر نوا';
-let ecoMode=true,activeChat=null,activeGrp=null,replyQuote=null;
-let cnts=[],blkList=[],pinnedChats=[],avatarsMap={},unreadMap={},lastChatHash='';
-try{cnts=JSON.parse(localStorage.getItem('n_cnts')||'[]');}catch(e){}
-try{blkList=JSON.parse(localStorage.getItem('n_blk')||'[]');}catch(e){}
-try{pinnedChats=JSON.parse(localStorage.getItem('nava_pinned_chats')||'[]');}catch(e){}
+<div id="cardMakerModal" class="modal-ov" style="overflow-y:auto;justify-content:flex-start;padding-top:16px">
+  <div class="box" style="width:100%;max-width:400px;margin:0 auto 24px;border:1.5px solid var(--cyan)">
+    <div class="row" style="margin-bottom:10px">
+      <b style="color:var(--cyan);font-size:15px">🎴 کارت‌ساز اختصاصی نوا</b>
+      <button class="btn-g" style="padding:5px 10px" onclick="document.getElementById('cardMakerModal').style.display='none'">✕</button>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:10px" id="cmCatBtns">
+      <button class="btn-b" style="padding:8px 4px;font-size:11px" onclick="setCmCat('bday',this)">🎂 تولد</button>
+      <button class="btn-g" style="padding:8px 4px;font-size:11px" onclick="setCmCat('wed',this)">💍 عروسی</button>
+      <button class="btn-g" style="padding:8px 4px;font-size:11px" onclick="setCmCat('eid',this)">🌙 عیدی</button>
+      <button class="btn-g" style="padding:8px 4px;font-size:11px" onclick="setCmCat('cond',this)">🖤 تسلیت</button>
+    </div>
+    <div style="font-size:11px;color:var(--mut);margin-bottom:5px">✨ انتخاب جمله آماده (۱ تا ۴):</div>
+    <div id="cmPresets" style="display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:8px"></div>
+    <div id="cmPreview" style="border-radius:16px;padding:18px 14px;text-align:center;background:linear-gradient(145deg,#0f292e,#071318);border:2px solid #d4af37;position:relative;margin-bottom:10px">
+      <img id="cmUserImg" style="display:none;width:100%;max-height:170px;object-fit:cover;border-radius:12px;margin-bottom:12px;border:1.5px solid rgba(212,175,55,0.5)">
+      <div id="cmTitleOut" style="font-size:19px;font-weight:bold;color:#fbbf24;margin-bottom:8px">تولدت مبارک عزیز دل 🎂</div>
+      <div id="cmBodyOut" style="font-size:13px;color:#e9edef;line-height:1.7;margin-bottom:14px">با بهترین آرزوها از طرف من؛ همیشه شاد و سلامت باشی</div>
+      <div style="font-size:11px;color:#00c4b4;border-top:1px solid rgba(255,255,255,0.1);padding-top:8px">💠 ساخته شده با پیام‌رسان نوا (Nava)</div>
+    </div>
+    <input id="cmTitleInp" placeholder="عنوان کارت..." style="margin-bottom:7px;font-size:13px" oninput="updCmPreview()">
+    <input id="cmBodyInp" placeholder="متن دلخواه شما..." style="margin-bottom:8px;font-size:13px" oninput="updCmPreview()">
+    <div style="display:flex;gap:6px;margin-bottom:10px">
+      <button class="btn-g" style="flex:1;font-size:12px" onclick="document.getElementById('cmImgInp').click()">🖼️ افزودن عکس به کارت</button>
+      <button class="btn-g" style="font-size:12px" onclick="clrCmImg()">حذف عکس</button>
+      <input id="cmImgInp" type="file" accept="image/*" style="display:none" onchange="loadCmImg(this)">
+    </div>
+    <div style="display:flex;gap:8px">
+      <button class="btn-b" style="flex:1" onclick="exportCardImg('download')">📥 ذخیره در گالری</button>
+      <button class="btn-gr" style="flex:1" onclick="exportCardImg('chat')">➤ ارسال در چت</button>
+    </div>
+  </div>
+</div>
 
-function cleanId(r){return String(r||'').trim().toLowerCase().replace(/[^a-z0-9_]/g,'');}
-function roomKey(a,b){if(String(a).startsWith('grp_'))return a;if(String(b).startsWith('grp_'))return b;return [cleanId(a),cleanId(b)].sort().join('_');}
+<div id="modalBox" class="modal-ov" onclick="if(event.target===this)this.style.display='none'"></div>
+<script>
+const DB='https://nava-7e52d-default-rtdb.'+'firebaseio.com';
+const ADMIN_NUMS=['5380885057'];
+let myId='',myName=localStorage.getItem('nava_name')||'کاربر نوا';
+let ecoMode=true,activeChat=null,replyQuote=null;
+let cnts=[],blkList=[],pinnedChats=[],avatarsMap={},unreadMap={},lastChatHash='';
+
+function toEnDigits(str){
+  return String(str||'')
+    .replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d))
+    .replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+}
+
+document.addEventListener('input',function(e){
+  if(e.target&&(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA')&&e.target.type!=='file'&&e.target.type!=='checkbox'){
+    const v=e.target.value,f=toEnDigits(v);
+    if(v!==f)e.target.value=f;
+  }
+},true);
+
+let toastTmr=null;
+function showNavaToast(msg){
+  const el=document.getElementById('navaToast');
+  if(!el)return;
+  el.textContent=String(msg||'').replace(/\n/g,' - ');
+  el.classList.add('show');
+  clearTimeout(toastTmr);
+  toastTmr=setTimeout(()=>el.classList.remove('show'),3000);
+}
+window.alert=function(msg){showNavaToast(msg);};
+
+function normalizeNavaPhone(raw){
+  let s=toEnDigits(raw).trim().toLowerCase();
+  if(!s)return '';
+  if(s.startsWith('grp_')||s==='nava_bot')return s;
+  if(/[a-z]/.test(s))return s.replace(/[^a-z0-9_]/g,'');
+  let d=s.replace(/\D/g,'');
+  if(!d)return '';
+  if(d.startsWith('00'))d=d.slice(2);
+  if(d.startsWith('90')&&d.length===12)return d.slice(2);
+  if(d.startsWith('98')&&d.length===12)return d.slice(2);
+  if(d.startsWith('93')&&d.length===11)return d.slice(2);
+  if(d.startsWith('0')&&(d.length===10||d.length===11))return d.slice(1);
+  return d;
+}
+function cleanId(r){return normalizeNavaPhone(r);}
+function formatDisplayPhone(id){
+  const c=String(id||'').trim();
+  if(!c||c.startsWith('grp_')||c==='nava_bot')return c;
+  if(/^\d{9,10}$/.test(c)&&!c.startsWith('0'))return '0'+c;
+  return c;
+}
+function roomKey(a,b){
+  if(String(a).startsWith('grp_'))return a;
+  if(String(b).startsWith('grp_'))return b;
+  return [cleanId(a),cleanId(b)].sort().join('_');
+}
 async function dbSet(p,d){return fetch(DB+'/'+p+'.json',{method:'PUT',body:JSON.stringify(d)});}
 async function dbPush(p,d){return fetch(DB+'/'+p+'.json',{method:'POST',body:JSON.stringify(d)});}
 async function dbGet(p){try{const r=await fetch(DB+'/'+p+'.json');return await r.json();}catch(e){return null;}}
 async function dbDel(p){return fetch(DB+'/'+p+'.json',{method:'DELETE'});}
 
+myId=cleanId(localStorage.getItem('nava_id')||'');
+if(myId)localStorage.setItem('nava_id',myId);
+
+try{
+  const rawCnts=JSON.parse(localStorage.getItem('n_cnts')||'[]');
+  const seenSet=new Set();
+  rawCnts.forEach(c=>{
+    if(!c)return;
+    const norm=cleanId(c.num||c.raw);
+    if(norm&&!seenSet.has(norm)){
+      seenSet.add(norm);
+      cnts.push({name:c.name||c.raw||norm,num:norm,raw:toEnDigits(c.raw||norm),lastT:c.lastT||0});
+    }
+  });
+  localStorage.setItem('n_cnts',JSON.stringify(cnts));
+}catch(e){}
+try{blkList=JSON.parse(localStorage.getItem('n_blk')||'[]');}catch(e){}
+try{pinnedChats=JSON.parse(localStorage.getItem('nava_pinned_chats')||'[]');}catch(e){}
+
+function bumpChatToTop(rawId,displayName,customTime){
+  const cid=cleanId(rawId);
+  if(!cid)return;
+  const now=customTime||Date.now();
+  const idx=cnts.findIndex(c=>cleanId(c.num)===cid);
+  if(idx!==-1){
+    if(now>(cnts[idx].lastT||0))cnts[idx].lastT=now;
+    if(displayName&&cleanId(cnts[idx].name)===cid)cnts[idx].name=displayName;
+  }else{
+    const disp=formatDisplayPhone(cid);
+    cnts.unshift({name:displayName||('ناشناس ('+disp+')'),num:cid,raw:toEnDigits(rawId||disp),lastT:now});
+  }
+  localStorage.setItem('n_cnts',JSON.stringify(cnts));
+  rndC();
+}
+
 function showScr(id){document.querySelectorAll('.screen').forEach(s=>s.style.display='none');if(id)document.getElementById(id).style.display='flex';}
-function tab(id,el){document.querySelectorAll('.tab-p').forEach(p=>p.classList.remove('act'));document.getElementById(id).classList.add('act');document.querySelectorAll('.nav button').forEach(b=>b.classList.remove('act'));if(el)el.classList.add('act');document.getElementById('stBar').style.display=(id==='t-chats')?'flex':'none';document.getElementById('adBan').style.display=(id==='t-chats')?'flex':'none';}
+function tab(id,el){
+  document.querySelectorAll('.tab-p').forEach(p=>p.classList.remove('act'));
+  document.getElementById(id).classList.add('act');
+  document.querySelectorAll('.nav button').forEach(b=>b.classList.remove('act'));
+  if(el)el.classList.add('act');
+  document.getElementById('stBar').style.display=(id==='t-chats')?'flex':'none';
+  document.getElementById('adBan').style.display=(id==='t-chats')?'flex':'none';
+  if(id==='t-call')renderQuickCalls();
+}
 
 function tgTheme(){const l=!document.body.classList.contains('nava-light');document.body.classList.toggle('nava-light',l);document.getElementById('themeBtn').textContent=l?'🌙':'☀️';localStorage.setItem('nava_theme_mode',l?'light':'dark');}
 if(localStorage.getItem('nava_theme_mode')==='light'){document.body.classList.add('nava-light');setTimeout(()=>{const b=document.getElementById('themeBtn');if(b)b.textContent='🌙';},50);}
 
 let curLang=localStorage.getItem('nava_lang')||'fa';
-const psDict={'گفت‌وگوها و مخاطبین':'خبرې اترې','➕ افزودن دوست':'➕ ملګری زیات کړئ','👥 گروه جدید':'👥 نوې ډله','💬 چت‌ها':'💬 خبرې','📞 شماره‌گیر':'📞 شمېره','👤 پروفایل و صرافی':'👤 پېژندپاڼه او صرافي','📞 تماس صوتی':'📞 غږیزه اړیکه','📹 تماس تصویری':'📹 ویډیويي اړیکه'};
+const psDict={'➕ افزودن دوست':'➕ ملګری زیات کړئ','👥 گروه جدید':'👥 نوې ډله','💬 چت‌ها':'💬 خبرې','📞 شماره‌گیر':'📞 شمېره','👤 پروفایل و صرافی':'👤 پېژندپاڼه او صرافي','📞 تماس صوتی':'📞 غږیزه اړیکه','📹 تماس تصویری':'📹 ویډیويي اړیکه'};
 function tgLang(){curLang=curLang==='fa'?'ps':'fa';localStorage.setItem('nava_lang',curLang);document.getElementById('langBtn').textContent=curLang==='fa'?'🌐 پښتو':'🌐 دری';document.querySelectorAll('button,b').forEach(el=>{if(el.children.length===0){const t=el.textContent.trim();if(curLang==='ps'&&psDict[t]){el.dataset.fa=t;el.textContent=psDict[t];}else if(curLang==='fa'&&el.dataset.fa)el.textContent=el.dataset.fa;}});}
 
+const savedPin=localStorage.getItem('nava_app_pin');
+if(savedPin&&myId){const ov=document.getElementById('navaPinOverlay');if(ov)ov.style.display='flex';}
+function checkNavaPin(){
+  const val=toEnDigits(document.getElementById('navaPinUnlockInp').value).trim();
+  if(val.length===4){
+    if(val===localStorage.getItem('nava_app_pin')){
+      document.getElementById('navaPinOverlay').style.display='none';
+      document.getElementById('navaPinUnlockInp').value='';
+      document.getElementById('navaPinErr').textContent='';
+    }else{
+      document.getElementById('navaPinErr').textContent='❌ رمز اشتباه است!';
+      document.getElementById('navaPinUnlockInp').value='';
+    }
+  }
+}
+function setupNavaPin(){
+  const cur=localStorage.getItem('nava_app_pin');
+  if(cur){
+    if(confirm('قفل رمز عبور هم‌اکنون فعال است. غیرفعال شود؟')){
+      localStorage.removeItem('nava_app_pin');
+      showNavaToast('🔓 قفل رمز عبور غیرفعال شد');
+      updPinBtnLabel();
+    }
+    return;
+  }
+  const p1=toEnDigits(prompt('یک رمز ۴ رقمی (فقط عدد) وارد کنید:')||'').trim();
+  if(!p1)return;
+  if(!/^\d{4}$/.test(p1))return showNavaToast('لطفاً دقیقاً ۴ رقم عددی وارد کنید');
+  localStorage.setItem('nava_app_pin',p1);
+  showNavaToast('✅ قفل رمز ۴ رقمی فعال شد!');
+  updPinBtnLabel();
+}
+function updPinBtnLabel(){
+  const b=document.getElementById('navaPinSetBtn');
+  if(b)b.textContent=localStorage.getItem('nava_app_pin')?'🔒 قفل رمز: فعال':'🔓 تنظیم رمز ۴ رقمی';
+}
+function shareNavaInvite(){
+  const appLink='https://github.io';
+  const text='سلام! من از پیام‌رسان سریع و امن «نوا (Nava)» استفاده می‌کنم.\nآیدی من در نوا: '+(myId||'')+'\nلینک برنامه:\n'+appLink;
+  if(navigator.share)navigator.share({title:'دعوت به پیام‌رسان نوا (Nava)',text:text,url:appLink}).catch(()=>{});
+  else{navigator.clipboard.writeText(text);showNavaToast('✅ متن دعوت‌نامه کپی شد!');}
+}
+
 async function completeLogin(){
-  const raw=document.getElementById('loginIdInp').value.trim();
-  if(raw.length<3)return alert('لطفاً آیدی یا شماره خود را وارد کنید');
+  if(!document.getElementById('eulaCheck')?.checked)return showNavaToast('لطفاً ابتدا قوانین و حریم خصوصی را بپذیرید');
+  const raw=toEnDigits(document.getElementById('loginIdInp').value).trim();
+  if(raw.length<3)return showNavaToast('لطفاً آیدی یا شماره خود را وارد کنید');
   const nm=document.getElementById('regName').value.trim();
   if(nm){myName=nm;localStorage.setItem('nava_name',nm);}
   myId=cleanId(raw);localStorage.setItem('nava_id',myId);localStorage.setItem('nava_raw',raw);
   if(!localStorage.getItem('nava_welcomed')){
     localStorage.setItem('nava_welcomed','1');
     await dbPush('chats/'+roomKey(myId,'nava_bot'),{from:'nava_bot',txt:'سلام '+myName+'! به پیام‌رسان نوا خوش آمدید.',t:Date.now(),seen:false});
-    cnts.unshift({name:'پشتیبانی نوا (Nava)',num:'nava_bot',raw:'nava_bot'});localStorage.setItem('n_cnts',JSON.stringify(cnts));
+    cnts.unshift({name:'پشتیبانی نوا (Nava)',num:'nava_bot',raw:'nava_bot',lastT:Date.now()});
+    localStorage.setItem('n_cnts',JSON.stringify(cnts));
   }
   bootApp();
 }
@@ -387,7 +613,6 @@ function compImg(file,maxW=640,q=0.6){
     };r.readAsDataURL(file);
   });
 }
-
 async function upMyAvatar(inp){
   const f=inp.files&&inp.files[0];if(!f||!myId)return;
   const url=await compImg(f,220,0.75);
@@ -402,43 +627,135 @@ function renderMyAv(){
 
 function rndC(){
   const l=document.getElementById('chatList');if(!l)return;
-  const q=(document.getElementById('chatSearch')?.value||'').trim().toLowerCase();
-  let list=cnts.filter(c=>!q||(c.name||'').toLowerCase().includes(q)||(c.num||'').toLowerCase().includes(q));
-  list.sort((a,b)=>(pinnedChats.includes(b.num)?1:0)-(pinnedChats.includes(a.num)?1:0));
+  const q=toEnDigits(document.getElementById('chatSearch')?.value||'').trim().toLowerCase();
+  let list=cnts.filter(c=>!q||(c.name||'').toLowerCase().includes(q)||(c.num||'').toLowerCase().includes(q)||(c.raw||'').toLowerCase().includes(q));
+  list.sort((a,b)=>{
+    const pinDiff=(pinnedChats.includes(b.num)?1:0)-(pinnedChats.includes(a.num)?1:0);
+    if(pinDiff!==0)return pinDiff;
+    return (b.lastT||0)-(a.lastT||0);
+  });
   if(!list.length){l.innerHTML='<div style="text-align:center;color:var(--mut);padding:20px;font-size:13px">مخاطبی یافت نشد</div>';return;}
-  l.innerHTML=list.map(c=>{
-    const cid=cleanId(c.num),isGrp=String(c.num).startsWith('grp_'),isBot=cid==='nava_bot';
+  l.innerHTML='';
+  list.forEach(c=>{
+    const cid=cleanId(c.num),isGrp=String(c.num).startsWith('grp_'),isBot=cid==='nava_bot',isSaved=cid===myId;
+    const isUnknown=!isGrp&&!isBot&&!isSaved&&(cleanId(c.name)===cid||String(c.name).startsWith('ناشناس'));
     const avUrl=avatarsMap[cid];
-    const avHtml=avUrl?'<img src="'+avUrl+'">':(isBot?'💠':(isGrp?'👥':(c.name||'ن').trim()[0]));
-    const sub=isGrp?'گروه نوا':(isBot?'پشتیبانی رسمی نوا':(c.raw||c.num));
-    const pinCls=pinnedChats.includes(c.num)?' pinned':'';
-    const badge=unreadMap[cid]?'<span class="unread-badge">'+unreadMap[cid]+'</span>':'';
-    return '<div class="cnt-item'+pinCls+'" onclick="openRoom(\''+c.num+'\',\''+c.name.replace(/'/g,'')+'\')" oncontextmenu="tgPinChat(event,\''+c.num+'\')"><div style="display:flex;align-items:center;overflow:hidden"><div class="wa-av">'+avHtml+'</div><div style="overflow:hidden"><b style="font-size:14px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+c.name+'</b><div style="font-size:11px;color:var(--mut);direction:ltr;text-align:right">'+sub+'</div></div></div>'+badge+'</div>';
-  }).join('');
+    const avHtml=avUrl?'<img src="'+avUrl+'">':(isBot?'💠':(isGrp?'👥':(isSaved?'☁️':(c.name||'ن').trim()[0])));
+    const sub=isGrp?'گروه نوا':(isBot?'پشتیبانی رسمی نوا':(isSaved?'یادداشت‌های شخصی':(c.raw||formatDisplayPhone(cid))));
+    const row=document.createElement('div');
+    row.className='cnt-item'+(pinnedChats.includes(c.num)?' pinned':'');
+    row.onclick=()=>openRoom(c.num,c.name);
+    row.oncontextmenu=(e)=>tgPinChat(e,c.num);
+    const left=document.createElement('div');
+    left.style.cssText='display:flex;align-items:center;overflow:hidden;flex:1';
+    left.innerHTML='<div class="wa-av">'+avHtml+'</div><div style="overflow:hidden"><b style="font-size:14px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+c.name+'</b><div style="font-size:11px;color:var(--mut);direction:ltr;text-align:right">'+sub+'</div></div>';
+    row.appendChild(left);
+    if(isUnknown){
+      const sBtn=document.createElement('button');
+      sBtn.type='button';sBtn.className='save-unk-btn';sBtn.textContent='➕ ثبت';
+      sBtn.onclick=(e)=>{e.stopPropagation();saveUnknownNumberEverywhere(c.raw||c.num);};
+      row.appendChild(sBtn);
+    }
+    if(unreadMap[cid]){
+      const bdg=document.createElement('span');bdg.className='unread-badge';bdg.textContent=unreadMap[cid];row.appendChild(bdg);
+    }
+    l.appendChild(row);
+  });
 }
+
 function tgPinChat(e,num){e.preventDefault();pinnedChats=pinnedChats.includes(num)?pinnedChats.filter(x=>x!==num):[...pinnedChats,num];localStorage.setItem('nava_pinned_chats',JSON.stringify(pinnedChats));rndC();}
+
 function addCnt(){
-  const raw=document.getElementById('cNum').value.trim(),name=document.getElementById('cName').value.trim();
-  if(!raw||!name)return alert('نام و آیدی/شماره را وارد کنید');
-  const num=cleanId(raw);if(cnts.some(c=>c.num===num))return alert('قبلاً ذخیره شده است');
-  cnts.push({name,num,raw});localStorage.setItem('n_cnts',JSON.stringify(cnts));
-  document.getElementById('cNum').value='';document.getElementById('cName').value='';rndC();alert('مخاطب ذخیره شد!');
+  const raw=toEnDigits(document.getElementById('cNum').value).trim(),name=document.getElementById('cName').value.trim();
+  if(!raw||!name)return showNavaToast('نام و آیدی/شماره را وارد کنید');
+  const num=cleanId(raw);
+  const idx=cnts.findIndex(c=>cleanId(c.num)===num);
+  if(idx!==-1){cnts[idx].name=name;cnts[idx].raw=raw;cnts[idx].lastT=Date.now();}
+  else{cnts.unshift({name,num,raw,lastT:Date.now()});}
+  localStorage.setItem('n_cnts',JSON.stringify(cnts));
+  document.getElementById('cNum').value='';document.getElementById('cName').value='';rndC();showNavaToast('✅ مخاطب ذخیره شد!');
+}
+
+async function pickFromPhoneBook(){
+  if(!('contacts' in navigator&&'ContactsManager' in window)){
+    return showNavaToast('لطفاً شماره و نام را در کادر بالا وارد کنید');
+  }
+  try{
+    const picked=await navigator.contacts.select(['name','tel'],{multiple:true});
+    if(!picked||!picked.length)return;
+    let count=0;
+    picked.forEach(p=>{
+      const nm=(p.name&&p.name[0])?p.name[0].trim():'';
+      (p.tel||[]).forEach(t=>{
+        const rawEn=toEnDigits(t).trim();
+        const num=cleanId(rawEn);
+        if(num.length>=4&&!cnts.some(c=>cleanId(c.num)===num)){
+          cnts.unshift({name:nm||rawEn,num:num,raw:rawEn,lastT:Date.now()});
+          count++;
+        }
+      });
+    });
+    if(count>0){localStorage.setItem('n_cnts',JSON.stringify(cnts));rndC();showNavaToast('✅ '+count+' مخاطب اضافه شد');}
+    else showNavaToast('این مخاطبین قبلاً ذخیره شده‌اند');
+  }catch(e){}
+}
+
+function saveUnknownNumberEverywhere(rawNum){
+  const converted=toEnDigits(rawNum).trim();
+  const cid=cleanId(converted);
+  if(!cid)return showNavaToast('شماره یا آیدی معتبر نیست');
+  const m=document.getElementById('modalBox');
+  if(!m)return;
+  m.style.zIndex='999999';
+  m.innerHTML='<div class="box" style="width:100%;max-width:340px;margin:auto;text-align:center"><div class="row" style="margin-bottom:10px"><b style="color:var(--cyan)">➕ ذخیره نام مخاطب</b><button type="button" class="btn-g" onclick="document.getElementById(\'modalBox\').style.display=\'none\'">✕</button></div><div style="font-size:12px;color:var(--mut);margin-bottom:10px;direction:ltr">'+converted+'</div><input id="navaQuickSaveInp" placeholder="نام مخاطب را بنویسید..." style="margin-bottom:12px"><button type="button" id="navaQuickSaveSubmit" class="btn-gr" style="width:100%">✓ ذخیره مخاطب</button></div>';
+  m.style.display='flex';
+  const inp=document.getElementById('navaQuickSaveInp');
+  if(inp)inp.focus();
+  document.getElementById('navaQuickSaveSubmit').onclick=function(){
+    const cleanNm=(inp.value||'').trim();
+    if(!cleanNm)return showNavaToast('لطفاً نام را بنویسید');
+    m.style.display='none';
+    const idx=cnts.findIndex(c=>cleanId(c.num)===cid);
+    if(idx!==-1){cnts[idx].name=cleanNm;cnts[idx].num=cid;cnts[idx].raw=converted;}
+    else{cnts.unshift({name:cleanNm,num:cid,raw:converted,lastT:Date.now()});}
+    localStorage.setItem('n_cnts',JSON.stringify(cnts));
+    rndC();
+    if(cleanId(activeChat)===cid){
+      const tEl=document.getElementById('crTitle');if(tEl)tEl.textContent=cleanNm;
+      const hBtn=document.getElementById('navaHdrSaveUnknown');if(hBtn)hBtn.style.display='none';
+    }
+    showNavaToast('✅ به نام «'+cleanNm+'» ذخیره شد');
+  };
 }
 
 function openRoom(rawNum,name){
-  if(!rawNum)return alert('آیدی یا شماره مخاطب را وارد کنید');
-  const num=cleanId(rawNum);activeChat=num;lastChatHash='';unreadMap[num]=0;rndC();
-  document.getElementById('crTitle').textContent=name||rawNum;
-  document.getElementById('crSub').textContent=String(num).startsWith('grp_')?'گروه نوا':rawNum;
+  const cleanedRaw=toEnDigits(rawNum).trim();
+  if(!cleanedRaw)return showNavaToast('آیدی یا شماره مخاطب را وارد کنید');
+  const num=cleanId(cleanedRaw);
+  if(!num)return showNavaToast('شناسه مخاطب نامعتبر است');
+  activeChat=num;lastChatHash='';unreadMap[num]=0;rndC();
+  const known=cnts.find(c=>cleanId(c.num)===num);
+  const dispTitle=name||(known?known.name:formatDisplayPhone(num));
+  document.getElementById('crTitle').textContent=dispTitle;
+  document.getElementById('crSub').textContent=String(num).startsWith('grp_')?'گروه نوا':(known?.raw||formatDisplayPhone(num));
+  const hBtn=document.getElementById('navaHdrSaveUnknown');
+  if(hBtn){
+    const isUnk=!String(num).startsWith('grp_')&&num!=='nava_bot'&&num!==myId&&(!known||cleanId(known.name)===num||String(known.name).startsWith('ناشناس'));
+    hBtn.style.display=isUnk?'inline-flex':'none';
+  }
   const av=document.getElementById('crPeerAv'),url=avatarsMap[num];
-  av.innerHTML=url?'<img src="'+url+'">':(String(num).startsWith('grp_')?'👥':(name||rawNum)[0]);
+  av.innerHTML=url?'<img src="'+url+'">':(String(num).startsWith('grp_')?'👥':(dispTitle||'ن')[0]);
   document.getElementById('chatRoom').style.display='flex';
   loadChat(false);
 }
+
 function closeRoom(){activeChat=null;lastChatHash='';cancelReply();document.getElementById('chatRoom').style.display='none';}
 function tgChatMenu(e){e.stopPropagation();const m=document.getElementById('chatMenu');m.style.display=m.style.display==='flex'?'none':'flex';}
-document.addEventListener('click',()=>{const m=document.getElementById('chatMenu');if(m)m.style.display='none';const ep=document.getElementById('emojiPop');if(ep)ep.style.display='none';});
-
+document.addEventListener('click',()=>{
+  const m=document.getElementById('chatMenu');if(m)m.style.display='none';
+  const ep=document.getElementById('emojiPop');if(ep)ep.style.display='none';
+  const rb=document.getElementById('navaReactBar');if(rb)rb.style.display='none';
+});
 function tgEmoji(e){
   e.stopPropagation();const ep=document.getElementById('emojiPop');
   if(!ep.innerHTML){ep.innerHTML=['❤️','😂','👍','🙏','🔥','😍','👏','🌹','😊','😭','👌','🎉','💯','🤝','🥰','😎'].map(x=>'<button type="button" onclick="insEmoji(\''+x+'\')">'+x+'</button>').join('');}
@@ -451,6 +768,38 @@ function cancelReply(){replyQuote=null;document.getElementById('replyBar').style
 let lastTyp=0;
 function onTyping(){if(!activeChat||!myId)return;const n=Date.now();if(n-lastTyp>2000){lastTyp=n;dbSet('typing/'+activeChat+'/'+myId,n);}}
 
+let selectedMsgKey=null,selectedMsgData=null;
+function openMsgActionMenu(e,k,mData){
+  e.preventDefault();e.stopPropagation();
+  selectedMsgKey=k;selectedMsgData=mData;
+  const bar=document.getElementById('navaReactBar'),zoomBtn=document.getElementById('navaZoomPicBtn');
+  if(!bar)return;
+  zoomBtn.style.display=mData.img?'inline-flex':'none';
+  bar.style.display='flex';
+  const rect=e.currentTarget.getBoundingClientRect();
+  let topPos=rect.top-54;if(topPos<60)topPos=rect.bottom+8;
+  bar.style.top=topPos+'px';bar.style.left='50%';bar.style.transform='translateX(-50%)';
+}
+async function applyMsgReaction(emoji){
+  document.getElementById('navaReactBar').style.display='none';
+  if(!activeChat||!selectedMsgKey||!myId)return;
+  const rPath='chats/'+roomKey(myId,activeChat)+'/'+selectedMsgKey+'/reactions/'+myId;
+  if(selectedMsgData?.reactions?.[myId]===emoji)await dbDel(rPath);
+  else await dbSet(rPath,emoji);
+  lastChatHash='';loadChat(false);
+}
+function triggerBarReply(){
+  document.getElementById('navaReactBar').style.display='none';
+  if(!selectedMsgData)return;
+  let lbl=selectedMsgData.txt||'';
+  if(!lbl)lbl=selectedMsgData.img?'📷 تصویر':(selectedMsgData.vid?'🎥 ویدیو':(selectedMsgData.aud?'🎤 پیام صوتی':'پیام'));
+  setReply(lbl);
+}
+function triggerBarZoom(){
+  document.getElementById('navaReactBar').style.display='none';
+  if(selectedMsgData&&selectedMsgData.img)openPicFull(selectedMsgData.img);
+}
+
 async function loadChat(silent){
   if(!activeChat)return;
   const rPath='chats/'+roomKey(myId,activeChat);
@@ -458,22 +807,28 @@ async function loadChat(silent){
   const b=document.getElementById('cBox');
   if(!data){if(lastChatHash!=='empty'){lastChatHash='empty';b.innerHTML='<div style="text-align:center;color:var(--mut);margin-top:30px;font-size:13px">هنوز پیامی در این گفت‌وگو نیست</div>';}return;}
   const entries=Object.entries(data).sort((a,b)=>(a[1].t||0)-(b[1].t||0));
-  const hash=entries.map(e=>e[0]+':'+(e[1].seen?1:0)).join('|');
+  const hash=entries.map(e=>e[0]+':'+(e[1].seen?1:0)+':'+(e[1].reactions?Object.values(e[1].reactions).join(''):'')).join('|');
   if(hash===lastChatHash)return;
-  lastChatHash=hash;
-  let h='';
+  lastChatHash=hash;b.innerHTML='';
   for(const [k,m] of entries){
     const isMe=cleanId(m.from)===cleanId(myId);
     if(!isMe&&!m.seen)dbSet(rPath+'/'+k+'/seen',true);
-       const tm=m.t?new Date(m.t).toLocaleTimeString('fa-IR',{hour:'2-digit',minute:'2-digit'}):'';
+    const div=document.createElement('div');
+    div.className='msg '+(isMe?'me':'ot');
+    div.onclick=(e)=>openMsgActionMenu(e,k,m);
+    div.oncontextmenu=(e)=>{e.preventDefault();delSingleMsg(e,k);};
+    if(m.img){const im=document.createElement('img');im.src=m.img;im.style.cssText='max-width:210px;max-height:250px;border-radius:10px;display:block;margin-bottom:4px;cursor:pointer';div.appendChild(im);}
+    if(m.vid){const vd=document.createElement('video');vd.src=m.vid;vd.controls=true;vd.playsInline=true;vd.style.cssText='max-width:210px;max-height:250px;border-radius:10px;display:block;margin-bottom:4px;background:#000';vd.onclick=e=>e.stopPropagation();div.appendChild(vd);}
+    if(m.aud){const au=document.createElement('audio');au.src=m.aud;au.controls=true;au.style.cssText='max-width:210px;height:36px;display:block;margin-bottom:4px';au.onclick=e=>e.stopPropagation();div.appendChild(au);}
+    if(m.txt){const td=document.createElement('div');td.innerHTML=String(m.txt).replace(/</g,'&lt;').replace(/\n/g,'<br>');div.appendChild(td);}
+    if(m.reactions&&Object.keys(m.reactions).length>0){const rx=document.createElement('div');rx.className='nava-msg-reactions';rx.textContent=Object.values(m.reactions).join(' ');div.appendChild(rx);}
+    const tm=m.t?new Date(m.t).toLocaleTimeString('fa-IR',{hour:'2-digit',minute:'2-digit'}):'';
     const tick=isMe?(m.seen?'<span class="tk-r">✓✓</span>':'<span class="tk-s">✓</span>'):'';
-    const media=m.img?'<img src="'+m.img+'" onclick="event.stopPropagation();openPicFull(this.src)" style="max-width:200px;max-height:240px;border-radius:10px;display:block;margin-bottom:4px;cursor:pointer">':(m.vid?'<video src="'+m.vid+'" controls playsinline style="max-width:200px;max-height:240px;border-radius:10px;display:block;margin-bottom:4px;background:#000"></video>':'');
-    const safeTxt=(m.txt||'').replace(/</g,'&lt;').replace(/\n/g,'<br>');
-    h+='<div class="msg '+(isMe?'me':'ot')+'" onclick="setReply(\''+(m.txt||'رسانه').replace(/'/g,'')+'\')" oncontextmenu="delSingleMsg(event,\''+k+'\')">'+media+safeTxt+'<div class="m-tm"><span>'+tm+'</span>'+tick+'</div></div>';
+    const tmDiv=document.createElement('div');tmDiv.className='m-tm';tmDiv.innerHTML='<span>'+tm+'</span>'+tick;div.appendChild(tmDiv);
+    b.appendChild(div);
   }
-  b.innerHTML=h;b.scrollTop=b.scrollHeight;
+  b.scrollTop=b.scrollHeight;
 }
-
 async function delSingleMsg(e,k){e.preventDefault();if(activeChat&&confirm('این پیام حذف شود؟')){await dbDel('chats/'+roomKey(myId,activeChat)+'/'+k);lastChatHash='';loadChat(false);}}
 function openPicFull(src){const m=document.getElementById('modalBox');m.innerHTML='<img src="'+src+'" style="max-width:100%;max-height:88vh;border-radius:12px;margin:auto"><button class="btn-r" style="position:fixed;top:16px;right:16px;border-radius:50%;width:38px;height:38px;padding:0" onclick="document.getElementById(\'modalBox\').style.display=\'none\'">✕</button>';m.style.display='flex';}
 function showPeerModal(){
@@ -486,7 +841,7 @@ function showPeerModal(){
 function sendWakePush(targetId,title,body,isCall){
   const tid=cleanId(targetId);if(!tid||tid===myId||tid==='nava_bot')return;
   fetch(DB+'/users/'+tid+'/fcmToken.json').then(r=>r.json()).then(tok=>{
-    if(tok)fetch('https://broad-lake-506a.nava-connect-app'+'.workers.dev',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:tok,callerName:title+': '+body,callerId:myId,isVideo:!!isCall})}).catch(()=>{});
+    if(tok)fetch('https://broad-lake-506a.nava-connect-app'+'.workers.dev',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:tok,callerName:myName||'کاربر نوا',callerId:myId,title:title,body:body,isVideo:!!isCall})}).catch(()=>{});
   }).catch(()=>{});
 }
 
@@ -494,38 +849,82 @@ async function sndMsg(){
   if(!activeChat)return;const inp=document.getElementById('mInp');let txt=inp.value.trim();if(!txt)return;
   if(replyQuote){txt='↩️ «'+replyQuote+'»\n'+txt;cancelReply();}
   inp.value='';
-  await dbPush('chats/'+roomKey(myId,activeChat),{from:myId,to:activeChat,txt:txt,t:Date.now(),seen:false});
+  const now=Date.now();
+  await dbPush('chats/'+roomKey(myId,activeChat),{from:myId,to:activeChat,txt:txt,t:now,seen:false});
   sendWakePush(activeChat,'💬 '+myName,txt,false);
-  if(!cnts.some(c=>c.num===activeChat)){cnts.push({name:activeChat,num:activeChat,raw:activeChat});localStorage.setItem('n_cnts',JSON.stringify(cnts));rndC();}
+  bumpChatToTop(activeChat,'',now);
   loadChat(false);
 }
+
 async function sndChatImg(inp){
   const f=inp.files&&inp.files[0];if(!f||!activeChat)return;
   const url=await compImg(f,600,0.52);inp.value='';
-  await dbPush('chats/'+roomKey(myId,activeChat),{from:myId,to:activeChat,img:url,txt:'',t:Date.now(),seen:false});
+  const now=Date.now();
+  await dbPush('chats/'+roomKey(myId,activeChat),{from:myId,to:activeChat,img:url,txt:'',t:now,seen:false});
   sendWakePush(activeChat,'💬 '+myName,'📷 یک تصویر ارسال شد',false);
+  bumpChatToTop(activeChat,'',now);
   loadChat(false);
 }
+
+let vRec=null,vChunks=[],vStrm=null,vTmr=null;
+async function toggleVoiceRec(){
+  if(!activeChat)return;
+  const vBtn=document.getElementById('navaVoiceBtn');
+  if(!vRec){
+    try{
+      vStrm=await navigator.mediaDevices.getUserMedia({audio:true});
+      vChunks=[];vRec=new MediaRecorder(vStrm,{audioBitsPerSecond:32000});
+      vRec.ondataavailable=e=>{if(e.data.size>0)vChunks.push(e.data);};
+      vRec.onstop=()=>{
+        const fr=new FileReader();
+        fr.onloadend=async()=>{
+          const now=Date.now();
+          await dbPush('chats/'+roomKey(myId,activeChat),{from:myId,to:activeChat,aud:fr.result,txt:'',t:now,seen:false});
+          sendWakePush(activeChat,'💬 '+myName,'🎤 پیام صوتی ارسال شد',false);
+          bumpChatToTop(activeChat,'',now);
+          loadChat(false);
+        };
+        fr.readAsDataURL(new Blob(vChunks,{type:'audio/webm'}));
+        vStrm.getTracks().forEach(t=>t.stop());vRec=null;
+      };
+      vRec.start();vBtn.style.background='#dc2626';vBtn.style.color='#fff';vBtn.textContent='⏹';
+      vTmr=setTimeout(()=>{if(vRec)toggleVoiceRec();},60000);
+    }catch(e){showNavaToast('لطفاً اجازه دسترسی به میکروفون را بدهید');}
+  }else{
+    clearTimeout(vTmr);vBtn.style.background='';vBtn.style.color='';vBtn.textContent='🎤';vRec.stop();
+  }
+}
+
 function blkUser(){
   if(!activeChat)return;const cid=cleanId(activeChat),i=blkList.indexOf(cid);
-  if(i===-1){blkList.push(cid);alert('مخاطب مسدود شد');}else{blkList.splice(i,1);alert('مسدودی برداشته شد');}
+  if(i===-1){blkList.push(cid);showNavaToast('🚫 مخاطب مسدود شد');}else{blkList.splice(i,1);showNavaToast('✅ مسدودی برداشته شد');}
   localStorage.setItem('n_blk',JSON.stringify(blkList));
 }
 async function clearChatMsgs(){if(activeChat&&confirm('تمام پیام‌های این گفتگو پاک شوند؟')){await dbDel('chats/'+roomKey(myId,activeChat));lastChatHash='';loadChat(false);}}
 async function delActiveContact(){if(activeChat&&confirm('این مخاطب به‌طور کامل حذف شود؟')){const cid=cleanId(activeChat);cnts=cnts.filter(c=>cleanId(c.num)!==cid);localStorage.setItem('n_cnts',JSON.stringify(cnts));rndC();closeRoom();}}
-async function reportChat(){const r=prompt('دلیل گزارش این گفتگو/مخاطب:');if(r&&r.trim()){await dbPush('reports/'+cleanId(activeChat||'unknown'),{by:myId,target:activeChat,reason:r.trim(),t:Date.now()});alert('گزارش ثبت شد. تیم پشتیبانی نوا بررسی می‌کند. 🙏');}}
+async function reportChat(){const r=prompt('دلیل گزارش این گفتگو/مخاطب:');if(r&&r.trim()){await dbPush('reports/'+cleanId(activeChat||'unknown'),{by:myId,target:activeChat,reason:r.trim(),t:Date.now()});showNavaToast('گزارش ثبت شد. 🙏');}}
+
 let stGroups={},stQueue=[],stIdx=0,stTimer=null,curSt=null;
+function getMyContactNums(){
+  const s=new Set();if(myId)s.add(cleanId(myId));
+  cnts.forEach(c=>{if(c&&c.num&&!String(c.num).startsWith('grp_')&&c.num!=='nava_bot')s.add(cleanId(c.num));});
+  return s;
+}
 async function rndSt(){
   const bar=document.getElementById('stBar');if(!bar)return;
   const myAv=avatarsMap[myId]||localStorage.getItem('n_av_'+myId)||'';
-  let h='<div class="st-cir" onclick="document.getElementById(\'stPost\').style.display=\'flex\'"><div class="st-ring add">+</div><div class="st-lbl">وضعیت من</div></div>';
-  const data=await dbGet('stories'),now=Date.now(),groups={};
+  let h='<div class="st-cir" onclick="document.getElementById(\'avInp\').click()"><div class="st-ring" style="border:2px solid var(--cyan)">'+(myAv?'<img class="st-img" src="'+myAv+'">':'<div class="st-av">👤</div>')+'</div><div class="st-lbl">پروفایل من</div></div>';
+  h+='<div class="st-cir" onclick="document.getElementById(\'stPost\').style.display=\'flex\'"><div class="st-ring add">+</div><div class="st-lbl">وضعیت من</div></div>';
+  const data=await dbGet('stories'),now=Date.now(),groups={},myContacts=getMyContactNums();
   if(data){
     for(const [id,s] of Object.entries(data)){
       if(!s||!s.t)continue;
       if(now-s.t>86400000){dbDel('stories/'+id);continue;}
       const uid=cleanId(s.from||'u');
-      if(!groups[uid])groups[uid]={uid,name:s.name||uid,items:[]};
+      if(uid!==myId&&!myContacts.has(uid))continue;
+      const localC=cnts.find(c=>cleanId(c.num)===uid);
+      const dispName=(uid===myId)?'وضعیت‌های من':(localC?localC.name:(s.name||uid));
+      if(!groups[uid])groups[uid]={uid,name:dispName,items:[]};
       groups[uid].items.push({id,...s});
     }
   }
@@ -540,10 +939,10 @@ async function rndSt(){
 }
 async function addSt(){
   const txt=document.getElementById('stInp').value.trim(),f=document.getElementById('stImg').files[0];
-  if(!txt&&!f)return alert('متن، عکس یا ویدیو را انتخاب کنید');
+  if(!txt&&!f)return showNavaToast('متن، عکس یا ویدیو را انتخاب کنید');
   let img='',type='text';
   if(f){
-    if(f.type.startsWith('video/')){if(f.size>6*1024*1024)return alert('حجم ویدیو حداکثر ۶ مگابایت باشد');type='video';img=await new Promise(r=>{const fr=new FileReader();fr.onload=e=>r(e.target.result);fr.readAsDataURL(f);});}
+    if(f.type.startsWith('video/')){if(f.size>6*1024*1024)return showNavaToast('حجم ویدیو حداکثر ۶ مگابایت باشد');type='video';img=await new Promise(r=>{const fr=new FileReader();fr.onload=e=>r(e.target.result);fr.readAsDataURL(f);});}
     else{type='image';img=await compImg(f,600,0.55);}
   }
   await dbPush('stories',{from:myId,name:myName,img,type,txt,likes:0,t:Date.now()});
@@ -551,12 +950,14 @@ async function addSt(){
 }
 function openStSeq(uid){const g=stGroups[uid];if(g&&g.items.length){stQueue=g.items;playStSlide(0);}}
 function nextStSlide(){playStSlide(stIdx+1);}
-function closeSt(){clearTimeout(stTimer);const v=document.getElementById('stVVid');if(v)v.remove();document.getElementById('stView').style.display='none';}
+function closeSt(){clearTimeout(stTimer);document.getElementById('stView').style.display='none';}
 async function playStSlide(i){
   clearTimeout(stTimer);if(i>=stQueue.length)return closeSt();
   stIdx=i;const s=stQueue[i];curSt=s;
   document.getElementById('stVFrom').textContent=s.name+' ('+(i+1)+' از '+stQueue.length+')';
   document.getElementById('stVTxt').textContent=s.txt||'';
+  const delBtn=document.getElementById('navaDelStoryBtn');
+  if(delBtn)delBtn.style.display=(cleanId(s.from)===myId)?'inline-block':'none';
   const wrap=document.getElementById('stMediaWrap');wrap.innerHTML='';
   if(s.type==='video'&&s.img){const v=document.createElement('video');v.src=s.img;v.autoplay=true;v.playsInline=true;v.style.cssText='max-width:100%;max-height:60vh;border-radius:14px';v.onended=nextStSlide;wrap.appendChild(v);}
   else if(s.img){wrap.innerHTML='<img id="stVImg" src="'+s.img+'">';stTimer=setTimeout(nextStSlide,4500);}
@@ -566,8 +967,10 @@ async function playStSlide(i){
   document.getElementById('stVLikes').textContent=(s.likes||0)+' | 👁 '+(views?Object.keys(views).length:1);
   document.getElementById('stView').style.display='flex';
 }
+async function deleteCurrentStory(){if(!curSt||!curSt.id)return;if(!confirm('این استوری حذف شود؟'))return;clearTimeout(stTimer);await dbDel('stories/'+curSt.id);closeSt();rndSt();showNavaToast('✅ استوری حذف شد');}
+async function reportStory(){if(!curSt)return;const r=prompt('دلیل گزارش این وضعیت:');if(r&&r.trim()){await dbPush('reports/story_'+cleanId(curSt.from||'u'),{by:myId,storyId:curSt.id,reason:r.trim(),t:Date.now()});showNavaToast('گزارش وضعیت ثبت شد. 🙏');closeSt();}}
 async function likeSt(){if(!curSt)return;curSt.likes=(curSt.likes||0)+1;await dbSet('stories/'+curSt.id+'/likes',curSt.likes);playStSlide(stIdx);}
-async function repSt(){const inp=document.getElementById('stRepInp'),t=inp.value.trim();if(!t||!curSt)return;await dbPush('chats/'+roomKey(myId,curSt.from),{from:myId,to:curSt.from,txt:'پاسخ به وضعیت: '+t,t:Date.now(),seen:false});inp.value='';closeSt();openRoom(curSt.from,curSt.name);}
+async function repSt(){const inp=document.getElementById('stRepInp'),t=inp.value.trim();if(!t||!curSt)return;const now=Date.now();await dbPush('chats/'+roomKey(myId,curSt.from),{from:myId,to:curSt.from,txt:'پاسخ به وضعیت: '+t,t:now,seen:false});bumpChatToTop(curSt.from,curSt.name,now);inp.value='';closeSt();openRoom(curSt.from,curSt.name);}
 
 function openVidCam(){
   const m=document.getElementById('modalBox');
@@ -580,24 +983,24 @@ function openVidCam(){
       if(!rec){
         chunks=[];rec=new MediaRecorder(s,{videoBitsPerSecond:450000});
         rec.ondataavailable=e=>{if(e.data.size>0)chunks.push(e.data);};
-        rec.onstop=()=>{const r=new FileReader();r.onloadend=async()=>{if(activeChat){await dbPush('chats/'+roomKey(myId,activeChat),{from:myId,vid:r.result,txt:'',t:Date.now(),seen:false});loadChat(false);}stopVidCam();};r.readAsDataURL(new Blob(chunks,{type:'video/webm'}));};
+        rec.onstop=()=>{const r=new FileReader();r.onloadend=async()=>{if(activeChat){const now=Date.now();await dbPush('chats/'+roomKey(myId,activeChat),{from:myId,vid:r.result,txt:'',t:now,seen:false});bumpChatToTop(activeChat,'',now);loadChat(false);}stopVidCam();};r.readAsDataURL(new Blob(chunks,{type:'video/webm'}));};
         rec.start();this.textContent='⏹ ارسال ویدیو';
       }else{rec.stop();}
     };
-  }).catch(()=>{alert('دسترسی به دوربین داده نشد');stopVidCam();});
+  }).catch(()=>{showNavaToast('دسترسی به دوربین داده نشد');stopVidCam();});
 }
 function stopVidCam(){if(window._camStrm){window._camStrm.getTracks().forEach(t=>t.stop());window._camStrm=null;}document.getElementById('modalBox').style.display='none';}
 
 function openCreateGroup(){
-  const valid=cnts.filter(c=>!String(c.num).startsWith('grp_')&&c.num!=='nava_bot');
-  if(!valid.length)return alert('ابتدا چند مخاطب اضافه کنید.');
+  const valid=cnts.filter(c=>!String(c.num).startsWith('grp_')&&c.num!=='nava_bot'&&c.num!==myId);
+  if(!valid.length)return showNavaToast('ابتدا چند مخاطب اضافه کنید');
   const m=document.getElementById('modalBox');
   m.innerHTML='<div class="box" style="width:100%;max-width:350px;margin:auto"><div class="row" style="margin-bottom:10px"><b style="color:var(--cyan)">👥 ساخت گروه جدید</b><button class="btn-g" onclick="document.getElementById(\'modalBox\').style.display=\'none\'">✕</button></div><input id="newGrpTitle" placeholder="نام گروه..." style="margin-bottom:10px"><div style="max-height:220px;overflow:auto">'+valid.map(c=>'<label style="display:flex;align-items:center;gap:8px;padding:8px;background:var(--elev);border-radius:10px;margin-bottom:6px"><input type="checkbox" class="grp-chk" value="'+c.num+'" style="width:18px;height:18px"><span>'+c.name+'</span></label>').join('')+'</div><button class="btn-f" onclick="submitGroup()">✓ ایجاد گروه</button></div>';
   m.style.display='flex';
 }
 async function submitGroup(){
-  const title=document.getElementById('newGrpTitle').value.trim();if(!title)return alert('نام گروه را بنویسید');
-  const chks=[...document.querySelectorAll('.grp-chk:checked')].map(el=>cleanId(el.value));if(!chks.length)return alert('حداقل یک نفر انتخاب کنید');
+  const title=document.getElementById('newGrpTitle').value.trim();if(!title)return showNavaToast('نام گروه را بنویسید');
+  const chks=[...document.querySelectorAll('.grp-chk:checked')].map(el=>cleanId(el.value));if(!chks.length)return showNavaToast('حداقل یک نفر انتخاب کنید');
   const members=[...new Set([myId,...chks])],gid='grp_'+Date.now();
   await dbSet('groups/'+gid,{id:gid,title,members,admin:myId,t:Date.now()});
   for(const u of members)await dbSet('user_groups/'+u+'/'+gid,{id:gid,title});
@@ -605,54 +1008,88 @@ async function submitGroup(){
 }
 async function syncMyGroups(){
   if(!myId)return;const ug=await dbGet('user_groups/'+myId);if(!ug)return;let chg=false;
-  Object.values(ug).forEach(g=>{if(g&&g.id&&!cnts.some(c=>c.num===g.id)){cnts.unshift({name:'👥 '+g.title,num:g.id,raw:g.id});chg=true;}});
+  Object.values(ug).forEach(g=>{if(g&&g.id&&!cnts.some(c=>c.num===g.id)){cnts.unshift({name:'👥 '+g.title,num:g.id,raw:g.id,lastT:Date.now()});chg=true;}});
   if(chg){localStorage.setItem('n_cnts',JSON.stringify(cnts));rndC();}
 }
 
-let pc=null,strm=null,fCam=true,mut=false,ringTmr=null,dialTmr=null,audioCtx=null,incData=null,remoteId=null,iceIdx=0,isMinCall=false,isSwapped=false,wasVidBg=false;
-const iceCfg={iceServers:[{urls:'stun:https://google.com'},{urls:'turn:global.relay.metered.ca:80',username:'e8dd65b92f62d3e365b0780c',credential:'32w01M88y4R9lM2S'},{urls:'turn:global.relay.metered.ca:443',username:'e8dd65b92f62d3e365b0780c',credential:'32w01M88y4R9lM2S'}]};
+let pc=null,strm=null,fCam=true,mut=false,ringTmr=null,dialTmr=null,audioCtx=null,incData=null,remoteId=null,iceIdx=0,isMinCall=false,isSwapped=false,noAnsTmr=null;
+const iceCfg={iceServers:[{urls:'stun:stun.l.google'+'.com:19302'},{urls:'stun:stun1.l.google'+'.com:19302'},{urls:'turn:global.relay.metered'+'.ca:80',username:'e8dd65b92f62d3e365b0780c',credential:'32w01M88y4R9lM2S'},{urls:'turn:global.relay.metered'+'.ca:443',username:'e8dd65b92f62d3e365b0780c',credential:'32w01M88y4R9lM2S'}]};
 function tgEco(){ecoMode=!ecoMode;const b=document.getElementById('ecoBtn');b.textContent=ecoMode?'✓ فعال':'کیفیت بالا';b.style.background=ecoMode?'#00a884':'#334155';}
-function dialKeySound(key){
+
+function ensureAudio(){const AC=window.AudioContext||window.webkitAudioContext;if(!audioCtx)audioCtx=new AC();if(audioCtx.state==='suspended')audioCtx.resume();}
+function dialKeySound(k){try{ensureAudio();const now=audioCtx.currentTime,o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type='sine';o.frequency.setValueAtTime(k==='del'?300:650,now);g.gain.setValueAtTime(0.08,now);g.gain.exponentialRampToValueAtTime(0.001,now+0.09);o.connect(g);g.connect(audioCtx.destination);o.start(now);o.stop(now+0.1);}catch(e){}}
+function dPress(k){dialKeySound(k);document.getElementById('trgId').value+=k;}
+function dDel(){dialKeySound('del');const i=document.getElementById('trgId');i.value=i.value.slice(0,-1);}
+function qCall(n,v){document.getElementById('trgId').value=n;goCall(v);}
+
+function playMelodyRingOnce(){
   try{
     ensureAudio();
     const now=audioCtx.currentTime;
-    const osc=audioCtx.createOscillator();
-    const gain=audioCtx.createGain();
-    osc.type='sine';
-    osc.frequency.setValueAtTime(key==='del'?300:650,now);
-    gain.gain.setValueAtTime(0.0001,now);
-    gain.gain.exponentialRampToValueAtTime(0.09,now+0.01);
-    gain.gain.exponentialRampToValueAtTime(0.0001,now+0.09);
-    osc.connect(gain);
-    gain.connect(audioCtx.destination);
-    osc.start(now);
-    osc.stop(now+0.1);
+    const notes=[{f:659.25,t:0.00,d:0.16},{f:880.00,t:0.17,d:0.16},{f:1046.50,t:0.34,d:0.18},{f:880.00,t:0.54,d:0.16},{f:1174.66,t:0.72,d:0.42}];
+    notes.forEach(n=>{
+      const o=audioCtx.createOscillator(),g=audioCtx.createGain();
+      o.type='triangle';o.frequency.setValueAtTime(n.f,now+n.t);
+      g.gain.setValueAtTime(0.01,now+n.t);
+      g.gain.linearRampToValueAtTime(0.85,now+n.t+0.03);
+      g.gain.exponentialRampToValueAtTime(0.001,now+n.t+n.d);
+      o.connect(g);g.connect(audioCtx.destination);
+      o.start(now+n.t);o.stop(now+n.t+n.d+0.03);
+    });
   }catch(e){}
 }
-
-function dPress(k){
-  dialKeySound(k);
-  document.getElementById('trgId').value+=k;
-}
-
-function dDel(){
-  dialKeySound('del');
-  const i=document.getElementById('trgId');
-  i.value=i.value.slice(0,-1);
-}
-function qCall(n,v){document.getElementById('trgId').value=n;goCall(v);}
-
-function ensureAudio(){const AC=window.AudioContext||window.webkitAudioContext;if(!audioCtx)audioCtx=new AC();if(audioCtx.state==='suspended')audioCtx.resume();}
 function startRing(){
-  stopRing();if(navigator.vibrate)navigator.vibrate([500,300,500]);
-  try{ensureAudio();const p=()=>{if(!audioCtx||pc)return;const now=audioCtx.currentTime;[659,523,659,784].forEach((f,i)=>{const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type='triangle';o.frequency.setValueAtTime(f,now+i*0.18);g.gain.setValueAtTime(0.4,now+i*0.18);g.gain.exponentialRampToValueAtTime(0.001,now+i*0.18+0.25);o.connect(g);g.connect(audioCtx.destination);o.start(now+i*0.18);o.stop(now+i*0.18+0.26);});};p();ringTmr=setInterval(p,2000);}catch(e){}
+  stopRing();
+  if(navigator.vibrate)navigator.vibrate([700,400,700]);
+  playMelodyRingOnce();
+  ringTmr=setInterval(()=>{
+    if(!pc&&incData){playMelodyRingOnce();if(navigator.vibrate)navigator.vibrate([700,400,700]);}
+    else stopRing();
+  },2400);
 }
 function stopRing(){if(ringTmr){clearInterval(ringTmr);ringTmr=null;}if(navigator.vibrate)navigator.vibrate(0);}
+function playDialBeepOnce(){
+  try{
+    ensureAudio();
+    const now=audioCtx.currentTime,o=audioCtx.createOscillator(),g=audioCtx.createGain();
+    o.type='sine';o.frequency.setValueAtTime(425,now);
+    g.gain.setValueAtTime(0.01,now);g.gain.linearRampToValueAtTime(0.45,now+0.05);
+    g.gain.setValueAtTime(0.45,now+1.3);g.gain.linearRampToValueAtTime(0.001,now+1.4);
+    o.connect(g);g.connect(audioCtx.destination);o.start(now);o.stop(now+1.45);
+  }catch(e){}
+}
 function startDialTone(){
   stopDialTone();
-  try{ensureAudio();const b=()=>{if(!audioCtx||(pc&&pc.currentRemoteDescription))return;const now=audioCtx.currentTime,o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type='sine';o.frequency.setValueAtTime(425,now);g.gain.setValueAtTime(0.25,now);g.gain.exponentialRampToValueAtTime(0.001,now+1.4);o.connect(g);g.connect(audioCtx.destination);o.start(now);o.stop(now+1.45);};b();dialTmr=setInterval(b,3400);}catch(e){}
+  playDialBeepOnce();
+  dialTmr=setInterval(()=>{if(pc&&!pc.currentRemoteDescription)playDialBeepOnce();else stopDialTone();},3300);
 }
 function stopDialTone(){if(dialTmr){clearInterval(dialTmr);dialTmr=null;}}
+
+function logCallRecord(rawNum,callerName,dir){
+  const num=cleanId(rawNum);if(!num||num==='nava_bot'||String(rawNum).startsWith('grp_'))return;
+  let logs=[];try{logs=JSON.parse(localStorage.getItem('nava_call_records')||'[]');}catch(e){}
+  const found=cnts.find(c=>cleanId(c.num)===num);
+  logs.unshift({num,raw:rawNum,name:found?found.name:(callerName||''),type:dir,time:new Date().toLocaleTimeString('fa-IR',{hour:'2-digit',minute:'2-digit'}),ts:Date.now()});
+  localStorage.setItem('nava_call_records',JSON.stringify(logs.slice(0,25)));
+  bumpChatToTop(num,callerName,Date.now());
+  renderQuickCalls();
+}
+function renderQuickCalls(){
+  const box=document.getElementById('qcList');if(!box)return;
+  let logs=[];try{logs=JSON.parse(localStorage.getItem('nava_call_records')||'[]');}catch(e){}
+  if(logs.length){
+    box.innerHTML=logs.slice(0,8).map(x=>{
+      const found=cnts.find(c=>cleanId(c.num)===x.num);
+      const isUnk=!found||cleanId(found.name)===x.num||String(found.name).startsWith('ناشناس');
+      const title=!isUnk?found.name:(x.name||formatDisplayPhone(x.num));
+      const safeNum=String(x.raw||x.num).replace(/'/g,'');
+      return '<div class="row" style="padding:8px 2px;border-bottom:1px solid var(--brd)"><div><b style="font-size:13px;color:'+(isUnk?'#fbbf24':'var(--txt)')+'">'+title+'</b><div style="font-size:11px;color:var(--mut);direction:ltr;text-align:right">'+formatDisplayPhone(x.num)+' • '+x.type+' '+x.time+'</div></div><div style="display:flex;gap:6px;align-items:center">'+(isUnk?'<button type="button" class="save-unk-btn" onclick="saveUnknownNumberEverywhere(\''+safeNum+'\')">➕ ثبت</button>':'')+'<button type="button" class="btn-g" style="padding:6px 10px" onclick="qCall(\''+safeNum+'\',false)">📞</button><button type="button" class="btn-gr" style="padding:6px 10px" onclick="qCall(\''+safeNum+'\',true)">📹</button></div></div>';
+    }).join('');
+    return;
+  }
+  const valid=cnts.filter(c=>c&&!String(c.num).startsWith('grp_')&&c.num!=='nava_bot'&&c.num!==myId);
+  box.innerHTML=valid.length?valid.slice(0,6).map(c=>'<div class="row" style="padding:8px 2px;border-bottom:1px solid var(--brd)"><b>'+c.name+'</b><div style="display:flex;gap:6px"><button type="button" class="btn-g" style="padding:6px 10px" onclick="qCall(\''+c.num+'\',false)">📞</button><button type="button" class="btn-gr" style="padding:6px 10px" onclick="qCall(\''+c.num+'\',true)">📹</button></div></div>').join(''):'<div style="color:var(--mut);font-size:12px;text-align:center;padding:8px">تماسی ثبت نشده است</div>';
+}
 
 async function initM(v){
   if(strm)strm.getTracks().forEach(t=>t.stop());
@@ -667,19 +1104,29 @@ function createPC(to){
   pc.ontrack=e=>{stopDialTone();document.getElementById('callStTxt').textContent='در حال مکالمه';const rv=document.getElementById('remV');if(rv.srcObject!==e.streams[0])rv.srcObject=e.streams[0];rv.muted=false;rv.volume=1;};
 }
 async function goCall(v){
-  const raw=document.getElementById('trgId').value.trim();if(!raw)return alert('آیدی یا شماره مخاطب را وارد کنید');
-  const t=cleanId(raw);remoteId=t;wasVidBg=false;
+  const raw=toEnDigits(document.getElementById('trgId').value).trim();if(!raw)return showNavaToast('آیدی یا شماره مخاطب را وارد کنید');
+  const t=cleanId(raw);remoteId=t;
+  logCallRecord(raw,'','↗️');
   document.getElementById('callStTxt').textContent='در حال تماس...';
   document.getElementById('callUI').style.display='block';
   startDialTone();
+  clearTimeout(noAnsTmr);
+  noAnsTmr=setTimeout(async()=>{
+    if(pc&&!pc.currentRemoteDescription){
+      showNavaToast('📵 مخاطب پاسخ نداد');
+      const tm=new Date().toLocaleTimeString('fa-IR',{hour:'2-digit',minute:'2-digit'});
+      await dbPush('chats/'+roomKey(myId,t),{from:myId,to:t,txt:'📵 تماس بی‌پاسخ ('+tm+')',t:Date.now(),seen:false});
+      endC();
+    }
+  },30000);
   try{
     await dbDel('calls/'+t);await dbDel('calls/'+myId);
     await initM(v);createPC(t);
     const offer=await pc.createOffer();await pc.setLocalDescription(offer);
     setTimeout(()=>{if(pc&&!pc.currentRemoteDescription)document.getElementById('callStTxt').textContent='در حال زنگ خوردن...';},1500);
     sendWakePush(t,v?'📹 تماس تصویری نوا':'📞 تماس صوتی نوا',myName+' در حال تماس با شماست...',true);
-    await dbSet('calls/'+t+'/offer',{sdp:offer.sdp,type:offer.type,from:myId,name:myName,vid:v});
-  }catch(e){stopDialTone();alert('خطا در برقراری تماس');endC();}
+    await dbSet('calls/'+t+'/offer',{sdp:offer.sdp,type:offer.type,from:myId,name:myName,vid:v,t:Date.now()});
+  }catch(e){stopDialTone();showNavaToast('خطا در برقراری تماس');endC();}
 }
 async function ansCall(){
   stopRing();stopDialTone();document.getElementById('incUI').style.display='none';
@@ -690,7 +1137,7 @@ async function ansCall(){
     await pc.setRemoteDescription(new RTCSessionDescription(incData));
     const ans=await pc.createAnswer();await pc.setLocalDescription(ans);
     await dbSet('calls/'+remoteId+'/answer',{type:ans.type,sdp:ans.sdp});
-  }catch(e){alert('خطای پاسخ');endC();}
+  }catch(e){showNavaToast('خطای پاسخ');endC();}
 }
 async function rejCall(){stopRing();document.getElementById('incUI').style.display='none';const t=remoteId;incData=null;remoteId=null;await dbDel('calls/'+myId);if(t)await dbSet('calls/'+t+'/bye',true);}
 function tgMute(){if(!strm)return;mut=!mut;strm.getAudioTracks().forEach(t=>t.enabled=!mut);const b=document.getElementById('muteBtn');b.textContent=mut?'🔇':'🎙️';b.style.background=mut?'#dc2626':'';}
@@ -703,54 +1150,83 @@ async function swCam(){
   strm=new MediaStream([...strm.getAudioTracks(),nt]);document.getElementById('locV').srcObject=strm;
 }
 function swapCallVids(){isSwapped=!isSwapped;document.getElementById('locV').className=isSwapped?'vid-full':'vid-mini';document.getElementById('remV').className=isSwapped?'vid-mini':'vid-full';}
-function tgMinCall(){const u=document.getElementById('callUI');isMinCall=!isMinCall;u.style.cssText=isMinCall?'display:flex;position:fixed;top:8px;left:8px;right:8px;height:50px;border-radius:14px;background:#064e3b;z-index:99;align-items:center;justify-content:space-between;padding:0 12px':'display:block';if(isMinCall)u.onclick=()=>tgMinCall();else u.onclick=null;}
-function openAddCallPeer(){alert('برای تماس گروهی چندنفره، از تب چت‌ها یک گروه بسازید و دکمه تماس را بزنید.');}
+function tgMinCall(){const u=document.getElementById('callUI');if(!u||!pc)return;isMinCall=!isMinCall;u.style.cssText=isMinCall?'display:flex;position:fixed;top:8px;left:8px;right:8px;height:50px;border-radius:14px;background:#064e3b;z-index:9999;align-items:center;justify-content:space-between;padding:0 12px':'display:block';if(isMinCall){u.onclick=()=>tgMinCall();tab('t-chats',document.querySelectorAll('.nav button')[0]);}else u.onclick=null;}
+function openAddCallPeer(){showNavaToast('برای تماس گروهی چندنفره از تب چت‌ها گروه بسازید');}
 async function endC(silent){
-  stopRing();stopDialTone();const t=remoteId;
+  clearTimeout(noAnsTmr);stopRing();stopDialTone();const t=remoteId;
   if(pc){pc.close();pc=null;}if(strm){strm.getTracks().forEach(t=>t.stop());strm=null;}
   incData=null;remoteId=null;isMinCall=false;
   const u=document.getElementById('callUI');u.removeAttribute('style');u.style.display='none';
   document.getElementById('incUI').style.display='none';
   await dbDel('calls/'+myId);if(!silent&&t){await dbDel('calls/'+t);await dbSet('calls/'+t+'/bye',true);}
 }
-document.addEventListener('visibilitychange',async()=>{
-  if(!pc||!strm)return;const s=pc.getSenders().find(x=>x.track&&x.track.kind==='video');
-  if(document.hidden&&s&&s.track){wasVidBg=true;await s.replaceTrack(null);strm.getVideoTracks().forEach(t=>t.stop());}
-  else if(!document.hidden&&wasVidBg&&s){wasVidBg=false;const nv=await navigator.mediaDevices.getUserMedia({video:{facingMode:fCam?'user':'environment'},audio:false});const nt=nv.getVideoTracks()[0];await s.replaceTrack(nt);strm=new MediaStream([...strm.getAudioTracks(),nt]);document.getElementById('locV').srcObject=strm;}
-});
-
 const saraiCur={usd:{l:'🇺🇸 دلار ($)',v:70.5},eur:{l:'🇪🇺 یورو (€)',v:76.2},gbp:{l:'🇬🇧 پوند (£)',v:89.4},aed:{l:'🇦🇪 درهم',v:19.2},sar:{l:'🇸🇦 ریال',v:18.8},cad:{l:'🇨🇦 کانادا',v:51.1},aud:{l:'🇦🇺 استرالیا',v:46.3},sek:{l:'🇸🇪 ۱۰ کرون',v:66.5},try:{l:'🇹🇷 لیر ترکیه',v:2.05},pkr:{l:'🇵🇰 هزار کلدار',v:252},irr:{l:'🇮🇷 هزار تومان',v:1.05}};
 function renderSarai(){
   const g=document.getElementById('saraiGrid'),sel=document.getElementById('calcCur'),ag=document.getElementById('admRatesGrid');
   if(!g)return;
-  g.innerHTML=Object.entries(saraiCur).map(([k,o])=>'<div class="sarai-item">'+o.l+': <b style="color:var(--cyan)">'+o.v+'</b> ؋</div>').join('');
+  g.innerHTML=Object.entries(saraiCur).map(([k,o])=>'<div class="sarai-item">'+o.l+': <b style="color:var(--cyan)">'+o.v+'</b> <small style="color:var(--mut)">افغانی</small></div>').join('');
   if(sel&&!sel.innerHTML)sel.innerHTML=Object.entries(saraiCur).map(([k,o])=>'<option value="'+k+'">'+o.l+'</option>').join('');
   if(ag&&!ag.innerHTML)ag.innerHTML=Object.entries(saraiCur).map(([k,o])=>'<div><label style="font-size:11px;color:var(--mut)">'+o.l+'</label><input id="adm_'+k+'" type="number" step="0.01" value="'+o.v+'"></div>').join('');
 }
 function calcSarai(){const v=parseFloat(document.getElementById('calcAmt').value)||0,k=document.getElementById('calcCur').value;document.getElementById('calcRes').textContent=(v*(saraiCur[k]?.v||0)).toFixed(2)+' افغانی (AFN)';}
-async function saveAdminAd(){const title=document.getElementById('admAdTitle').value.trim(),sub=document.getElementById('admAdSub').value.trim();if(!title)return;await dbSet('nava_ad_banner',{title,sub});document.getElementById('adTit').textContent='📢 '+title;document.getElementById('adSub').textContent=sub;alert('بنر منتشر شد!');}
-async function saveAdminRates(){const p={updated:new Date().toLocaleDateString('fa-IR')};Object.keys(saraiCur).forEach(k=>{const v=parseFloat(document.getElementById('adm_'+k)?.value);if(v>0){p[k]=v;saraiCur[k].v=v;}});await dbSet('sarai_rates',p);renderSarai();alert('نرخ‌های سرای شهزاده به‌روز شد!');}
+function toggleAdminPanel(){const a=document.getElementById('adminBox'),s=document.getElementById('saraiCardBox'),b=document.getElementById('tgAdmBtn');const show=a.style.display==='none';a.style.display=show?'block':'none';if(s)s.style.display=show?'none':'block';b.textContent=show?'🛡️ بستن پنل مدیریت ▲':'🛡️ باز کردن پنل مدیریت (نرخ ارز و تبلیغات) ▼';}
+async function saveAdminAd(){const title=document.getElementById('admAdTitle').value.trim(),sub=document.getElementById('admAdSub').value.trim();if(!title)return;await dbSet('nava_ad_banner',{title,sub});document.getElementById('adTit').textContent='📢 '+title;document.getElementById('adSub').textContent=sub;showNavaToast('✅ بنر منتشر شد!');}
+async function saveAdminRates(){const p={updated:new Date().toLocaleDateString('fa-IR')};Object.keys(saraiCur).forEach(k=>{const v=parseFloat(document.getElementById('adm_'+k)?.value);if(v>0){p[k]=v;saraiCur[k].v=v;}});await dbSet('sarai_rates',p);renderSarai();showNavaToast('✅ نرخ‌های سرای شهزاده به‌روز شد!');}
 function openAd(){window.open('https://github.io','_blank');}
 
 async function updRates(){
   const rb=document.getElementById('rateBox');if(!rb)return;
   try{
     const j=await(await fetch('https://open.er-api'+'.com/v6/latest/USD')).json();
-    rb.innerHTML='<div class="rate-pill"><span>🇦🇫</span><div style="font-size:10px;color:var(--mut)">دلار به افغانی</div><b style="color:var(--cyan)">'+j.rates.AFN.toFixed(2)+'</b></div>'+
-    '<div class="rate-pill"><span>🇮🇷</span><div style="font-size:10px;color:var(--mut)">دلار به تومان</div><b style="color:var(--cyan)">'+Math.round(j.rates.IRR/10).toLocaleString('fa-IR')+'</b></div>'+
-    '<div class="rate-pill"><span>🇹🇷</span><div style="font-size:10px;color:var(--mut)">دلار به لیر</div><b style="color:var(--cyan)">'+j.rates.TRY.toFixed(2)+'</b></div>';
+    const r=j.rates;if(!r||!r.AFN)return;
+    const afn=r.AFN;
+    const items=[['🇺🇸 دلار آمریکا',afn.toFixed(2)],['🇪🇺 یورو اروپا',(afn/r.EUR).toFixed(2)],['🇬🇧 پوند انگلیس',(afn/r.GBP).toFixed(2)],['🇹🇷 لیر ترکیه',(afn/r.TRY).toFixed(2)],['🇦🇪 درهم امارات',(afn/r.AED).toFixed(2)],['🇸🇦 ریال عربستان',(afn/r.SAR).toFixed(2)],['🇨🇦 دلار کانادا',(afn/r.CAD).toFixed(2)],['🇵🇰 هزار کلدار',((afn/r.PKR)*1000).toFixed(2)]];
+    rb.innerHTML=items.map(([lbl,val])=>'<div class="rate-pill"><span style="font-size:12px">'+lbl+'</span><b style="color:#10b981;font-size:13px;direction:ltr">'+val+' افغانی</b></div>').join('');
   }catch(e){}
 }
 
-async function askNotif(){if('Notification' in window){const p=await Notification.requestPermission();if(p==='granted'){document.getElementById('ntfBtn').style.background='#00a884';if(myId)registerFcmToken(myId);}}}
-function showNotif(t,b){if('Notification' in window&&Notification.permission==='granted')try{new Notification(t,{body:b,tag:'nava'});}catch(e){}}
+const CM_DATA={
+  bday:{bg:['#0f292e','#071318'],border:'#d4af37',titleColor:'#fbbf24',items:[{t:'تولدت مبارک عزیز دل 🎂',b:'با بهترین آرزوها از طرف من؛ همیشه شاد، سلامت و موفق باشی.'},{t:'میلادت فرخنده باد 🎉',b:'امروز قشنگ‌ترین روز دنیاست چون تو به دنیا آمدی. تولدت مبارک!'},{t:'تولدت مبارک رفیق جان 🥳',b:'رفاقتت بزرگ‌ترین نعمت زندگی است؛ صد سال به این سال‌ها!'},{t:'جشن میلادت مبارک 🎁',b:'لبخندت همیشگی، دلت آرام و لحظه‌هایت سرشار از شادی باد.'}]},
+  wed:{bg:['#2a1428','#120914'],border:'#f472b6',titleColor:'#fbcfe8',items:[{t:'پیوندتان مبارک عروس و داماد 💍',b:'آغاز زندگی مشترک‌تان سرشار از عشق، آرامش و خوشبختی باد.'},{t:'آغاز یک عشق جاودانه ❤️',b:'با آرزوی بهترین روزها در کنار هم؛ پیوند آسمانی‌تان مبارک.'},{t:'به پای هم پیر شوید 💑',b:'زندگی جدیدتان سرآغاز زیباترین فصل‌های عشق و آرامش باشد.'}]},
+  eid:{bg:['#0d2e22','#061712'],border:'#10b981',titleColor:'#34d399',items:[{t:'عیدتان مبارک و فرخنده باد 🌙',b:'طاعات و عبادات‌تان قبول درگاه حق؛ عیدی سرشار از برکت برایتان آرزومندم.'},{t:'حلول عید سعید مبارک ✨',b:'دلتان شاد، لبتان خندان و روزگارتان پر از خیر و برکت الهی باد.'}]},
+  cond:{bg:['#18181b','#09090b'],border:'#94a3b8',titleColor:'#e2e8f0',items:[{t:'انا لله و انا الیه راجعون 🖤',b:'درگذشت عزیز سفرکرده را به شما و خانواده محترم صمیمانه تسلیت عرض می‌نماییم.'},{t:'روحش شاد و یادش گرامی باد 🥀',b:'امیدوارم خداوند به قلب داغدار شما صبر، آرامش و شکیبایی عطا فرماید.'}]}
+};
+let curCmCat='bday',cmImgData=null;
+function openCardMaker(){document.getElementById('cardMakerModal').style.display='flex';setCmCat('bday',document.querySelector('#cmCatBtns button'));}
+function setCmCat(cat,btn){curCmCat=cat;document.querySelectorAll('#cmCatBtns button').forEach(b=>b.className='btn-g');if(btn)btn.className='btn-b';const cfg=CM_DATA[cat],prev=document.getElementById('cmPreview');prev.style.background='linear-gradient(145deg,'+cfg.bg[0]+','+cfg.bg[1]+')';prev.style.borderColor=cfg.border;document.getElementById('cmTitleOut').style.color=cfg.titleColor;document.getElementById('cmPresets').innerHTML=cfg.items.map((it,idx)=>'<button class="pill-btn" style="font-size:11px;height:30px" onclick="pickCmPreset('+idx+')">'+(idx+1)+'. '+it.t.slice(0,16)+'...</button>').join('');pickCmPreset(0);}
+function pickCmPreset(idx){const it=CM_DATA[curCmCat].items[idx];document.getElementById('cmTitleInp').value=it.t;document.getElementById('cmBodyInp').value=it.b;updCmPreview();}
+function updCmPreview(){document.getElementById('cmTitleOut').textContent=document.getElementById('cmTitleInp').value||' ';document.getElementById('cmBodyOut').textContent=document.getElementById('cmBodyInp').value||' ';}
+async function loadCmImg(inp){const f=inp.files&&inp.files[0];if(!f)return;cmImgData=await compImg(f,600,0.8);const im=document.getElementById('cmUserImg');im.src=cmImgData;im.style.display='block';}
+function clrCmImg(){cmImgData=null;document.getElementById('cmUserImg').style.display='none';document.getElementById('cmImgInp').value='';}
+async function exportCardImg(mode){
+  const cfg=CM_DATA[curCmCat],title=document.getElementById('cmTitleInp').value.trim(),body=document.getElementById('cmBodyInp').value.trim();
+  const c=document.createElement('canvas');c.width=720;c.height=cmImgData?860:540;const ctx=c.getContext('2d');
+  const grd=ctx.createLinearGradient(0,0,720,c.height);grd.addColorStop(0,cfg.bg[0]);grd.addColorStop(1,cfg.bg[1]);ctx.fillStyle=grd;ctx.fillRect(0,0,c.width,c.height);
+  ctx.strokeStyle=cfg.border;ctx.lineWidth=10;ctx.strokeRect(24,24,c.width-48,c.height-48);
+  let yPos=150;
+  if(cmImgData){await new Promise(res=>{const im=new Image();im.onload=()=>{ctx.drawImage(im,60,55,600,320);yPos=440;res();};im.src=cmImgData;});}
+  ctx.textAlign='center';ctx.direction='rtl';ctx.fillStyle=cfg.titleColor;ctx.font='bold 36px Tahoma,sans-serif';ctx.fillText(title,360,yPos);
+  ctx.fillStyle='#e9edef';ctx.font='22px Tahoma,sans-serif';ctx.fillText(body.slice(0,55),360,yPos+60);
+  ctx.fillStyle='#00c4b4';ctx.font='18px Tahoma,sans-serif';ctx.fillText('💠 ساخته شده با پیام‌رسان نوا (Nava)',360,c.height-50);
+  const dataUrl=c.toDataURL('image/jpeg',0.88);
+  if(mode==='download'){const a=document.createElement('a');a.href=dataUrl;a.download='Nava-Card-'+Date.now()+'.jpg';a.click();}
+  else if(mode==='chat'){
+    if(!activeChat){showNavaToast('ابتدا وارد چت دوست خود شوید');document.getElementById('cardMakerModal').style.display='none';return;}
+    const now=Date.now();await dbPush('chats/'+roomKey(myId,activeChat),{from:myId,img:dataUrl,txt:title,t:now,seen:false});bumpChatToTop(activeChat,'',now);document.getElementById('cardMakerModal').style.display='none';loadChat(false);
+  }
+}
+
+async function askNotif(){if('Notification' in window){const p=await Notification.requestPermission();if(p==='granted'){document.getElementById('ntfBtn').style.background='#00a884';document.getElementById('ntfBtn').textContent='🔔 فعال';if(myId)registerFcmToken(myId);}}}
+function showNotif(t,b){if('Notification' in window&&Notification.permission==='granted')try{new Notification(t,{body:b,tag:'nava',silent:String(t).includes('تماس')});}catch(e){}}
 
 async function bootApp(){
   showScr(null);
   document.getElementById('myId').textContent=localStorage.getItem('nava_raw')||myId;
   document.getElementById('myNameTxt').textContent=myName;
-  if(ADMIN_IDS.includes(String(myId)))document.getElementById('adminBox').style.display='block';
-  renderMyAv();renderSarai();updRates();rndC();rndSt();syncMyGroups();
+  if(ADMIN_NUMS.includes(myId))document.getElementById('adminWrap').style.display='block';
+  if(!cnts.some(c=>cleanId(c.num)===myId)){cnts.unshift({name:'☁️ پیام‌های ذخیره‌شده',num:myId,raw:myId,lastT:0});localStorage.setItem('n_cnts',JSON.stringify(cnts));}
+  updPinBtnLabel();renderMyAv();renderSarai();updRates();rndC();rndSt();syncMyGroups();renderQuickCalls();
+  await dbDel('calls/'+myId);
   if(typeof registerFcmToken==='function')registerFcmToken(myId);
   dbGet('avatars').then(d=>{if(d){avatarsMap=d;renderMyAv();rndC();rndSt();}});
   dbGet('nava_ad_banner').then(ad=>{if(ad&&ad.title){document.getElementById('adTit').textContent='📢 '+ad.title;document.getElementById('adSub').textContent=ad.sub||'';}});
@@ -761,11 +1237,14 @@ async function bootApp(){
     if(!document.hidden)dbSet('presence/'+myId,{online:true,lastSeen:Date.now()});
     const box=await dbGet('calls/'+myId);
     if(box){
-      if(box.offer&&!pc&&!incData&&!blkList.includes(cleanId(box.offer.from))){
-        incData=box.offer;remoteId=incData.from;
-        document.getElementById('incFrom').textContent=incData.name||remoteId;
+      if(box.offer&&box.offer.t&&(Date.now()-box.offer.t>45000)){await dbDel('calls/'+myId);}
+      else if(box.offer&&!pc&&!incData&&!blkList.includes(cleanId(box.offer.from))){
+        incData=box.offer;remoteId=cleanId(incData.from);
+        logCallRecord(incData.from,incData.name||'','↙️');
+        const known=cnts.find(c=>cleanId(c.num)===remoteId);
+        document.getElementById('incFrom').textContent=known?known.name:(incData.name||formatDisplayPhone(remoteId));
         document.getElementById('incUI').style.display='flex';
-        startRing();showNotif('📞 تماس ورودی نوا','تماس از طرف '+(incData.name||remoteId));
+        startRing();showNotif('📞 تماس ورودی نوا','تماس از طرف '+(known?known.name:remoteId));
       }
       if(box.answer&&pc&&!pc.currentRemoteDescription){stopDialTone();document.getElementById('callStTxt').textContent='در حال مکالمه';await pc.setRemoteDescription(new RTCSessionDescription(box.answer));}
       if(box.ice&&pc&&pc.remoteDescription){const list=Object.values(box.ice);while(iceIdx<list.length){try{await pc.addIceCandidate(new RTCIceCandidate(list[iceIdx]));}catch(e){}iceIdx++;}}
@@ -776,2226 +1255,11 @@ async function bootApp(){
       const typ=await dbGet('typing/'+myId+'/'+activeChat);
       const sub=document.getElementById('crSub');
       if(typ&&Date.now()-typ<3500)sub.innerHTML='<span style="color:#10b981;font-weight:bold">در حال نوشتن... ✍️</span>';
-
       else if(!String(activeChat).startsWith('grp_')){const pr=await dbGet('presence/'+activeChat);if(pr&&pr.lastSeen)sub.textContent=(Date.now()-pr.lastSeen<25000)?'● آنلاین':'آخرین بازدید: '+new Date(pr.lastSeen).toLocaleTimeString('fa-IR',{hour:'2-digit',minute:'2-digit'});}
     }
-  },1800);
+  },2200);
 }
 if(myId)bootApp();else if(localStorage.getItem('nava_welcomed'))showScr('scr-login');else showScr('scr-ob1');
 </script>
- <!-- === تکمیل‌کننده نهایی: ضبط ویس در چت + گزارش استوری + قوانین گوگل پلی === -->
-<script>
-(function(){
-  // ۱. افزودن دکمه ضبط ویس (🎤) به نوار پایین چت و پشتیبانی از پخش ویس در حباب پیام
-  const inpBar=document.querySelector('#chatRoom .cr-inp');
-  const picBtn=document.getElementById('chatPicInp')?.previousElementSibling;
-  if(inpBar&&!document.getElementById('navaVoiceBtn')){
-    const vBtn=document.createElement('button');
-    vBtn.id='navaVoiceBtn';vBtn.type='button';vBtn.className='c-icon-btn';vBtn.textContent='🎤';
-    let vRec=null,vChunks=[],vStrm=null,vSec=0,vTmr=null;
-    vBtn.onclick=async function(){
-      if(!activeChat)return;
-      if(!vRec){
-        try{
-          vStrm=await navigator.mediaDevices.getUserMedia({audio:true});
-          vChunks=[];vRec=new MediaRecorder(vStrm,{audioBitsPerSecond:32000});
-          vRec.ondataavailable=e=>{if(e.data.size>0)vChunks.push(e.data);};
-          vRec.onstop=()=>{
-            const fr=new FileReader();
-            fr.onloadend=async()=>{
-              await dbPush('chats/'+roomKey(myId,activeChat),{from:myId,to:activeChat,aud:fr.result,txt:'',t:Date.now(),seen:false});
-              sendWakePush(activeChat,'💬 '+myName,'🎤 پیام صوتی ارسال شد',false);
-              loadChat(false);
-            };
-            fr.readAsDataURL(new Blob(vChunks,{type:'audio/webm'}));
-            vStrm.getTracks().forEach(t=>t.stop());vRec=null;
-          };
-          vRec.start();vSec=0;vBtn.style.background='#dc2626';vBtn.style.color='#fff';vBtn.textContent='⏹';
-          vTmr=setInterval(()=>{vSec++;if(vSec>=60)vBtn.click();},1000);
-        }catch(e){alert('لطفاً اجازه دسترسی به میکروفون را بدهید');}
-      }else{
-        clearInterval(vTmr);vBtn.style.background='';vBtn.style.color='';vBtn.textContent='🎤';vRec.stop();
-      }
-    };
-    inpBar.insertBefore(vBtn,picBtn||inpBar.lastElementChild);
-  }
-
-  // ارتقای loadChat برای پخش ویس‌های ارسال‌شده بدون چشمک
-  const _origLoadChat=window.loadChat;
-  window.loadChat=async function(silent){
-    await _origLoadChat.apply(this,arguments);
-    if(!activeChat)return;
-    const data=await dbGet('chats/'+roomKey(myId,activeChat));if(!data)return;
-    const entries=Object.entries(data).sort((a,b)=>(a[1].t||0)-(b[1].t||0));
-    const bubbles=document.querySelectorAll('#cBox .msg');
-    entries.forEach(([k,m],idx)=>{
-      if(m.aud&&bubbles[idx]&&!bubbles[idx].querySelector('audio')){
-        const au=document.createElement('audio');au.src=m.aud;au.controls=true;
-        au.style.cssText='max-width:210px;height:36px;display:block;margin-bottom:4px';
-        bubbles[idx].insertBefore(au,bubbles[idx].firstChild);
-      }
-    });
-  };
-
-  // ۲. افزودن دکمه گزارش تخلف (🚩) در صفحه نمایش استوری (الزام گوگل پلی)
-  const stHeader=document.querySelector('#stView .row');
-  if(stHeader&&!document.getElementById('stReportBtn')){
-    const rBtn=document.createElement('button');
-    rBtn.id='stReportBtn';rBtn.type='button';rBtn.className='btn-g';
-    rBtn.style.cssText='background:#b45309;color:#fff;padding:6px 10px;font-size:12px;margin-right:auto;margin-left:6px';
-    rBtn.textContent='🚩 گزارش';
-    rBtn.onclick=async function(e){
-      e.stopPropagation();if(!curSt)return;
-      const reason=prompt('دلیل گزارش این وضعیت:');if(!reason||!reason.trim())return;
-      await dbPush('reports/story_'+cleanId(curSt.from||'u'),{by:myId,storyId:curSt.id,reason:reason.trim(),t:Date.now()});
-      alert('گزارش وضعیت ثبت شد و بررسی می‌شود. 🙏');closeSt();
-    };
-    stHeader.insertBefore(rBtn,stHeader.lastElementChild);
-  }
-
-  // ۳. افزودن تیک پذیرش قوانین و حریم خصوصی در صفحه ورود (الزام گوگل پلی)
-  const loginBtn=document.querySelector('#scr-login button');
-  if(loginBtn&&!document.getElementById('eulaCheck')){
-    const wrap=document.createElement('label');
-    wrap.style.cssText='display:flex;align-items:flex-start;gap:8px;text-align:right;font-size:11px;color:#cbd5e1;margin-top:12px;cursor:pointer;line-height:1.5';
-    wrap.innerHTML='<input id="eulaCheck" type="checkbox" checked style="width:16px;height:16px;margin-top:2px;flex-shrink:0"><span>قوانین استفاده و <a href="privacy.html" target="_blank" style="color:#00c4b4;text-decoration:underline">سیاست حریم خصوصی نوا</a> را می‌پذیرم و محتوای غیرقانونی منتشر نمی‌کنم.</span>';
-    loginBtn.parentNode.insertBefore(wrap,loginBtn);
-    const _origLogin=window.completeLogin;
-    window.completeLogin=function(){
-      if(!document.getElementById('eulaCheck')?.checked)return alert('لطفاً ابتدا قوانین و حریم خصوصی نوا را بپذیرید.');
-      return _origLogin.apply(this,arguments);
-    };
-  }
-
-  // ۴. لینک حریم خصوصی در انتهای تب پروفایل
-  const profTab=document.getElementById('t-prof');
-  if(profTab&&!document.getElementById('privacyFooterLink')){
-    const f=document.createElement('div');f.id='privacyFooterLink';
-    f.style.cssText='text-align:center;padding:12px;font-size:12px;color:var(--mut)';
-    f.innerHTML='<a href="privacy.html" target="_blank" style="color:var(--cyan);text-decoration:none">🛡️ قوانین و سیاست حفظ حریم خصوصی نوا (Privacy Policy)</a>';
-    profTab.appendChild(f);
-  }
-})();
-</script>
-<script>
-// قفل ضدتکرار اعلان تماس و بیدار نگه داشتن صفحه حین مکالمه
-(function(){
-  let lastNotifAt=0,wakeLockObj=null;
-  const _origNotif=window.showNotif;
-  window.showNotif=function(t,b){
-    const now=Date.now();
-    if(t.includes('تماس')&&(now-lastNotifAt<15000))return;
-    lastNotifAt=now;
-    if(_origNotif)_origNotif(t,b);
-  };
-  setInterval(async()=>{
-    const inCall=document.getElementById('callUI')?.style.display!=='none';
-    try{
-      if(inCall&&'wakeLock' in navigator&&!wakeLockObj)wakeLockObj=await navigator.wakeLock.request('screen');
-      else if(!inCall&&wakeLockObj){await wakeLockObj.release();wakeLockObj=null;}
-    }catch(e){}
-  },2000);
-})();
-</script>
-<script>
-(function(){
-  // ۱. رفع قطعی خطای برقراری تماس (اصلاح آدرس خراب‌شده STUN/TURN در iceCfg)
-  if(typeof iceCfg!=='undefined'){
-    iceCfg.iceServers=[
-      {urls:'stun:stun.l.google'+'.com:19302'},
-      {urls:'stun:stun1.l.google'+'.com:19302'},
-      {urls:'turn:global.relay.metered'+'.ca:80',username:'e8dd65b92f62d3e365b0780c',credential:'32w01M88y4R9lM2S'},
-      {urls:'turn:global.relay.metered'+'.ca:443',username:'e8dd65b92f62d3e365b0780c',credential:'32w01M88y4R9lM2S'}
-    ];
-  }
-
-  // ۲. قرار دادن دایره عکس پروفایل شما در ابتدای نوار استوری بالا (کنار وضعیت من)
-  const _origRndSt=window.rndSt;
-  window.rndSt=async function(){
-    await _origRndSt.apply(this,arguments);
-    const bar=document.getElementById('stBar');
-    if(!bar||document.getElementById('topMyProfCir'))return;
-    const url=avatarsMap[myId]||localStorage.getItem('n_av_'+myId)||'';
-    const d=document.createElement('div');
-    d.id='topMyProfCir';d.className='st-cir';
-    d.onclick=()=>document.getElementById('avInp').click();
-    d.innerHTML='<div class="st-ring" style="border:2px solid var(--cyan)">'+(url?'<img class="st-img" src="'+url+'">':'<div class="st-av">👤</div>')+'</div><div class="st-lbl">پروفایل من</div>';
-    bar.insertBefore(d,bar.firstChild);
-  };
-  if(myId)rndSt();
-
-  // ۳. پر کردن فضای خالی تب شماره‌گیر با لیست تماس سریع مخاطبین + دکمه‌های بزرگ و خوش‌دست
-  const tCall=document.getElementById('t-call');
-  if(tCall&&!document.getElementById('quickCallBox')){
-    const q=document.createElement('div');q.id='quickCallBox';q.className='box';
-    q.innerHTML='<b style="font-size:13px;color:var(--cyan);display:block;margin-bottom:8px">📞 تماس سریع با مخاطبین</b><div id="qcList"></div>';
-    tCall.insertBefore(q,tCall.firstChild);
-    const valid=(typeof cnts!=='undefined'?cnts:[]).filter(c=>c&&!String(c.num).startsWith('grp_')&&c.num!=='nava_bot');
-    document.getElementById('qcList').innerHTML=valid.length?valid.map(c=>'<div class="row" style="padding:9px 4px;border-bottom:1px solid var(--brd)"><div style="display:flex;align-items:center;gap:8px"><div class="wa-av" style="width:36px;height:36px;min-width:36px;margin:0;font-size:14px">'+(c.name||'ن')[0]+'</div><b>'+c.name+'</b></div><div style="display:flex;gap:6px"><button class="btn-g" style="padding:6px 10px" onclick="qCall(\''+c.num+'\',false)">📞</button><button class="btn-gr" style="padding:6px 10px" onclick="qCall(\''+c.num+'\',true)">📹</button></div></div>').join(''):'<div style="color:var(--mut);font-size:12px;text-align:center;padding:8px">مخاطبی ثبت نشده است</div>';
-  }
-
-  // ۴. جمع‌شونده کردن پنل مدیریت و جایگزینی مربع ؋ با «افغانی»
-  const adm=document.getElementById('adminBox'),prof=document.getElementById('t-prof');
-  if(adm&&prof&&adm.style.display!=='none'&&!document.getElementById('tgAdmBtn')){
-    adm.style.display='none';
-    const w=document.createElement('div');w.style.margin='10px 12px';
-    w.innerHTML='<button id="tgAdmBtn" class="btn-g" style="width:100%;border:1px solid #f59e0b;color:#fbbf24">🛡️ باز کردن پنل مدیریت (نرخ ارز و تبلیغات) ▼</button>';
-    prof.insertBefore(w,adm);
-    document.getElementById('tgAdmBtn').onclick=function(){
-      const h=adm.style.display==='none';adm.style.display=h?'block':'none';
-      this.textContent=h?'🛡️ بستن پنل مدیریت ▲':'🛡️ باز کردن پنل مدیریت (نرخ ارز و تبلیغات) ▼';
-    };
-  }
-  const sg=document.getElementById('saraiGrid');
-  if(sg)sg.innerHTML=sg.innerHTML.replace(/؋/g,'<small style="color:var(--mut)">افغانی</small>');
-})();
-</script>
-<style>
-  /* ۱. پهن و استاندارد کردن کامل صفحه کلید شماره‌گیر در کل عرض صفحه */
-  #t-call > .box:last-child {
-    margin: 0 !important;
-    border-radius: 24px 24px 0 0 !important;
-    min-height: calc(100vh - 180px) !important;
-    display: flex !important;
-    flex-direction: column !important;
-    justify-content: space-between !important;
-  }
-  #t-call .dial {
-    max-width: 330px !important;
-    width: 100% !important;
-    gap: 16px !important;
-  }
-  #t-call .dial button {
-    width: 74px !important;
-    height: 74px !important;
-    font-size: 24px !important;
-  }
-</style>
-
-<script>
-(function(){
-  // ۱. اصلاح دکمه چت حین تماس (💬) + جلوگیری از قطع تماس با دکمه بازگشت گوشی
-  window.tgMinCall = function() {
-    const u = document.getElementById('callUI');
-    const st = document.getElementById('callStTxt');
-    const bar = u ? u.querySelector('.c-bar') : null;
-    if (!u || !pc) return;
-    isMinCall = !isMinCall;
-    if (isMinCall) {
-      u.style.cssText = 'display:flex!important;position:fixed;top:8px;left:10px;right:10px;height:52px;border-radius:16px;background:#064e3b;border:1.5px solid #10b981;z-index:9999;align-items:center;justify-content:space-between;padding:0 14px;box-shadow:0 6px 20px rgba(0,0,0,.6)';
-      document.getElementById('remV').style.display = 'none';
-      document.getElementById('locV').style.display = 'none';
-      if (bar) bar.style.display = 'none';
-      if (st) {
-        st.style.cssText = 'position:static;background:none;color:#fff;font-size:13px;font-weight:bold;padding:0';
-        st.textContent = '📞 در حال مکالمه (برای بازگشت ضربه بزنید)';
-      }
-      u.onclick = () => window.tgMinCall();
-      tab('t-chats', document.querySelectorAll('.nav button')[0]);
-    } else {
-      u.onclick = null;
-      u.style.cssText = 'display:block;position:fixed;inset:0;background:#000;z-index:80';
-      document.getElementById('remV').style.display = 'block';
-      document.getElementById('locV').style.display = 'block';
-      if (bar) bar.style.display = 'flex';
-      if (st) {
-        st.style.cssText = 'position:fixed;top:22px;right:18px;background:rgba(15,23,42,0.8);padding:6px 12px;border-radius:12px;font-size:12px;color:#00c4b4;z-index:86';
-        st.textContent = 'در حال مکالمه';
-      }
-    }
-  };
-
-  window.addEventListener('popstate', function() {
-    if (pc && !isMinCall) {
-      history.pushState({inCall: true}, '');
-      window.tgMinCall();
-    }
-  });
-  const _origGoCall2 = window.goCall;
-  window.goCall = function() { history.pushState({inCall: true}, ''); return _origGoCall2.apply(this, arguments); };
-  const _origAnsCall2 = window.ansCall;
-  window.ansCall = function() { history.pushState({inCall: true}, ''); return _origAnsCall2.apply(this, arguments); };
-
-  // ۲. فعال‌سازی واقعی دکمه افزودن نفر سوم به تماس (👤+)
-  window.openAddCallPeer = function() {
-    const valid = cnts.filter(c => c && !String(c.num).startsWith('grp_') && c.num !== 'nava_bot' && cleanId(c.num) !== cleanId(remoteId));
-    if (!valid.length) return alert('مخاطب دیگری برای افزودن به تماس وجود ندارد.');
-    const m = document.getElementById('modalBox');
-    m.style.zIndex = '99999';
-    m.innerHTML = '<div class="box" style="width:100%;max-width:340px;margin:auto"><div class="row" style="margin-bottom:10px"><b style="color:var(--cyan)">➕ دعوت نفر جدید به تماس</b><button class="btn-g" onclick="document.getElementById(\'modalBox\').style.display=\'none\'">✕</button></div>' +
-      valid.map(c => '<div class="row" style="padding:10px 4px;border-bottom:1px solid var(--brd)"><span>👤 ' + c.name + '</span><button class="btn-gr" style="padding:6px 12px;font-size:12px" onclick="inviteThirdPeer(\'' + cleanId(c.num) + '\',\'' + c.name.replace(/'/g,'') + '\')">+ دعوت</button></div>').join('') + '</div>';
-    m.style.display = 'flex';
-  };
-  window.inviteThirdPeer = async function(newId, newName) {
-    document.getElementById('modalBox').style.display = 'none';
-    const gid = 'grp_call_' + Date.now();
-    await dbSet('groups/' + gid, {id: gid, title: 'تماس گروهی نوا', members: [myId, remoteId, newId], admin: myId, t: Date.now()});
-    await dbSet('user_groups/' + newId + '/' + gid, {id: gid, title: 'تماس گروهی نوا'});
-    if (remoteId) await dbSet('user_groups/' + remoteId + '/' + gid, {id: gid, title: 'تماس گروهی نوا'});
-    sendWakePush(newId, '📹 دعوت به تماس گروهی', myName + ' شما را به تماس دعوت کرد', true);
-    alert('دعوت‌نامه تماس گروهی برای ' + newName + ' ارسال شد و گروه تماس ساخته شد.');
-  };
-
-  // ۳. قفل کردن ثابت دایره عکس پروفایل در ابتدای نوار بالا
-  setInterval(() => {
-    const bar = document.getElementById('stBar');
-    if (!bar) return;
-    let pCir = document.getElementById('topMyProfCir');
-    const url = avatarsMap[myId] || localStorage.getItem('n_av_' + myId) || '';
-    if (!pCir) {
-      pCir = document.createElement('div');
-      pCir.id = 'topMyProfCir';
-      pCir.className = 'st-cir';
-      pCir.onclick = () => document.getElementById('avInp').click();
-      bar.insertBefore(pCir, bar.firstChild);
-    } else if (bar.firstChild !== pCir) {
-      bar.insertBefore(pCir, bar.firstChild);
-    }
-    const wantHtml = '<div class="st-ring" style="border:2px solid var(--cyan)">' + (url ? '<img class="st-img" src="' + url + '">' : '<div class="st-av">👤</div>') + '</div><div class="st-lbl">پروفایل من</div>';
-    if (pCir.innerHTML !== wantHtml) pCir.innerHTML = wantHtml;
-  }, 1200);
-})();
-</script>
-<script>
-(function(){
-  // ۱. جابه‌جایی دکمه «باز کردن پنل مدیریت» به زیر باکس پروفایل (تا عکس پروفایل همیشه ثابت بالا بماند)
-  const tgBtn = document.getElementById('tgAdmBtn');
-  const admBox = document.getElementById('adminBox');
-  const profTab = document.getElementById('t-prof');
-  if (tgBtn && admBox && profTab) {
-    const firstCard = profTab.querySelector('.box:not(#adminBox):not(#saraiGrid)');
-    if (firstCard && firstCard.nextSibling) {
-      profTab.insertBefore(tgBtn.parentElement, firstCard.nextSibling);
-      profTab.insertBefore(admBox, tgBtn.parentElement.nextSibling);
-    }
-  }
-
-  // ۲. صدای بوق آزاد رسا و فوری در لحظه زدن دکمه تماس صوتی یا تصویری
-  function playLoudDialBeep() {
-    try {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (!audioCtx) audioCtx = new AC();
-      if (audioCtx.state === 'suspended') audioCtx.resume();
-      const now = audioCtx.currentTime;
-      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
-      o.type = 'sine';
-      o.frequency.setValueAtTime(425, now);
-      g.gain.setValueAtTime(0.01, now);
-      g.gain.linearRampToValueAtTime(0.65, now + 0.05);
-      g.gain.setValueAtTime(0.65, now + 1.5);
-      g.gain.linearRampToValueAtTime(0.001, now + 1.6);
-      o.connect(g); g.connect(audioCtx.destination);
-      o.start(now); o.stop(now + 1.65);
-    } catch (e) {}
-  }
-
-  window.startDialTone = function() {
-    window.stopDialTone();
-    playLoudDialBeep();
-    dialTmr = setInterval(() => {
-      if (pc && !pc.currentRemoteDescription) playLoudDialBeep();
-      else window.stopDialTone();
-    }, 3400);
-  };
-
-  // ۳. اعلان صوتی (دینگ) و نشانگر سبز پیام جدید وقتی بیرون از چت یا در تب دیگر هستی
-  function playMsgChime() {
-    try {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (!audioCtx) audioCtx = new AC();
-      if (audioCtx.state === 'suspended') audioCtx.resume();
-      const now = audioCtx.currentTime;
-      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
-      o.type = 'sine';
-      o.frequency.setValueAtTime(880, now);
-      o.frequency.exponentialRampToValueAtTime(1320, now + 0.14);
-      g.gain.setValueAtTime(0.45, now);
-      g.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
-      o.connect(g); g.connect(audioCtx.destination);
-      o.start(now); o.stop(now + 0.36);
-    } catch (e) {}
-  }
-
-  let knownMsgCounts = {}, firstMsgScan = true;
-  setInterval(async () => {
-    if (!myId || !Array.isArray(cnts)) return;
-    let badgeChanged = false;
-    for (const c of cnts) {
-      if (!c || !c.num) continue;
-      const cid = cleanId(c.num);
-      if (cid === cleanId(myId)) continue;
-      const data = await dbGet('chats/' + roomKey(myId, cid));
-      if (!data) continue;
-      const incoming = Object.values(data).filter(m => m && cleanId(m.from) !== cleanId(myId));
-      const count = incoming.length;
-      if (firstMsgScan) {
-        knownMsgCounts[cid] = count;
-      } else if (count > (knownMsgCounts[cid] || 0)) {
-        const diff = count - (knownMsgCounts[cid] || 0);
-        knownMsgCounts[cid] = count;
-        if (cleanId(activeChat) !== cid) {
-          unreadMap[cid] = (unreadMap[cid] || 0) + diff;
-          badgeChanged = true;
-          playMsgChime();
-          if (navigator.vibrate) navigator.vibrate([250, 100, 250]);
-          const last = incoming[incoming.length - 1];
-          showNotif('💬 ' + (c.name || cid), last?.txt ? String(last.txt).slice(0, 50) : 'پیام جدید دریافت شد');
-        }
-      }
-    }
-    firstMsgScan = false;
-    if (badgeChanged) rndC();
-  }, 2500);
-})();
-</script>
-<script>
-(function(){
-  // ۱. حفظ قطعی تماس در پس‌زمینه (وقتی از برنامه خارج می‌شوی یا صفحه خاموش می‌شود)
-  let bgCallAudio = document.getElementById('navaRemoteAudio');
-  if (!bgCallAudio) {
-    bgCallAudio = document.createElement('audio');
-    bgCallAudio.id = 'navaRemoteAudio';
-    bgCallAudio.autoplay = true;
-    bgCallAudio.playsInline = true;
-    document.body.appendChild(bgCallAudio);
-  }
-
-  const _origCreatePC = window.createPC;
-  window.createPC = function(to) {
-    _origCreatePC.apply(this, arguments);
-    if (pc) {
-      const _origOnTrack = pc.ontrack;
-      pc.ontrack = function(e) {
-        if (_origOnTrack) _origOnTrack.apply(this, arguments);
-        if (e.streams && e.streams[0]) {
-          bgCallAudio.srcObject = e.streams[0];
-          bgCallAudio.muted = false;
-          bgCallAudio.volume = 1.0;
-          bgCallAudio.play().catch(() => {});
-          if ('mediaSession' in navigator) {
-            navigator.mediaSession.metadata = new MediaMetadata({
-              title: 'تماس زنده نوا (Nava)',
-              artist: 'در حال مکالمه در پس‌زمینه'
-            });
-            navigator.mediaSession.playbackState = 'playing';
-          }
-        }
-      };
-    }
-  };
-
-  // ۲. اصلاح دکمه چت (💬) در نوار پایین تماس تا مستقیم به صفحه چت ببرد
-  const minChatBtn = document.querySelector('#callUI .c-bar button[onclick*="tgMinCall"]');
-  if (minChatBtn) {
-    minChatBtn.onclick = function(e) {
-      e.preventDefault();
-      e.stopPropagation();
-      if (!isMinCall) window.tgMinCall();
-      tab('t-chats', document.querySelectorAll('.nav button')[0]);
-    };
-  }
-
-  // ۳. قفل وضعیت مکالمه (تا پاسخ نداده ننویسد در حال مکالمه) + قطع خودکار بعد از ۳۰ ثانیه
-  let noAnswerTimer = null;
-  setInterval(() => {
-    const st = document.getElementById('callStTxt');
-    if (st && pc && !pc.currentRemoteDescription && st.textContent === 'در حال مکالمه') {
-      st.textContent = 'در حال زنگ خوردن...';
-    }
-  }, 300);
-
-  const _origGoCall3 = window.goCall;
-  window.goCall = async function(v) {
-    clearTimeout(noAnswerTimer);
-    const res = await _origGoCall3.apply(this, arguments);
-    noAnswerTimer = setTimeout(() => {
-      if (pc && !pc.currentRemoteDescription) {
-        alert('📵 مخاطب پاسخ نداد');
-        endC();
-      }
-    }, 30000);
-    return res;
-  };
-
-  const _origEndC3 = window.endC;
-  window.endC = async function(s) {
-    clearTimeout(noAnswerTimer);
-    return _origEndC3.apply(this, arguments);
-  };
-
-  // ۴. ارتقای نرخ جهانی ارز از ۳ ارز به ۱۱ ارز زنده
-  window.updRates = async function() {
-    const rb = document.getElementById('rateBox');
-    if (!rb) return;
-    rb.style.gridTemplateColumns = 'repeat(2, 1fr)';
-    try {
-      const j = await (await fetch('https://open.er-api' + '.com/v6/latest/USD')).json();
-      const r = j.rates;
-      const items = [
-        ['🇦🇫 دلار به افغانی', r.AFN.toFixed(2)],
-        ['🇮🇷 دلار به تومان', Math.round(r.IRR / 10).toLocaleString('fa-IR')],
-        ['🇹🇷 دلار به لیر ترکیه', r.TRY.toFixed(2)],
-        ['🇪🇺 دلار به یورو', r.EUR.toFixed(3)],
-        ['🇬🇧 دلار به پوند انگلیس', r.GBP.toFixed(3)],
-        ['🇨🇦 دلار به کانادا', r.CAD.toFixed(2)],
-        ['🇦🇺 دلار به استرالیا', r.AUD.toFixed(2)],
-        ['🇨🇭 دلار به فرانک سوئیس', r.CHF.toFixed(3)],
-        ['🇦🇪 دلار به درهم امارات', r.AED.toFixed(2)],
-        ['🇸🇦 دلار به ریال عربستان', r.SAR.toFixed(2)],
-        ['🇵🇰 دلار به کلدار پاکستان', r.PKR.toFixed(2)]
-      ];
-      rb.innerHTML = items.map(([lbl, val]) =>
-        '<div class="rate-pill" style="display:flex;justify-content:space-between;align-items:center;padding:9px 12px"><span style="font-size:12px;color:var(--txt)">' + lbl + '</span><b style="color:var(--cyan);font-size:13px;direction:ltr">' + val + '</b></div>'
-      ).join('');
-    } catch (e) {}
-  };
-  updRates();
-
-  // ۵. تفکیک واضح عنوان ویرایش مدیر و حذف مربع ؋
-  const admBox = document.getElementById('adminBox');
-  if (admBox) {
-    admBox.innerHTML = admBox.innerHTML.replace('🏦 نرخ سرای شهزاده کابل (افغانی):', '✏️ ویرایش نرخ‌های سرای شهزاده (مخصوص مدیر):');
-  }
-  const sg = document.getElementById('saraiGrid');
-  if (sg) sg.innerHTML = sg.innerHTML.replace(/؋/g, '<small style="color:var(--mut)">افغانی</small>');
-})();
-</script>
-<script>
-(function(){
-  // ۱. ثبت قطعی «📵 تماس بی‌پاسخ» در چت وقتی مخاطب جواب ندهد
-  let dialStartedFor = '', wasConnected = false;
-  const _origGoCallLog = window.goCall;
-  window.goCall = function(v) {
-    dialStartedFor = cleanId(document.getElementById('trgId')?.value || '');
-    wasConnected = false;
-    setCallKeepAlive(true);
-    return _origGoCallLog.apply(this, arguments);
-  };
-  setInterval(() => { if (pc && pc.currentRemoteDescription) wasConnected = true; }, 400);
-
-  const _origEndCLog = window.endC;
-  window.endC = async function(silent) {
-    setCallKeepAlive(false);
-    const targetToLog = dialStartedFor, connected = wasConnected;
-    dialStartedFor = ''; wasConnected = false;
-    if (targetToLog && !connected && !silent && myId) {
-      const tm = new Date().toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' });
-      await dbPush('chats/' + roomKey(myId, targetToLog), {
-        from: myId, to: targetToLog, txt: '📵 تماس بی‌پاسخ (' + tm + ')', t: Date.now(), seen: false
-      });
-      if (activeChat === targetToLog) loadChat(false);
-    }
-    return _origEndCLog.apply(this, arguments);
-  };
-
-  // ۲. قفل بیدار نگه داشتن اتصال صوتی در پس‌زمینه (جلوگیری از قطع شدن تماس هنگام خروج از برنامه)
-  let keepAliveCtx = null, keepAliveOsc = null;
-  function setCallKeepAlive(active) {
-    try {
-      if (active) {
-        if (!keepAliveCtx) {
-          const AC = window.AudioContext || window.webkitAudioContext;
-          keepAliveCtx = new AC();
-          keepAliveOsc = keepAliveCtx.createOscillator();
-          const g = keepAliveCtx.createGain();
-          keepAliveOsc.frequency.value = 120;
-          g.gain.value = 0.0005;
-          keepAliveOsc.connect(g); g.connect(keepAliveCtx.destination);
-          keepAliveOsc.start();
-        }
-        if (keepAliveCtx.state === 'suspended') keepAliveCtx.resume();
-      } else if (keepAliveCtx) {
-        keepAliveOsc.stop(); keepAliveCtx.close();
-        keepAliveCtx = null; keepAliveOsc = null;
-      }
-    } catch (e) {}
-  }
-  const _origAnsCallKA = window.ansCall;
-  window.ansCall = function() { setCallKeepAlive(true); return _origAnsCallKA.apply(this, arguments); };
-
-  // ۳. حذف مربع ؋ و مخفی کردن موقت لیست پایینی هنگام باز بودن پنل مدیریت
-  const _origRenderSarai = window.renderSarai;
-  window.renderSarai = function() {
-    if (_origRenderSarai) _origRenderSarai.apply(this, arguments);
-    const sg = document.getElementById('saraiGrid');
-    if (sg) sg.innerHTML = sg.innerHTML.replace(/؋/g, '<small style="color:var(--mut)">افغانی</small>');
-  };
-  renderSarai();
-
-  const tgBtn = document.getElementById('tgAdmBtn'), admBox = document.getElementById('adminBox');
-  const saraiCardBox = document.getElementById('saraiGrid')?.closest('.box');
-  if (tgBtn && admBox && saraiCardBox) {
-    const _origClick = tgBtn.onclick;
-    tgBtn.onclick = function() {
-      if (_origClick) _origClick.apply(this, arguments);
-      saraiCardBox.style.display = (admBox.style.display === 'block') ? 'none' : 'block';
-    };
-  }
-
-  // ۴. نمایش وضعیت اعلان و ثبت مجدد توکن FCM برای دریافت زنگ وقتی برنامه بسته است
-  setTimeout(() => {
-    const ntfB = document.getElementById('ntfBtn');
-    if (ntfB && 'Notification' in window) {
-      if (Notification.permission === 'granted') {
-        ntfB.textContent = '🔔 فعال'; ntfB.style.background = '#00a884';
-        if (myId && typeof registerFcmToken === 'function') registerFcmToken(myId);
-      } else {
-        ntfB.textContent = '🔕 فعال‌سازی اعلان'; ntfB.style.background = '#dc2626';
-      }
-    }
-  }, 1500);
-})();
-</script>
-<script>
-(function(){
-  // ۱. بارگذاری و اتصال مستقیم OneSignal برای زنگ خوردن قطعی در پس‌زمینه
-  const s = document.createElement('script');
-  s.src = 'https://' + 'cdn.onesignal.' + 'com/sdks/web/v16/OneSignalSDK.page.js';
-  s.defer = true;
-  document.head.appendChild(s);
-
-  window.OneSignalDeferred = window.OneSignalDeferred || [];
-  OneSignalDeferred.push(async function(OneSignal) {
-    await OneSignal.init({
-      appId: "d2b762bf-144e-44ce-b296-11540f056431",
-      allowLocalhostAsSecureOrigin: true,
-      notifyButton: { enable: false },
-      serviceWorkerPath: '/Nava-contact/onesignal/OneSignalSDKWorker.js',
-serviceWorkerParam: { scope: '/Nava-contact/onesignal/' }
-    if (myId) {
-      try { await OneSignal.login(cleanId(myId)); } catch (e) {}
-    }
-    if (Notification.permission === 'default') {
-      try { await OneSignal.Notifications.requestPermission(); } catch (e) {}
-    }
-  });
-
-  // ۲. ارسال مستقیم اعلان زنگ و پیام از طریق OneSignal + Cloudflare Worker
-  const _origSendPush = window.sendWakePush;
-  window.sendWakePush = function(targetId, title, body, isCall) {
-    if (_origSendPush) _origSendPush.apply(this, arguments);
-    const tid = cleanId(targetId);
-    if (!tid || tid === cleanId(myId) || tid === 'nava_bot') return;
-    fetch('https://' + 'api.onesignal.' + 'com/notifications', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json; charset=utf-8',
-        'Authorization': 'Key os_v2_app_2k3wfpyujzcm5muwcfka6blegelr3pcezeduj2fktlsrookl2yebybvasrre5rlcz6qdpoez64kv6aq2r5jo7p7ntkuxqhdidiwqqna'
-      },
-      body: JSON.stringify({
-        app_id: 'd2b762bf-144e-44ce-b296-11540f056431',
-        target_channel: 'push',
-        include_aliases: { external_id: [tid] },
-        headings: { en: title, fa: title },
-        contents: { en: body, fa: body },
-        url: 'https://' + 'navaconnectapp-wq.github.' + 'io/Nava-contact/',
-        priority: 10,
-        ttl: isCall ? 45 : 3600
-      })
-    }).catch(() => {});
-  };
-
-  // ۳. نمایش اعلان آزمایشی واقعی هنگام زدن دکمه 🔔 فعال
-  const _origAskNotif = window.askNotif;
-  window.askNotif = async function() {
-    if (_origAskNotif) await _origAskNotif();
-    if (myId && window.OneSignal) {
-      try { await window.OneSignal.login(cleanId(myId)); } catch (e) {}
-    }
-    if (Notification.permission === 'granted') {
-      navigator.serviceWorker.ready.then(reg => {
-        reg.showNotification('🔔 اعلان‌های نوا فعال است', {
-          body: 'زنگ تماس و پیام‌ها حتی در زمان بسته بودن برنامه دریافت خواهند شد.',
-          icon: './icon-192.png',
-          vibrate: [300, 150, 300]
-        });
-      });
-    }
-  };
-})();
-</script>
-  <script>
-(function(){
-  const btn = document.getElementById('ntfBtn');
-  if (!btn) return;
-  btn.onclick = async function(e) {
-    e.stopImmediatePropagation();
-    const perm = await Notification.requestPermission();
-    if (perm !== 'granted') return alert('اجازه اعلان داده نشد');
-    this.textContent = '⏳ بازسازی توکن...';
-    try {
-      const reg = await navigator.serviceWorker.register('/Nava-contact/sw.js');
-      await navigator.serviceWorker.ready;
-      // حذف توکن خراب قبلی و ساخت توکن کاملاً تازه
-      try { await window.fcmMessaging.deleteToken(); } catch (err) {}
-      const tok = await window.fcmMessaging.getToken({
-              vapidKey: 'BNsMSKSCOWZwilzMnLRT0ZjxJkHCCPZpSupRix5s6LydVvCgbHgldvzXQSdkJ3qZVRKVv2VigJOdWb1QJP3Gx10',
-        serviceWorkerRegistration: reg
-      });
-      if (!tok) return alert('❌ توکن جدید ساخته نشد');
-      await fetch(DB + '/users/' + cleanId(myId) + '/fcmToken.json', {
-        method: 'PUT', body: JSON.stringify(tok)
-      });
-      const res = await fetch('https://broad-lake-506a.nava-connect-app' + '.workers.dev', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          token: tok,
-          callerName: 'تست زنگ نوا',
-          callerId: myId,
-          isVideo: true
-        })
-      });
-      const txt = await res.text();
-      this.textContent = '🔔 فعال';
-      alert('پاسخ سرور: ' + res.status + '\n' + txt);
-    } catch (err) {
-      alert('خطا: ' + err.message);
-    }
-  };
-})();
-</script>
-  <!-- ===== پکیج کامل کارت‌ساز نوا (تک‌تکه کپی کنید و قبل از </body> بگذارید) ===== -->
-<div id="cardMakerModal" class="modal-ov" style="overflow-y:auto;justify-content:flex-start;padding-top:16px">
-  <div class="box" style="width:100%;max-width:400px;margin:0 auto 24px;border:1.5px solid var(--cyan)">
-    <div class="row" style="margin-bottom:10px">
-      <b style="color:var(--cyan);font-size:15px">🎴 کارت‌ساز اختصاصی نوا</b>
-      <button class="btn-g" style="padding:5px 10px" onclick="document.getElementById('cardMakerModal').style.display='none'">✕</button>
-    </div>
-
-    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:10px" id="cmCatBtns">
-      <button class="btn-b" style="padding:8px 4px;font-size:11px" onclick="setCmCat('bday',this)">🎂 تولد</button>
-      <button class="btn-g" style="padding:8px 4px;font-size:11px" onclick="setCmCat('wed',this)">💍 عروسی</button>
-      <button class="btn-g" style="padding:8px 4px;font-size:11px" onclick="setCmCat('eid',this)">🌙 عیدی</button>
-      <button class="btn-g" style="padding:8px 4px;font-size:11px" onclick="setCmCat('cond',this)">🖤 تسلیت</button>
-    </div>
-
-    <div style="font-size:11px;color:var(--mut);margin-bottom:5px">✨ انتخاب جمله آماده (۱ تا ۸):</div>
-    <div id="cmPresets" style="display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:8px"></div>
-
-    <div id="cmPreview" style="border-radius:16px;padding:18px 14px;text-align:center;background:linear-gradient(145deg,#0f292e,#071318);border:2px solid #d4af37;position:relative;margin-bottom:10px">
-      <img id="cmUserImg" style="display:none;width:100%;max-height:170px;object-fit:cover;border-radius:12px;margin-bottom:12px;border:1.5px solid rgba(212,175,55,0.5)">
-      <div id="cmTitleOut" style="font-size:19px;font-weight:bold;color:#fbbf24;margin-bottom:8px">تولدت مبارک عزیز دل 🎂</div>
-      <div id="cmBodyOut" style="font-size:13px;color:#e9edef;line-height:1.7;margin-bottom:14px">با بهترین آرزوها از طرف من؛ همیشه شاد و سلامت باشی</div>
-      <div style="font-size:11px;color:#00c4b4;border-top:1px solid rgba(255,255,255,0.1);padding-top:8px">💠 ساخته شده با پیام‌رسان نوا (Nava)</div>
-    </div>
-
-    <input id="cmTitleInp" placeholder="عنوان کارت..." style="margin-bottom:7px;font-size:13px" oninput="updCmPreview()">
-    <input id="cmBodyInp" placeholder="متن دلخواه شما..." style="margin-bottom:8px;font-size:13px" oninput="updCmPreview()">
-
-    <div style="display:flex;gap:6px;margin-bottom:10px">
-      <button class="btn-g" style="flex:1;font-size:12px" onclick="document.getElementById('cmImgInp').click()">🖼️ افزودن عکس به کارت</button>
-      <button class="btn-g" style="font-size:12px" onclick="clrCmImg()">حذف عکس</button>
-      <input id="cmImgInp" type="file" accept="image/*" style="display:none" onchange="loadCmImg(this)">
-    </div>
-
-    <div style="display:flex;gap:8px">
-      <button class="btn-b" style="flex:1" onclick="exportCardImg('download')">📥 ذخیره در گالری</button>
-      <button class="btn-gr" style="flex:1" onclick="exportCardImg('chat')">➤ ارسال در چت</button>
-    </div>
-  </div>
-</div>
-
-<script>
-(function(){
-  const row = document.querySelector('#t-chats .pill-row');
-  if (row && !document.getElementById('navaCardBtn')) {
-    const b = document.createElement('button');
-    b.id = 'navaCardBtn';
-    b.className = 'pill-btn';
-    b.style.cssText = 'background:rgba(245,158,11,0.18);border-color:#f59e0b;color:#fbbf24';
-    b.textContent = '🎴 کارت تبریک';
-    b.onclick = openCardMaker;
-    row.appendChild(b);
-  }
-})();
-
-const CM_DATA = {
-  bday: {
-    bg: ['#0f292e', '#071318'], border: '#d4af37', titleColor: '#fbbf24',
-    items: [
-      { t: 'تولدت مبارک عزیز دل 🎂', b: 'با بهترین آرزوها از طرف من؛ همیشه شاد، سلامت و موفق باشی.' },
-      { t: 'میلادت فرخنده باد 🎉', b: 'امروز قشنگ‌ترین روز دنیاست چون تو به دنیا آمدی. تولدت مبارک!' },
-      { t: 'یک سال بزرگ‌تر و درخشان‌تر ✨', b: 'آرزو می‌کنم تمام رویاهایت در این سال جدید به حقیقت بپیوندد.' },
-      { t: 'تولدت مبارک رفیق جان 🥳', b: 'رفاقتت بزرگ‌ترین نعمت زندگی است؛ صد سال به این سال‌ها!' },
-      { t: 'جشن میلادت مبارک 🎁', b: 'لبخندت همیشگی، دلت آرام و لحظه‌هایت سرشار از شادی باد.' },
-      { t: 'تولدت مبارک بهترینم 💖', b: 'دنیا با وجود تو جای قشنگ‌تری است. بهترین‌ها نصیب قلبت باشد.' },
-      { t: 'سالروز زمینی شدنت مبارک 🌟', b: 'برایت عمری با عزت، سلامتی کامل و موفقیت‌های بی‌پایان آرزومندم.' },
-      { t: 'تولدت هزاران بار مبارک 🎈', b: 'امیدوارم تک‌تک روزهای پیش رویت پر از خبرهای خوب و شیرین باشد.' }
-    ]
-  },
-  wed: {
-    bg: ['#2a1428', '#120914'], border: '#f472b6', titleColor: '#fbcfe8',
-    items: [
-      { t: 'پیوندتان مبارک عروس و داماد 💍', b: 'آغاز زندگی مشترک‌تان سرشار از عشق، آرامش و خوشبختی باد.' },
-      { t: 'آغاز یک عشق جاودانه ❤️', b: 'با آرزوی بهترین روزها در کنار هم؛ پیوند آسمانی‌تان مبارک.' },
-      { t: 'خوشبختی همیشگی نصیب‌تان 💐', b: 'امیدوارم در کنار هم به تمام آرزوهای زیبایتان برسید. مبارک باد!' },
-      { t: 'شب عروسی‌تان پرنور و شاد ✨', b: 'زندگی مشترک‌تان پر از برکت، لبخند و تفاهم همیشگی باشد.' },
-      { t: 'پیوند دل‌هایتان مبارک 🕊️', b: 'عشق‌تان پایدار و خانه‌تان همیشه گرم و پر از مهر و صفا باد.' },
-      { t: 'مبارک باد این وصال زیبا 🥂', b: 'از صمیم قلب برایتان سعادت، سلامتی و خوشبختی آرزو می‌کنم.' },
-      { t: 'به پای هم پیر شوید 💑', b: 'زندگی جدیدتان سرآغاز زیباترین فصل‌های عشق و آرامش باشد.' },
-      { t: 'تبریک صمیمانه بابت ازدواج‌تان 🌸', b: 'دعا می‌کنم سایه عشق و خوشبختی همیشه بر سر زندگی‌تان باشد.' }
-    ]
-  },
-  eid: {
-    bg: ['#0d2e22', '#061712'], border: '#10b981', titleColor: '#34d399',
-    items: [
-      { t: 'عیدتان مبارک و فرخنده باد 🌙', b: 'طاعات و عبادات‌تان قبول درگاه حق؛ عیدی سرشار از برکت برایتان آرزومندم.' },
-      { t: 'حلول عید سعید مبارک ✨', b: 'دلتان شاد، لبتان خندان و روزگارتان پر از خیر و برکت الهی باد.' },
-      { t: 'عید بر شما و خانواده محترم مبارک 🕌', b: 'سلامتی، آرامش و شادی مهمان همیشگی خانه شما باشد.' },
-      { t: 'بهترین آرزوها در این عید زیبا 🌺', b: 'امیدوارم این عید سرآغاز بهترین اتفاق‌ها و موفقیت‌ها در زندگی‌تان باشد.' },
-      { t: 'عیدتان سرشار از شادی و مهر 💚', b: 'خداوند در این روزهای مبارک بهترین تقدیرها را برایتان رقم بزند.' },
-      { t: 'تبریک صمیمانه به مناسبت عید 🌟', b: 'با آرزوی روزهایی پر از لبخند، سلامتی و پیروزی برای شما عزیز.' },
-      { t: 'عید سعید بر همه مبارک باد 🎊', b: 'لحظه‌هایتان شیرین، سفره‌تان پربرکت و دل‌هایتان بی‌غم باد.' },
-      { t: 'عیدتان مبارک عزیز دل 🤍', b: 'به یاد شما هستیم و بهترین دعاها را در این روز عزیز تقدیم‌تان می‌کنیم.' }
-    ]
-  },
-  cond: {
-    bg: ['#18181b', '#09090b'], border: '#94a3b8', titleColor: '#e2e8f0',
-    items: [
-      { t: 'انا لله و انا الیه راجعون 🖤', b: 'درگذشت عزیز سفرکرده را به شما و خانواده محترم صمیمانه تسلیت عرض می‌نماییم.' },
-      { t: 'تسلیت صمیمانه ما را بپذیرید 🕯️', b: 'از خداوند متعال برای آن مرحوم علو درجات و برای بازماندگان صبر جمیل آرزومندیم.' },
-      { t: 'با نهایت تأسف و تأثر 🖤', b: 'مصیبت وارده را تسلیت گفته و خود را در غم بزرگ شما شریک می‌دانیم.' },
-      { t: 'روحش شاد و یادش گرامی باد 🥀', b: 'امیدوارم خداوند به قلب داغدار شما صبر، آرامش و شکیبایی عطا فرماید.' },
-      { t: 'عرض تسلیت و ابراز همدردی 🕊️', b: 'غم از دست دادن عزیز بسیار سنگین است؛ ما را در اندوه خود شریک بدانید.' },
-      { t: 'بقای عمر بازماندگان باد 🖤', b: 'برای آن عزیز سفرکرده آمرزش الهی و رحمت واسعه مسئلت داریم.' },
-      { t: 'همدردی صمیمانه از طرف من 🕯️', b: 'خداوند روح پاکش را قرین رحمت خویش قرار دهد و به شما صبر عنایت کند.' },
-      { t: 'تسلیت به خانواده داغدار 🥀', b: 'از درگاه ایزد منان آرامش خاطر برای شما و مغفرت برای آن مرحوم آرزومندیم.' }
-    ]
-  }
-};
-
-let curCmCat = 'bday', cmImgData = null;
-
-function openCardMaker() {
-  document.getElementById('cardMakerModal').style.display = 'flex';
-  setCmCat('bday', document.querySelector('#cmCatBtns button'));
-}
-
-function setCmCat(cat, btn) {
-  curCmCat = cat;
-  document.querySelectorAll('#cmCatBtns button').forEach(b => b.className = 'btn-g');
-  if (btn) btn.className = 'btn-b';
-  const cfg = CM_DATA[cat];
-  const prev = document.getElementById('cmPreview');
-  prev.style.background = `linear-gradient(145deg, ${cfg.bg[0]}, ${cfg.bg[1]})`;
-  prev.style.borderColor = cfg.border;
-  document.getElementById('cmTitleOut').style.color = cfg.titleColor;
-
-  const pBox = document.getElementById('cmPresets');
-  pBox.innerHTML = cfg.items.map((it, idx) =>
-    `<button class="pill-btn" style="font-size:11px;height:30px" onclick="pickCmPreset(${idx})">${idx + 1}. ${it.t.slice(0, 16)}...</button>`
-  ).join('');
-  pickCmPreset(0);
-}
-
-function pickCmPreset(idx) {
-  const it = CM_DATA[curCmCat].items[idx];
-  document.getElementById('cmTitleInp').value = it.t;
-  document.getElementById('cmBodyInp').value = it.b;
-  updCmPreview();
-}
-
-function updCmPreview() {
-  document.getElementById('cmTitleOut').textContent = document.getElementById('cmTitleInp').value || ' ';
-  document.getElementById('cmBodyOut').textContent = document.getElementById('cmBodyInp').value || ' ';
-}
-
-async function loadCmImg(inp) {
-  const f = inp.files && inp.files[0];
-  if (!f) return;
-  cmImgData = await compImg(f, 600, 0.8);
-  const im = document.getElementById('cmUserImg');
-  im.src = cmImgData;
-  im.style.display = 'block';
-}
-
-function clrCmImg() {
-  cmImgData = null;
-  document.getElementById('cmUserImg').style.display = 'none';
-  document.getElementById('cmImgInp').value = '';
-}
-
-async function exportCardImg(mode) {
-  const cfg = CM_DATA[curCmCat];
-  const title = document.getElementById('cmTitleInp').value.trim();
-  const body = document.getElementById('cmBodyInp').value.trim();
-  const c = document.createElement('canvas');
-  c.width = 720;
-  c.height = cmImgData ? 860 : 540;
-  const ctx = c.getContext('2d');
-
-  const grd = ctx.createLinearGradient(0, 0, 720, c.height);
-  grd.addColorStop(0, cfg.bg[0]);
-  grd.addColorStop(1, cfg.bg[1]);
-  ctx.fillStyle = grd;
-  ctx.fillRect(0, 0, c.width, c.height);
-
-  ctx.strokeStyle = cfg.border;
-  ctx.lineWidth = 10;
-  ctx.strokeRect(24, 24, c.width - 48, c.height - 48);
-  let yPos = 90;
-  if (cmImgData) {
-    await new Promise(res => {
-      const im = new Image();
-      im.onload = () => {
-        ctx.save();
-        ctx.beginPath();
-        ctx.roundRect(60, 55, 600, 320, 20);
-        ctx.clip();
-        ctx.drawImage(im, 60, 55, 600, 320);
-        ctx.restore();
-        yPos = 440;
-        res();
-      };
-      im.src = cmImgData;
-    });
-  } else {
-    yPos = 150;
-  }
-
-  ctx.textAlign = 'center';
-  ctx.direction = 'rtl';
-  ctx.fillStyle = cfg.titleColor;
-  ctx.font = 'bold 38px Tahoma, sans-serif';
-  ctx.fillText(title, 360, yPos);
-
-  ctx.fillStyle = '#e9edef';
-  ctx.font = '24px Tahoma, sans-serif';
-  const words = body.split(' ');
-  let line = '', lineY = yPos + 65;
-  for (let w of words) {
-    if ((line + w).length > 42) {
-      ctx.fillText(line, 360, lineY);
-      line = w + ' ';
-      lineY += 40;
-    } else {
-      line += w + ' ';
-    }
-  }
-  ctx.fillText(line, 360, lineY);
-
-  ctx.fillStyle = '#00c4b4';
-  ctx.font = '20px Tahoma, sans-serif';
-  ctx.fillText('💠 ساخته شده با پیام‌رسان نوا (Nava)', 360, c.height - 55);
-
-  const dataUrl = c.toDataURL('image/jpeg', 0.88);
-  if (mode === 'download') {
-    const a = document.createElement('a');
-    a.href = dataUrl;
-    a.download = 'Nava-Card-' + Date.now() + '.jpg';
-    a.click();
-  } else if (mode === 'chat') {
-    if (!activeChat) {
-      alert('کارت آماده شد! حالا وارد چت دوست خود شوید و دوباره دکمه «ارسال در چت» را بزنید.');
-      document.getElementById('cardMakerModal').style.display = 'none';
-      return;
-    }
-    await dbPush('chats/' + roomKey(myId, activeChat), { from: myId, img: dataUrl, txt: title, t: Date.now(), seen: false });
-    document.getElementById('cardMakerModal').style.display = 'none';
-  }
-}
-  </script>
-<!-- ===== پکیج حرفه‌ای: پیام‌های ذخیره‌شده + دعوت دوستان + قفل رمز ۴ رقمی ===== -->
-<div id="navaPinOverlay" style="display:none;position:fixed;inset:0;background:#0b141a;z-index:9999;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center">
-  <div style="font-size:44px;margin-bottom:10px">🔒</div>
-  <h3 style="color:#00c4b4;margin-bottom:6px">برنامه نوا قفل است</h3>
-  <p style="font-size:12px;color:#8696a0;margin-bottom:18px">لطفاً رمز ۴ رقمی خود را وارد کنید</p>
-  <input id="navaPinUnlockInp" type="password" inputmode="numeric" maxlength="4" placeholder="• • • •" style="max-width:180px;text-align:center;font-size:24px;letter-spacing:10px;margin-bottom:14px" oninput="checkNavaPin()">
-  <div id="navaPinErr" style="color:#f87171;font-size:12px;height:18px;margin-bottom:10px"></div>
-  <button class="btn-g" style="font-size:11px;margin-top:10px" onclick="if(confirm('با خروج از حساب، رمز قفل حذف می‌شود. ادامه می‌دهید؟')){localStorage.removeItem('nava_app_pin');logout();}">فراموشی رمز (خروج از حساب)</button>
-</div>
-
-<script>
-(function(){
-  // ۱. قفل رمز ۴ رقمی هنگام باز شدن برنامه
-  const savedPin = localStorage.getItem('nava_app_pin');
-  if (savedPin && localStorage.getItem('nava_id')) {
-    const ov = document.getElementById('navaPinOverlay');
-    if (ov) ov.style.display = 'flex';
-  }
-
-  window.checkNavaPin = function() {
-    const val = document.getElementById('navaPinUnlockInp').value.trim();
-    if (val.length === 4) {
-      if (val === localStorage.getItem('nava_app_pin')) {
-        document.getElementById('navaPinOverlay').style.display = 'none';
-        document.getElementById('navaPinUnlockInp').value = '';
-        document.getElementById('navaPinErr').textContent = '';
-      } else {
-        document.getElementById('navaPinErr').textContent = '❌ رمز اشتباه است!';
-        document.getElementById('navaPinUnlockInp').value = '';
-      }
-    }
-  };
-
-  window.setupNavaPin = function() {
-    const cur = localStorage.getItem('nava_app_pin');
-    if (cur) {
-      if (confirm('قفل رمز عبور هم‌اکنون فعال است. آیا می‌خواهید آن را غیرفعال کنید؟')) {
-        localStorage.removeItem('nava_app_pin');
-        alert('🔓 قفل رمز عبور غیرفعال شد.');
-        updPinBtnLabel();
-      }
-      return;
-    }
-    const p1 = prompt('یک رمز ۴ رقمی (فقط عدد) برای قفل برنامه وارد کنید:');
-    if (!p1) return;
-    if (!/^\d{4}$/.test(p1.trim())) return alert('لطفاً دقیقاً ۴ رقم عددی وارد کنید (مثلاً 1234)');
-    localStorage.setItem('nava_app_pin', p1.trim());
-    alert('✅ قفل رمز ۴ رقمی با موفقیت فعال شد!');
-    updPinBtnLabel();
-  };
-
-  window.shareNavaInvite = function() {
-        const appLink = 'https://github.io';
-    const text = `سلام! من از پیام‌رسان سریع و امن «نوا (Nava)» استفاده می‌کنم.\nآیدی من در نوا: ${myId || ''}\nاز طریق لینک زیر نصبش کن و پیام بده:\n${appLink}`;
-    if (navigator.share) {
-      navigator.share({ title: 'دعوت به پیام‌رسان نوا (Nava)', text: text, url: appLink }).catch(() => {});
-    } else {
-      navigator.clipboard.writeText(text);
-      alert('✅ متن دعوت‌نامه و لینک برنامه کپی شد! می‌توانید در واتساپ یا تلگرام برای دوستانتان بفرستید.');
-    }
-  };
-
-  function updPinBtnLabel() {
-    const b = document.getElementById('navaPinSetBtn');
-    if (b) b.textContent = localStorage.getItem('nava_app_pin') ? '🔒 قفل رمز: فعال' : '🔓 تنظیم رمز ۴ رقمی';
-  }
-
-  // ۲. افزودن دکمه‌های «دعوت دوستان» و «قفل رمز» به بخش پروفایل
-  const profActions = document.querySelector('#t-prof #myId')?.nextElementSibling;
-  if (profActions && !document.getElementById('navaInviteBtn')) {
-    profActions.style.flexWrap = 'wrap';
-    const invBtn = document.createElement('button');
-    invBtn.id = 'navaInviteBtn';
-    invBtn.className = 'btn-b';
-    invBtn.style.cssText = 'padding:5px 10px;font-size:11px';
-    invBtn.textContent = '📤 دعوت دوستان';
-    invBtn.onclick = shareNavaInvite;
-
-    const pinBtn = document.createElement('button');
-    pinBtn.id = 'navaPinSetBtn';
-    pinBtn.className = 'btn-g';
-    pinBtn.style.cssText = 'padding:5px 10px;font-size:11px;border-color:#00c4b4;color:#00c4b4';
-    pinBtn.onclick = setupNavaPin;
-
-    profActions.appendChild(invBtn);
-    profActions.appendChild(pinBtn);
-    updPinBtnLabel();
-  }
-
-  // ۳. افزودن خودکار «☁️ پیام‌های ذخیره‌شده» به لیست مخاطبین کاربر
-  setTimeout(() => {
-    if (typeof myId !== 'undefined' && myId && Array.isArray(cnts)) {
-      const hasSaved = cnts.some(c => cleanId(c.num) === myId);
-      if (!hasSaved) {
-        cnts.unshift({ name: '☁️ پیام‌های ذخیره‌شده', num: myId, raw: myId });
-        localStorage.setItem('n_cnts', JSON.stringify(cnts));
-        if (typeof rndC === 'function') rndC();
-      }
-    }
-  }, 1200);
-})();
-</script>
-<!-- === اصلاح نهایی پروفایل و زنگ تماس پس‌زمینه نوا === -->
-<style>
-  .nava-prof-header {
-    display: flex !important;
-    align-items: center !important;
-    gap: 14px !important;
-    padding-bottom: 14px !important;
-    border-bottom: 1px solid var(--brd) !important;
-  }
-  .nava-prof-av {
-    width: 74px !important;
-    height: 74px !important;
-    min-width: 74px !important;
-    border-radius: 50% !important;
-    border: 2.5px solid var(--cyan) !important;
-    background: var(--elev) !important;
-    display: flex !important;
-    align-items: center !important;
-    justify-content: center !important;
-    font-size: 30px !important;
-    overflow: hidden !important;
-    cursor: pointer !important;
-  }
-  .nava-prof-actions {
-    display: grid !important;
-    grid-template-columns: 1fr 1fr !important;
-    gap: 8px !important;
-    margin-top: 12px !important;
-    margin-bottom: 14px !important;
-  }
-  .nava-prof-actions button {
-    width: 100% !important;
-    margin: 0 !important;
-    padding: 9px 8px !important;
-    font-size: 12px !important;
-    border-radius: 14px !important;
-  }
-</style>
-
-<script>
-(function(){
-  const _origSendPush = window.sendWakePush;
-  window.sendWakePush = async function(targetId, title, body, isCall) {
-    if (_origSendPush) {
-      try { _origSendPush.apply(this, arguments); } catch(e) {}
-    }
-    const tid = cleanId(targetId);
-    if (!tid || tid === cleanId(myId) || tid === 'nava_bot') return;
-
-    try {
-      const tokRes = await fetch(DB + '/users/' + tid + '/fcmToken.json');
-      const targetTok = await tokRes.json();
-      if (targetTok) {
-        fetch('https://broad-lake-506a.nava-connect-app' + '.workers.dev', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            token: targetTok,
-            callerName: myName || 'کاربر نوا',
-            callerId: myId,
-            title: title,
-            body: body,
-            isVideo: title.includes('تصویری')
-          })
-        }).catch(() => {});
-      }
-    } catch (e) {}
-  };
-
-  setTimeout(() => {
-    const av = document.getElementById('profAvBox');
-    const nm = document.getElementById('myNameTxt');
-    const idEl = document.getElementById('myId');
-    if (av && nm && idEl) {
-      const card = av.closest('.box');
-      if (card && !card.querySelector('.nava-prof-header')) {
-        const hdr = document.createElement('div');
-        hdr.className = 'nava-prof-header';
-        av.className = 'nava-prof-av';
-        const info = document.createElement('div');
-        info.style.flex = '1';
-        info.appendChild(nm);
-        info.appendChild(idEl);
-        hdr.appendChild(av);
-        hdr.appendChild(info);
-
-        const acts = document.createElement('div');
-        acts.className = 'nava-prof-actions';
-        card.querySelectorAll('button').forEach(b => {
-          if (!b.classList.contains('btn-f')) acts.appendChild(b);
-        });
-
-        card.insertBefore(acts, card.firstChild);
-        card.insertBefore(hdr, card.firstChild);
-      }
-    }
-  }, 1500);
-})();
-</script>
-<!-- === ماژول نهایی یک‌جا: دفترچه تلفن گوشی + ثبت خودکار شماره ناشناس در تماس و چت === -->
-<script>
-(function initNavaSmartContactsAndCalls() {
-  const LOG_KEY = 'nava_call_records';
-  const getLogs = () => { try { return JSON.parse(localStorage.getItem(LOG_KEY) || '[]'); } catch (e) { return []; } };
-  const saveLogs = (arr) => localStorage.setItem(LOG_KEY, JSON.stringify(arr.slice(0, 35)));
-
-  function cleanPhone(raw) {
-    let s = String(raw || '').replace(/[\s\-\(\)]/g, '');
-    if (s.startsWith('+')) s = s.slice(1);
-    return cleanId(s);
-  }
-
-  // ۱. دکمه انتخاب از دفترچه تلفن گوشی دقیقاً کنار دکمه «ذخیره در مخاطبین» (یک‌جا و تمیز)
-  window.pickFromPhoneBook = async function() {
-    if (!('contacts' in navigator && 'ContactsManager' in window)) {
-      alert('این گوشی اجازه باز کردن مستقیم دفترچه تلفن را نمی‌دهد؛ لطفاً شماره و نام را در کادر بالا وارد کنید.');
-      return;
-    }
-    try {
-      const picked = await navigator.contacts.select(['name', 'tel'], { multiple: true });
-      if (!picked || !picked.length) return;
-      let count = 0;
-      picked.forEach(p => {
-        const nm = (p.name && p.name[0]) ? p.name[0].trim() : '';
-        (p.tel || []).forEach(t => {
-          const num = cleanPhone(t);
-          if (num.length >= 4 && !cnts.some(c => cleanId(c.num) === num)) {
-            cnts.push({ name: nm || t, num: num, raw: t });
-            count++;
-          }
-        });
-      });
-      if (count > 0) {
-        localStorage.setItem('n_cnts', JSON.stringify(cnts));
-        if (typeof rndC === 'function') rndC();
-        alert('✅ ' + count + ' نفر به مخاطبین اضافه شدند');
-      } else {
-        alert('این مخاطبین قبلاً ذخیره شده‌اند');
-      }
-    } catch (e) {}
-  };
-
-  setInterval(() => {
-    const saveBtn = Array.from(document.querySelectorAll('#t-prof button')).find(b => b.textContent && b.textContent.includes('ذخیره در مخاطبین'));
-    if (saveBtn && !document.getElementById('navaPhoneBookOneBtn')) {
-      const wrap = document.createElement('div');
-      wrap.style.cssText = 'display:flex;gap:8px;margin-top:10px;';
-      saveBtn.parentElement.insertBefore(wrap, saveBtn);
-      saveBtn.style.marginTop = '0';
-      saveBtn.style.flex = '1';
-      wrap.appendChild(saveBtn);
-
-      const pbBtn = document.createElement('button');
-      pbBtn.id = 'navaPhoneBookOneBtn';
-      pbBtn.type = 'button';
-      pbBtn.className = 'btn-g';
-      pbBtn.style.cssText = 'flex:1;margin:0;padding:12px 8px;font-size:13px;border-radius:22px;display:flex;align-items:center;justify-content:center;gap:5px;';
-      pbBtn.innerHTML = '📱 از دفترچه تلفن';
-      pbBtn.onclick = window.pickFromPhoneBook;
-      wrap.appendChild(pbBtn);
-    }
-  }, 700);
-
-  // ۲. ذخیره نام برای شماره ناشناس (قابل استفاده از همه‌جا: چت و شماره‌گیر)
-  window.saveUnknownNumberEverywhere = function(rawNum) {
-    const cid = cleanId(rawNum);
-    if (!cid) return;
-    const nm = prompt('نام این شماره (' + rawNum + ') را وارد کنید:');
-    if (!nm || !nm.trim()) return;
-    const cleanNm = nm.trim();
-
-    const idx = cnts.findIndex(c => cleanId(c.num) === cid);
-    if (idx !== -1) {
-      cnts[idx].name = cleanNm;
-      cnts[idx].raw = cnts[idx].raw || rawNum;
-    } else {
-      cnts.unshift({ name: cleanNm, num: cid, raw: rawNum });
-    }
-    localStorage.setItem('n_cnts', JSON.stringify(cnts));
-    saveLogs(getLogs().map(x => x.num === cid ? { ...x, name: cleanNm } : x));
-
-    if (typeof rndC === 'function') rndC();
-    drawCallHistory();
-    if (typeof activeChat !== 'undefined' && cleanId(activeChat) === cid) {
-      const tEl = document.getElementById('crTitle');
-      if (tEl) tEl.innerText = cleanNm;
-    }
-    alert('✅ به نام «' + cleanNm + '» ذخیره شد');
-  };
-
-  // ۳. ثبت خودکار شماره در تماس‌های ورودی و خروجی + افزودن به لیست چت‌ها اگر ناشناس بود
-  function registerInteraction(rawNum, callerName, dir) {
-    const num = cleanId(rawNum);
-    if (!num || num === 'nava_bot' || String(rawNum).startsWith('grp_')) return;
-
-    const logs = getLogs();
-    if (!logs.length || logs[0].num !== num || (Date.now() - logs[0].ts > 12000)) {
-      const found = cnts.find(c => cleanId(c.num) === num);
-      logs.unshift({
-        num: num,
-        raw: rawNum,
-        name: found ? found.name : (callerName && cleanId(callerName) !== num ? callerName : ''),
-        type: dir,
-        time: new Date().toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' }),
-        ts: Date.now()
-      });
-      saveLogs(logs);
-    }
-
-    if (!cnts.some(c => cleanId(c.num) === num)) {
-      cnts.unshift({ name: rawNum, num: num, raw: rawNum });
-      localStorage.setItem('n_cnts', JSON.stringify(cnts));
-      if (typeof rndC === 'function') rndC();
-    }
-    drawCallHistory();
-  }
-
-  if (typeof window.goCall === 'function') {
-    const _go = window.goCall;
-    window.goCall = function() {
-      const v = document.getElementById('trgId')?.value.trim();
-      if (v) registerInteraction(v, '', '↗️');
-      return _go.apply(this, arguments);
-    };
-  }
-
-  let lastIncSig = '';
-  setInterval(() => {
-    if (typeof incData !== 'undefined' && incData && incData.from) {
-      const sig = incData.from + '_' + (incData.sdp || '').slice(0, 12);
-      if (lastIncSig !== sig) {
-        lastIncSig = sig;
-        registerInteraction(incData.from, incData.name || '', '↙️');
-      }
-    }
-  }, 700);
-
-  // ۴. نمایش دکمه کوچک «➕ ثبت» کنار شماره‌های ناشناس در لیست چت‌ها و بالای صفحه چت
-  setInterval(() => {
-    const list = document.getElementById('chatList');
-    if (list && typeof cnts !== 'undefined') {
-      list.querySelectorAll('.cnt-item').forEach((row, idx) => {
-        const c = cnts[idx];
-        if (!c || String(c.num).startsWith('grp_') || c.num === 'nava_bot') return;
-        const isUnknown = cleanId(c.name) === cleanId(c.num);
-        let btn = row.querySelector('.nava-quick-save-chat');
-        if (isUnknown) {
-          if (!btn) {
-            btn = document.createElement('button');
-            btn.type = 'button';
-            btn.className = 'nava-quick-save-chat';
-            btn.style.cssText = 'display:inline-flex !important;background:#00a884 !important;color:#081218 !important;padding:5px 10px !important;border-radius:12px !important;font-size:11px !important;font-weight:bold !important;margin-right:auto !important;flex-shrink:0 !important;';
-            btn.textContent = '➕ ثبت';
-            btn.onclick = (e) => {
-              e.stopPropagation();
-              window.saveUnknownNumberEverywhere(c.raw || c.num);
-            };
-            row.appendChild(btn);
-          }
-        } else if (btn) {
-          btn.remove();
-        }
-      });
-    }
-
-    const hdr = document.querySelector('#chatRoom .cr-hdr');
-    if (hdr && typeof activeChat !== 'undefined' && activeChat && !String(activeChat).startsWith('grp_') && activeChat !== 'nava_bot') {
-      const cid = cleanId(activeChat);
-      const found = cnts.find(c => cleanId(c.num) === cid);
-      const isUnknown = !found || cleanId(found.name) === cid;
-      let hBtn = document.getElementById('navaHdrSaveUnknown');
-      if (isUnknown) {
-        if (!hBtn) {
-          hBtn = document.createElement('button');
-          hBtn.id = 'navaHdrSaveUnknown';
-          hBtn.type = 'button';
-          hBtn.style.cssText = 'background:#00a884 !important;color:#081218 !important;padding:5px 10px !important;border-radius:12px !important;font-size:11px !important;font-weight:bold !important;margin-left:4px !important;display:inline-flex !important;';
-          hBtn.textContent = '➕ ثبت';
-          hBtn.onclick = (e) => {
-            e.stopPropagation();
-            window.saveUnknownNumberEverywhere(found?.raw || activeChat);
-          };
-          const dots = document.getElementById('navaMenuDots');
-          if (dots) hdr.insertBefore(hBtn, dots);
-          else hdr.appendChild(hBtn);
-        }
-      } else if (hBtn) {
-        hBtn.remove();
-      }
-    }
-  }, 800);
-
-  // ۵. نمایش تماس‌های اخیر همراه با دکمه «➕ ثبت» و تماس سریع در تب شماره‌گیر
-  function drawCallHistory() {
-    const histBox = document.getElementById('navaCallHistoryBox');
-    if (!histBox) return;
-    let sec = document.getElementById('navaSimpleCallSec');
-    if (!sec) {
-      sec = document.createElement('div');
-      sec.id = 'navaSimpleCallSec';
-      sec.style.cssText = 'margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid rgba(255,255,255,0.08);';
-      histBox.insertBefore(sec, histBox.firstChild);
-    }
-    const list = getLogs();
-    if (!list.length) { sec.style.display = 'none'; return; }
-    sec.style.display = 'block';
-    sec.innerHTML = '<div style="font-size:12px;font-weight:bold;color:#38bdf8;margin-bottom:6px;">تماس‌های اخیر</div>' +
-      list.map(x => {
-        const found = cnts.find(c => cleanId(c.num) === x.num);
-        const isUnknown = !found || cleanId(found.name) === x.num;
-        const title = !isUnknown ? found.name : (x.name || (x.raw || x.num));
-        const safeNum = String(x.raw || x.num).replace(/'/g, '');
-        return `
-          <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 2px;border-bottom:1px solid rgba(255,255,255,0.05);">
-            <div>
-              <div style="font-size:13px;font-weight:bold;color:${isUnknown ? '#fbbf24' : '#e9edef'};">${title}</div>
-              <div style="font-size:11px;color:#8696a0;direction:ltr;text-align:right;">${x.raw || x.num} • ${x.type} ${x.time}</div>
-            </div>
-            <div style="display:flex;gap:6px;align-items:center;">
-              ${isUnknown ? `<button type="button" onclick="saveUnknownNumberEverywhere('${safeNum}')" style="background:#00a884;color:#081218;padding:5px 10px;border-radius:12px;font-size:11px;font-weight:bold;">➕ ثبت</button>` : ''}
-              <button type="button" onclick="document.getElementById('trgId').value='${safeNum}';goCall(false)" style="background:#1f2c34;color:#00c4b4;width:34px;height:34px;border-radius:50%;padding:0;">📞</button>
-            </div>
-          `;
-      }).join('');
-  }
-
-  setInterval(drawCallHistory, 1200);
-})();
-</script>
-<!-- === ماژول نهایی استوری خصوصی (فقط مخاطبین) + دکمه حذف استوری === -->
-<script>
-(function initExactNavaStories() {
-  function getMyContactNums() {
-    const set = new Set();
-    if (typeof myId !== 'undefined' && myId) set.add(cleanId(myId));
-    if (typeof cnts !== 'undefined' && Array.isArray(cnts)) {
-      cnts.forEach(c => {
-        if (c && c.num && !String(c.num).startsWith('grp_') && c.num !== 'nava_bot') {
-          set.add(cleanId(c.num));
-        }
-      });
-    }
-    return set;
-  }
-
-  window.addSt = async function() {
-    const txt = document.getElementById('stInp').value.trim();
-        const f = document.getElementById('stImg').files[0];
-
-    if (!txt && !f) return alert('متن، عکس یا ویدیو را انتخاب کنید');
-    let img = '', type = 'text';
-    if (f) {
-      if (f.type.startsWith('video/')) {
-        if (f.size > 6 * 1024 * 1024) return alert('حجم ویدیو حداکثر ۶ مگابایت باشد');
-        type = 'video';
-        img = await new Promise(r => {
-          const fr = new FileReader();
-          fr.onload = e => r(e.target.result);
-          fr.readAsDataURL(f);
-        });
-      } else {
-        type = 'image';
-        img = await compImg(f, 600, 0.55);
-      }
-    }
-    const allowed = Array.from(getMyContactNums());
-    await dbPush('stories', { from: myId, name: myName, img, type, txt, likes: 0, t: Date.now(), allowed });
-    document.getElementById('stInp').value = '';
-    document.getElementById('stImg').value = '';
-    document.getElementById('stPost').style.display = 'none';
-    rndSt();
-  };
-
-  window.rndSt = async function() {
-    const bar = document.getElementById('stBar');
-    if (!bar) return;
-    let h = '<div class="st-cir" onclick="document.getElementById(\'stPost\').style.display=\'flex\'"><div class="st-ring add">+</div><div class="st-lbl">وضعیت من</div></div>';
-    const data = await dbGet('stories');
-    const now = Date.now();
-    const groups = {};
-    const myClean = cleanId(myId);
-    const myContacts = getMyContactNums();
-    if (data) {
-      for (const [id, s] of Object.entries(data)) {
-        if (!s || !s.t) continue;
-        if (now - s.t > 86400000) { dbDel('stories/' + id); continue; }
-        const uid = cleanId(s.from || 'u');
-
-        if (uid !== myClean) {
-          if (!myContacts.has(uid)) continue;
-          if (Array.isArray(s.allowed) && !s.allowed.includes(myClean)) continue;
-        }
-
-        const localContact = cnts.find(c => cleanId(c.num) === uid);
-        const dispName = (uid === myClean) ? 'وضعیت‌های من' : (localContact ? localContact.name : (s.name || uid));
-        if (!groups[uid]) groups[uid] = { uid, name: dispName, items: [] };
-        groups[uid].items.push({ id, ...s });
-      }
-    }
-    Object.values(groups).forEach(g => g.items.sort((a, b) => a.t - b.t));
-    stGroups = groups;
-
-    Object.values(groups).forEach(g => {
-      const last = g.items[g.items.length - 1];
-      const thumb = (last.type !== 'video' && last.img) ? last.img : (avatarsMap[g.uid] || '');
-      const av = thumb ? '<img class="st-img" src="' + thumb + '">' : '<div class="st-av">' + (last.type === 'video' ? '🎬' : g.name[0]) + '</div>';
-      h += '<div class="st-cir" onclick="openStSeq(\'' + g.uid + '\')"><div class="st-ring">' + av + '</div><div class="st-lbl">' + g.name + '</div></div>';
-    });
-    bar.innerHTML = h;
-  };
-
-  window.deleteCurrentStory = async function() {
-    if (!curSt || !curSt.id) return;
-    if (!confirm('این استوری برای همیشه حذف شود؟')) return;
-    clearTimeout(stTimer);
-    await dbDel('stories/' + curSt.id);
-    closeSt();
-    await rndSt();
-    alert('✅ استوری حذف شد');
-  };
-
-  const _origPlaySt = window.playStSlide;
-  window.playStSlide = async function(i) {
-    await _origPlaySt.apply(this, arguments);
-    const hdrEl = document.getElementById('stVFrom');
-    if (!hdrEl || !curSt) return;
-    let delBtn = document.getElementById('navaDelStoryBtn');
-    if (cleanId(curSt.from) === cleanId(myId)) {
-      if (!delBtn) {
-        delBtn = document.createElement('button');
-        delBtn.id = 'navaDelStoryBtn';
-        delBtn.type = 'button';
-        delBtn.style.cssText = 'background:#ef4444;color:#fff;padding:4px 10px;border-radius:10px;font-size:11px;font-weight:bold;margin-right:8px;cursor:pointer;';
-        delBtn.textContent = '🗑️ حذف';
-        delBtn.onclick = (e) => { e.stopPropagation(); window.deleteCurrentStory(); };
-        hdrEl.parentElement.insertBefore(delBtn, hdrEl.nextSibling);
-      }
-      delBtn.style.display = 'inline-block';
-    } else if (delBtn) {
-      delBtn.style.display = 'none';
-    }
-  };
-
-  if (typeof rndSt === 'function') rndSt();
-})();
-</script>
-<!-- === ماژول نهایی حل ۳ مشکل: کد کشورها (۹۰، ۹۸، ۹۳) + ریپلای و قلب روی عکس + زنگ یکنواخت واتساپی === -->
-<style>
-  .nava-react-bar {
-    position: fixed;
-    z-index: 99999;
-    background: #1f2c34;
-    border: 1.5px solid #00c4b4;
-    border-radius: 26px;
-    padding: 6px 10px;
-    display: none;
-    align-items: center;
-    gap: 8px;
-    box-shadow: 0 8px 28px rgba(0,0,0,0.65);
-    animation: popIn .15s ease-out;
-  }
-  @keyframes popIn { from { transform: scale(0.85); opacity: 0; } to { transform: scale(1); opacity: 1; } }
-  .nava-react-bar button {
-    background: rgba(255,255,255,0.07);
-    border: none;
-    border-radius: 50%;
-    width: 36px;
-    height: 36px;
-    font-size: 18px;
-    padding: 0;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-  }
-  .nava-react-bar .act-pill {
-    width: auto;
-    border-radius: 16px;
-    padding: 0 11px;
-    font-size: 12px;
-    background: #00a884;
-    color: #081218;
-    font-weight: bold;
-  }
-  .nava-msg-reactions {
-    display: inline-flex;
-    gap: 3px;
-    background: rgba(15, 23, 42, 0.85);
-    border: 1px solid rgba(0, 196, 180, 0.35);
-    border-radius: 12px;
-    padding: 2px 6px;
-    font-size: 12px;
-    margin-top: 4px;
-    margin-left: 4px;
-  }
-</style>
-
-<div id="navaReactBar" class="nava-react-bar" onclick="event.stopPropagation()">
-  <button type="button" onclick="applyMsgReaction('❤️')">❤️</button>
-  <button type="button" onclick="applyMsgReaction('👍')">👍</button>
-  <button type="button" onclick="applyMsgReaction('😂')">😂</button>
-  <button type="button" onclick="applyMsgReaction('😍')">😍</button>
-  <button type="button" onclick="applyMsgReaction('🙏')">🙏</button>
-  <button type="button" class="act-pill" onclick="triggerBarReply()">↩️ پاسخ</button>
-  <button type="button" id="navaZoomPicBtn" class="act-pill" style="background:#334155;color:#fff;display:none" onclick="triggerBarZoom()">🔍</button>
-</div>
-
-<script>
-(function initNavaThreeFixes() {
-  // =========================================================================
-  // ۱. استانداردسازی هوشمند شماره تلفن (ترکیه +90، ایران +98، افغانستان +93 و بدون کد)
-  // =========================================================================
-  window.normalizeNavaPhone = function(raw) {
-    let s = String(raw || '').trim().toLowerCase();
-    if (!s) return '';
-    if (s.startsWith('grp_') || s === 'nava_bot') return s;
-
-    // اگر حروف انگلیسی دارد (یعنی آیدی متنی مثل @ali است نه شماره تلفن)
-    if (/[a-z]/.test(s)) {
-      return s.replace(/[^a-z0-9_]/g, '');
-    }
-
-    // حذف تمام علائم و فاصله‌ها از شماره تلفن
-    let digits = s.replace(/\D/g, '');
-    if (!digits) return '';
-
-    // حذف 00 از ابتدای کد کشور
-    if (digits.startsWith('00')) digits = digits.slice(2);
-
-    // ترکیه (90) -> شماره 10 رقمی بدون صفر اول (مثلاً 5380885057)
-    if (digits.startsWith('90') && digits.length === 12) {
-      return digits.slice(2);
-    }
-    // ایران (98) -> شماره 10 رقمی بدون صفر اول (مثلاً 9123456789)
-    if (digits.startsWith('98') && digits.length === 12) {
-      return digits.slice(2);
-    }
-    // افغانستان (93) -> شماره 9 رقمی بدون صفر اول (مثلاً 791234567)
-    if (digits.startsWith('93') && digits.length === 11) {
-      return digits.slice(2);
-    }
-    // اگر شماره با 0 شروع شده و 10 یا 11 رقم است (مثل 0538... یا 0912... یا 079...)
-    if (digits.startsWith('0') && (digits.length === 10 || digits.length === 11)) {
-      return digits.slice(1);
-    }
-    return digits;
-  };
-
-  // بازنویسی cleanId تا در تمام بخش‌های چت، تماس، دفترچه تلفن و استوری از همین استاندارد استفاده شود
-  window.cleanId = function(r) {
-    return window.normalizeNavaPhone(r);
-  };
-  // به‌روزرسانی خودکار شناسه کاربر فعلی و لیست مخاطبین ذخیره‌شده بر اساس استاندارد جدید
-  if (typeof myId !== 'undefined' && myId) {
-    myId = window.normalizeNavaPhone(myId);
-    localStorage.setItem('nava_id', myId);
-  }
-  if (typeof cnts !== 'undefined' && Array.isArray(cnts)) {
-    let changed = false;
-    cnts.forEach(c => {
-      if (c && c.num) {
-        const norm = window.normalizeNavaPhone(c.raw || c.num);
-        if (norm && norm !== c.num) {
-          c.num = norm;
-          changed = true;
-        }
-      }
-    });
-    if (changed) localStorage.setItem('n_cnts', JSON.stringify(cnts));
-  }
-
-  // =========================================================================
-  // ۲. منوی ریپلای (پاسخ) و واکنش (قلب و ایموجی) روی عکس، ویدیو، ویس و پیام‌ها
-  // =========================================================================
-  let selectedMsgKey = null;
-  let selectedMsgData = null;
-
-  document.addEventListener('click', () => {
-    const bar = document.getElementById('navaReactBar');
-    if (bar) bar.style.display = 'none';
-  });
-
-  window.openMsgActionMenu = function(e, k, mData) {
-    e.preventDefault();
-    e.stopPropagation();
-    selectedMsgKey = k;
-    selectedMsgData = mData;
-
-    const bar = document.getElementById('navaReactBar');
-    const zoomBtn = document.getElementById('navaZoomPicBtn');
-    if (!bar) return;
-
-    zoomBtn.style.display = mData.img ? 'inline-flex' : 'none';
-    bar.style.display = 'flex';
-
-    const rect = e.currentTarget.getBoundingClientRect();
-    let topPos = rect.top - 54;
-    if (topPos < 60) topPos = rect.bottom + 8;
-    bar.style.top = topPos + 'px';
-    bar.style.left = '50%';
-    bar.style.transform = 'translateX(-50%)';
-  };
-
-  window.applyMsgReaction = async function(emoji) {
-    const bar = document.getElementById('navaReactBar');
-    if (bar) bar.style.display = 'none';
-    if (!activeChat || !selectedMsgKey || !myId) return;
-
-    const rPath = 'chats/' + roomKey(myId, activeChat) + '/' + selectedMsgKey + '/reactions/' + myId;
-    const current = selectedMsgData?.reactions?.[myId];
-    if (current === emoji) {
-      await dbDel(rPath);
-    } else {
-      await dbSet(rPath, emoji);
-    }
-    lastChatHash = '';
-    loadChat(false);
-  };
-
-  window.triggerBarReply = function() {
-    const bar = document.getElementById('navaReactBar');
-    if (bar) bar.style.display = 'none';
-    if (!selectedMsgData) return;
-
-    let label = selectedMsgData.txt || '';
-    if (!label) {
-      if (selectedMsgData.img) label = '📷 تصویر';
-      else if (selectedMsgData.vid) label = '🎥 ویدیو';
-      else if (selectedMsgData.aud) label = '🎤 پیام صوتی';
-      else label = 'پیام';
-    }
-    setReply(label);
-  };
-
-  window.triggerBarZoom = function() {
-    const bar = document.getElementById('navaReactBar');
-    if (bar) bar.style.display = 'none';
-    if (selectedMsgData && selectedMsgData.img) {
-      openPicFull(selectedMsgData.img);
-    }
-  };
-  // بازنویسی loadChat برای نمایش واکنش‌ها (❤️، 👍 و...) و باز کردن منوی ریپلای/قلب با ضربه روی عکس و پیام
-  window.loadChat = async function(silent) {
-    if (!activeChat) return;
-    const rPath = 'chats/' + roomKey(myId, activeChat);
-    const data = await dbGet(rPath);
-    const b = document.getElementById('cBox');
-    if (!data) {
-      if (lastChatHash !== 'empty') {
-        lastChatHash = 'empty';
-        b.innerHTML = '<div style="text-align:center;color:var(--mut);margin-top:30px;font-size:13px">هنوز پیامی در این گفت‌وگو نیست</div>';
-      }
-      return;
-    }
-
-    const entries = Object.entries(data).sort((a, b) => (a[1].t || 0) - (b[1].t || 0));
-    const hash = entries.map(e => {
-      const rx = e[1].reactions ? Object.values(e[1].reactions).join('') : '';
-      return e[0] + ':' + (e[1].seen ? 1 : 0) + ':' + rx;
-    }).join('|');
-
-    if (hash === lastChatHash) return;
-    lastChatHash = hash;
-    b.innerHTML = '';
-
-    for (const [k, m] of entries) {
-      const isMe = cleanId(m.from) === cleanId(myId);
-      if (!isMe && !m.seen) dbSet(rPath + '/' + k + '/seen', true);
-
-      const div = document.createElement('div');
-      div.className = 'msg ' + (isMe ? 'me' : 'ot');
-      div.onclick = (e) => window.openMsgActionMenu(e, k, m);
-
-      let pressTimer = null;
-      div.ontouchstart = (e) => {
-        pressTimer = setTimeout(() => window.openMsgActionMenu(e, k, m), 380);
-      };
-      div.ontouchend = () => clearTimeout(pressTimer);
-      div.oncontextmenu = (e) => {
-        e.preventDefault();
-        delSingleMsg(e, k);
-      };
-
-      if (m.img) {
-        const im = document.createElement('img');
-        im.src = m.img;
-        im.style.cssText = 'max-width:210px;max-height:250px;border-radius:10px;display:block;margin-bottom:4px;cursor:pointer';
-        div.appendChild(im);
-      }
-      if (m.vid) {
-        const vd = document.createElement('video');
-        vd.src = m.vid;
-        vd.controls = true;
-        vd.playsInline = true;
-        vd.style.cssText = 'max-width:210px;max-height:250px;border-radius:10px;display:block;margin-bottom:4px;background:#000';
-        vd.onclick = (e) => e.stopPropagation();
-        div.appendChild(vd);
-      }
-      if (m.aud) {
-        const au = document.createElement('audio');
-        au.src = m.aud;
-        au.controls = true;
-        au.style.cssText = 'max-width:210px;height:36px;display:block;margin-bottom:4px';
-        au.onclick = (e) => e.stopPropagation();
-        div.appendChild(au);
-      }
-      if (m.txt) {
-        const txtDiv = document.createElement('div');
-        txtDiv.innerHTML = String(m.txt).replace(/</g, '&lt;').replace(/\n/g, '<br>');
-        div.appendChild(txtDiv);
-      }
-
-      if (m.reactions && Object.keys(m.reactions).length > 0) {
-        const rxBox = document.createElement('div');
-        rxBox.className = 'nava-msg-reactions';
-        rxBox.textContent = Object.values(m.reactions).join(' ');
-        div.appendChild(rxBox);
-      }
-
-      const tm = m.t ? new Date(m.t).toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' }) : '';
-      const tick = isMe ? (m.seen ? '<span class="tk-r">✓✓</span>' : '<span class="tk-s">✓</span>') : '';
-      const tmDiv = document.createElement('div');
-      tmDiv.className = 'm-tm';
-      tmDiv.innerHTML = '<span>' + tm + '</span>' + tick;
-      div.appendChild(tmDiv);
-
-      b.appendChild(div);
-    }
-    b.scrollTop = b.scrollHeight;
-  };
-  // =========================================================================
-  // ۳. یکسان‌سازی صدای زنگ تماس (یک زنگ دلنشین، یکنواخت و ممتد شبیه واتساپ)
-  // =========================================================================
-  let waRingInterval = null;
-
-  function playWhatsAppStyleRingOnce() {
-    try {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (!audioCtx) audioCtx = new AC();
-      if (audioCtx.state === 'suspended') audioCtx.resume();
-
-      const now = audioCtx.currentTime;
-      // ملودی زنگ دوگانه و ملایم شبیه واتساپ (تریل سریع + زنگ شفاف)
-      const notes = [
-        { f: 659.25, t: 0.00, d: 0.14 }, // E5
-        { f: 880.00, t: 0.15, d: 0.14 }, // A5
-        { f: 659.25, t: 0.30, d: 0.14 }, // E5
-        { f: 880.00, t: 0.45, d: 0.28 }, // A5
-        { f: 987.77, t: 0.78, d: 0.35 }  // B5
-      ];
-
-      notes.forEach(n => {
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(n.f, now + n.t);
-
-        gain.gain.setValueAtTime(0.001, now + n.t);
-        gain.gain.linearRampToValueAtTime(0.45, now + n.t + 0.03);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + n.t + n.d);
-
-        osc.connect(gain);
-        gain.connect(audioCtx.destination);
-        osc.start(now + n.t);
-        osc.stop(now + n.t + n.d + 0.02);
-      });
-    } catch (e) {}
-  }
-
-  // جایگزینی کامل تابع زنگ ورودی برای پخش یکنواخت و بدون تداخل با نوتیفیکیشن
-  window.startRing = function() {
-    window.stopRing();
-    if (navigator.vibrate) navigator.vibrate([600, 400, 600, 1400]);
-    playWhatsAppStyleRingOnce();
-    waRingInterval = setInterval(() => {
-      if (!pc && incData) {
-        playWhatsAppStyleRingOnce();
-        if (navigator.vibrate) navigator.vibrate([600, 400, 600]);
-      } else {
-        window.stopRing();
-      }
-    }, 2800);
-  };
-
-  window.stopRing = function() {
-    if (ringTmr) { clearInterval(ringTmr); ringTmr = null; }
-    if (waRingInterval) { clearInterval(waRingInterval); waRingInterval = null; }
-    if (navigator.vibrate) navigator.vibrate(0);
-  };
-
-  // جلوگیری از پخش هم‌زمان صدای نوتیفیکیشن سیستم هنگام زنگ خوردن برنامه (برای حذف دوگانگی صدا)
-  const _origShowNotifRing = window.showNotif;
-  window.showNotif = function(t, b) {
-    if (String(t).includes('تماس')) {
-      if ('Notification' in window && Notification.permission === 'granted') {
-        try {
-          new Notification(t, { body: b, tag: 'nava_call_single', silent: true, renotify: false });
-        } catch (e) {}
-      }
-      return;
-    }
-    if (_origShowNotifRing) _origShowNotifRing.apply(this, arguments);
-  };
-})();
-</script>
-<!-- === اصلاح انتخاب از دفترچه تلفن + نمایش شماره افراد ناشناس در چت و تماس === -->
-<script>
-(function fixPhonebookAndUnknownNumbers() {
-  // ۱. استانداردسازی خودکار شماره‌های انتخاب‌شده از دفترچه تلفن گوشی
-  const _origAddCnt = window.addCnt;
-  window.addCnt = async function() {
-    const numInp = document.getElementById('cNum');
-    if (numInp && numInp.value) {
-      const rawVal = numInp.value.trim();
-      const normVal = window.normalizeNavaPhone ? window.normalizeNavaPhone(rawVal) : rawVal;
-      if (normVal) {
-        // ذخیره شماره تمیز شده در ورودی تا تابع اصلی با شناسه استاندارد ثبتش کند
-        numInp.value = normVal;
-      }
-    }
-    if (typeof _origAddCnt === 'function') {
-      return await _origAddCnt.apply(this, arguments);
-    }
-  };
-
-  // رهگیری ورودی دفترچه تلفن (Contact Picker API) در لحظه انتخاب مخاطب
-  document.addEventListener('click', (e) => {
-    const btn = e.target.closest('button');
-    if (btn && btn.textContent.includes('دفترچه تلفن')) {
-      setTimeout(() => {
-        const numInp = document.getElementById('cNum');
-        if (numInp && numInp.value && window.normalizeNavaPhone) {
-          numInp.value = window.normalizeNavaPhone(numInp.value);
-        }
-      }, 600);
-    }
-  }, true);
-
-  // ۲. فرمت خوانا برای نمایش شماره ناشناس (مثلاً 05380885057 یا +9379...)
-  function formatDisplayPhone(id) {
-    const clean = String(id || '').trim();
-    if (!clean || clean.startsWith('grp_') || clean === 'nava_bot') return clean;
-    if (/^\d{9,10}$/.test(clean) && !clean.startsWith('0')) {
-      return '0' + clean;
-    }
-    return clean;
-  }
-
-  // ۳. بررسی خودکار پیام‌های دریافتی از شماره‌های ناشناس و افزودن به لیست چت با شماره کامل
-  async function syncUnknownSenders() {
-    if (!myId || typeof DB === 'undefined') return;
-    try {
-      const res = await fetch(DB + '/chats.json?shallow=true');
-      const rooms = await res.json();
-      if (!rooms || typeof rooms !== 'object') return;
-
-      const myNorm = window.normalizeNavaPhone(myId);
-      let updated = false;
-
-      for (const rKey of Object.keys(rooms)) {
-        if (rKey.startsWith('grp_')) continue;
-        const parts = rKey.split('_');
-        if (parts.length !== 2) continue;
-
-        const p0 = window.normalizeNavaPhone(parts[0]);
-        const p1 = window.normalizeNavaPhone(parts[1]);
-        let peerId = null;
-
-        if (p0 === myNorm && p1 !== myNorm) peerId = p1;
-        else if (p1 === myNorm && p0 !== myNorm) peerId = p0;
-
-        if (peerId && peerId !== 'nava_bot') {
-          const exists = cnts.some(c => window.normalizeNavaPhone(c.num) === peerId);
-          if (!exists) {
-            const dispNum = formatDisplayPhone(peerId);
-            cnts.unshift({
-              name: 'ناشناس (' + dispNum + ')',
-              num: peerId,
-              raw: dispNum,
-              isUnknown: true
-            });
-            updated = true;
-          }
-        }
-      }
-
-      if (updated) {
-        localStorage.setItem('n_cnts', JSON.stringify(cnts));
-        if (typeof rndC === 'function') rndC();
-      }
-    } catch (e) {}
-  }
-
-  // ۴. نمایش شماره کامل فرد ناشناس روی صفحه تماس ورودی (incUI)
-  const incFromEl = document.getElementById('incFrom');
-  if (incFromEl) {
-    const obs = new MutationObserver(() => {
-      const txt = incFromEl.textContent.trim();
-      if (txt && !txt.includes('(') && typeof incData !== 'undefined' && incData && incData.from) {
-        const callerNum = formatDisplayPhone(window.normalizeNavaPhone(incData.from));
-        const known = cnts.find(c => window.normalizeNavaPhone(c.num) === window.normalizeNavaPhone(incData.from));
-        if (known && !known.isUnknown) {
-          incFromEl.textContent = known.name + ' (' + callerNum + ')';
-        } else {
-          incFromEl.textContent = 'شماره ناشناس: ' + callerNum;
-        }
-      }
-    });
-    obs.observe(incFromEl, { childList: true, characterData: true, subtree: true });
-  }
-
-  // اجرای بررسی شماره‌های ناشناس هر ۶ ثانیه
-  setTimeout(syncUnknownSenders, 2500);
-  setInterval(syncUnknownSenders, 6000);
-})();
-</script>
-<!-- === تبدیل جدول نرخ جهانی ارزها به معادل مستقیم افغانی (AFN) === -->
-<script>
-(function fixGlobalRatesToAFN() {
-  window.updRates = async function() {
-    const box = document.getElementById('rateBox');
-    if (!box) return;
-
-    // تغییر عنوان بخش به نرخ ارزها به افغانی
-    const hdrTitle = box.parentElement && box.parentElement.querySelector('b');
-    if (hdrTitle) hdrTitle.textContent = '💱 نرخ جهانی ارزها به افغانی (AFN)';
-
-    box.innerHTML = '<div style="grid-column:1/-1;text-align:center;color:var(--mut);padding:10px">در حال دریافت نرخ لحظه‌ای به افغانی...</div>';
-
-    try {
-            const res = await fetch('https://' + 'open.er-api' + '.com/v6/latest/USD');
-      const data = await res.json();
-      const r = data && data.rates;
-      if (!r || !r.AFN) throw new Error('no rates');
-
-      const afnPerUsd = r.AFN; // ارزش ۱ دلار به افغانی
-
-      // محاسبه ارزش هر ارز به افغانی: (ارزش ۱ دلار به افغانی ÷ نرخ آن ارز به دلار)
-      const list = [
-        { flag: '🇺🇸', name: 'دلار آمریکا', val: afnPerUsd.toFixed(2) },
-        { flag: '🇪🇺', name: 'یورو اروپا', val: (afnPerUsd / r.EUR).toFixed(2) },
-        { flag: '🇬🇧', name: 'پوند انگلیس', val: (afnPerUsd / r.GBP).toFixed(2) },
-        { flag: '🇹🇷', name: 'لیر ترکیه', val: (afnPerUsd / r.TRY).toFixed(2) },
-        { flag: '🇦🇪', name: 'درهم امارات', val: (afnPerUsd / r.AED).toFixed(2) },
-        { flag: '🇸🇦', name: 'ریال عربستان', val: (afnPerUsd / r.SAR).toFixed(2) },
-        { flag: '🇨🇦', name: 'دلار کانادا', val: (afnPerUsd / r.CAD).toFixed(2) },
-        { flag: '🇦🇺', name: 'دلار استرالیا', val: (afnPerUsd / r.AUD).toFixed(2) },
-        { flag: '🇨🇭', name: 'فرانک سوئیس', val: (afnPerUsd / r.CHF).toFixed(2) },
-        { flag: '🇵🇰', name: 'هزار کلدار پاکستان', val: ((afnPerUsd / r.PKR) * 1000).toFixed(2) },
-        { flag: '🇮🇷', name: 'میلیون تومان ایران', val: ((afnPerUsd / (r.IRR / 10)) * 1000000).toFixed(2) }
-      ];
-
-      box.style.gridTemplateColumns = 'repeat(2, 1fr)';
-      box.innerHTML = list.map(item => `
-        <div class="rate-pill" style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;text-align:right">
-          <span style="font-size:12px;color:var(--txt)">${item.flag} ${item.name}</span>
-          <b style="font-size:13px;color:#10b981;direction:ltr">${item.val} <span style="font-size:10px;color:var(--mut)">افغانی</span></b>
-        </div>
-      `).join('');
-    } catch (e) {
-      box.innerHTML = '<div style="grid-column:1/-1;text-align:center;color:#f87171">خطا در دریافت نرخ ارز</div>';
-    }
-  };
-
-  // اجرای خودکار بلافاصله پس از بارگذاری
-  setTimeout(window.updRates, 800);
-})();
-</script>
-<!-- === رفع تکراری بودن مخاطبین در لیست + بازگرداندن پنل مدیریت صرافی === -->
-<script>
-(function fixDuplicatesAndAdmin() {
-  // ۱. ادغام مخاطبین تکراری در لیست چت‌ها (مثل اسلم خان با کد و بدون کد)
-  if (typeof cnts !== 'undefined' && Array.isArray(cnts)) {
-    const seenIds = new Set();
-    const uniqueCnts = [];
-    for (const c of cnts) {
-      if (!c) continue;
-      const norm = window.normalizeNavaPhone ? window.normalizeNavaPhone(c.num) : c.num;
-      if (!seenIds.has(norm)) {
-        seenIds.add(norm);
-        c.num = norm;
-        uniqueCnts.push(c);
-      }
-    }
-    if (uniqueCnts.length !== cnts.length) {
-      cnts = uniqueCnts;
-      localStorage.setItem('n_cnts', JSON.stringify(cnts));
-      if (typeof rndC === 'function') rndC();
-    }
-  }
-
-  // ۲. فعال‌سازی مجدد پنل مدیریت برای شماره مدیر (با کد، با صفر یا بدون صفر)
-  const myNorm = window.normalizeNavaPhone ? window.normalizeNavaPhone(myId) : myId;
-  if (myNorm === '5380885057') {
-    const admBox = document.getElementById('adminBox');
-    if (admBox) admBox.style.display = 'block';
-  }
-})();
-</script>
-<!-- === قرار دادن کادر پروفایل در بالاترین نقطه صفحه (بالاتر از پنل مدیریت) === -->
-<script>
-(function moveProfileAboveAdmin() {
-  const adm = document.getElementById('adminBox');
-  if (adm && adm.nextElementSibling) {
-    adm.parentNode.insertBefore(adm.nextElementSibling, adm);
-  }
-})();
-</script>
-<!-- === اصلاح نهایی و یکپارچه نوا (رفع قفل شدن صفحه + اعداد فارسی + بوق تماس) === -->
-<style>
-  #navaToast {
-    position: fixed;
-    bottom: 84px;
-    left: 50%;
-    transform: translateX(-50%) translateY(20px);
-    background: rgba(15, 23, 42, 0.97);
-    color: #e9edef;
-    border: 1.5px solid #00c4b4;
-    padding: 11px 18px;
-    border-radius: 22px;
-    font-size: 13px;
-    font-weight: bold;
-    z-index: 999999;
-    box-shadow: 0 8px 25px rgba(0,0,0,0.65);
-    opacity: 0;
-    pointer-events: none;
-    transition: all 0.25s ease;
-    max-width: 90vw;
-    text-align: center;
-  }
-  #navaToast.show {
-    opacity: 1;
-    transform: translateX(-50%) translateY(0);
-  }
-</style>
-<div id="navaToast"></div>
-
-<script>
-(function navaMasterFix() {
-  // ۱. تبدیل خودکار ارقام فارسی و عربی به انگلیسی در کل برنامه
-  window.toEnDigits = function(str) {
-    return String(str || '')
-      .replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d))
-      .replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
-  };
-
-  // ۲. تبدیل تمام پنجره‌های قفل‌کننده alert به نوار پیام روان (بدون جام ماندن صفحه)
-  let toastTmr = null;
-  window.showNavaToast = function(msg) {
-    const el = document.getElementById('navaToast');
-    if (!el) return;
-    el.textContent = String(msg || '').replace(/\n/g, ' - ');
-    el.classList.add('show');
-    clearTimeout(toastTmr);
-    toastTmr = setTimeout(() => el.classList.remove('show'), 3200);
-  };
-  window.alert = function(msg) {
-    window.showNavaToast(msg);
-  };
-
-  // ۳. استانداردسازی شماره تلفن با پشتیبانی کامل از اعداد فارسی
-  const _origNorm = window.normalizeNavaPhone;
-  window.normalizeNavaPhone = function(raw) {
-    const converted = window.toEnDigits(raw);
-    if (typeof _origNorm === 'function') return _origNorm(converted);
-    return converted.trim().toLowerCase().replace(/[^a-z0-9_]/g, '');
-  };
-  window.cleanId = function(r) {
-    return window.normalizeNavaPhone(r);
-  };
-
-  // ۴. پنجره اختصاصی داخل برنامه برای دکمه «+ ثبت» (به جای prompt قفل‌کننده مرورگر)
-  window.saveUnknownNumberEverywhere = function(rawNum) {
-    const converted = window.toEnDigits(rawNum).trim();
-    const cid = window.cleanId(converted) || converted.replace(/[^a-zA-Z0-9_@.]/g, '');
-    if (!cid) return window.showNavaToast('شماره معتبر نیست');
-
-    const m = document.getElementById('modalBox');
-    if (!m) return;
-    m.style.zIndex = '999999';
-    m.innerHTML = `
-      <div class="box" style="width:100%;max-width:340px;margin:auto;text-align:center">
-        <div class="row" style="margin-bottom:10px">
-          <b style="color:var(--cyan)">➕ ذخیره نام مخاطب</b>
-          <button type="button" class="btn-g" onclick="document.getElementById('modalBox').style.display='none'">✕</button>
-        </div>
-        <div style="font-size:12px;color:var(--mut);margin-bottom:10px;direction:ltr">${rawNum}</div>
-        <input id="navaQuickSaveInp" placeholder="نام مخاطب را بنویسید..." style="margin-bottom:12px">
-        <button type="button" id="navaQuickSaveSubmit" class="btn-gr" style="width:100%">✓ ذخیره مخاطب</button>
-      </div>
-    `;
-    m.style.display = 'flex';
-    const inp = document.getElementById('navaQuickSaveInp');
-    if (inp) inp.focus();
-
-    document.getElementById('navaQuickSaveSubmit').onclick = function() {
-      const cleanNm = (inp.value || '').trim();
-      if (!cleanNm) return window.showNavaToast('لطفاً نام را بنویسید');
-      m.style.display = 'none';
-
-      const idx = cnts.findIndex(c => window.cleanId(c.num) === cid || c.raw === rawNum);
-      if (idx !== -1) {
-        cnts[idx].name = cleanNm;
-        cnts[idx].num = cid;
-        cnts[idx].raw = converted;
-        delete cnts[idx].isUnknown;
-      } else {
-        cnts.unshift({ name: cleanNm, num: cid, raw: converted });
-      }
-      localStorage.setItem('n_cnts', JSON.stringify(cnts));
-
-      if (typeof rndC === 'function') rndC();
-      if (typeof activeChat !== 'undefined' && window.cleanId(activeChat) === cid) {
-        const tEl = document.getElementById('crTitle');
-        if (tEl) tEl.innerText = cleanNm;
-      }
-      window.showNavaToast('✅ به نام «' + cleanNm + '» ذخیره شد');
-    };
-  };
-
-  // ۵. قطع فوری بوق آزاد هنگام ورود یا خروج از چت و تماس
-  const _origCloseRoom = window.closeRoom;
-  window.closeRoom = function() {
-    if (typeof stopDialTone === 'function') stopDialTone();
-    if (typeof stopRing === 'function') stopRing();
-    if (_origCloseRoom) _origCloseRoom.apply(this, arguments);
-  };
-})();
-</script>
-<!-- === پچ ضدقفل قطعی نوا (رفع جام ماندن چت + خاموش کردن بوق ۳ ثانیه‌ای) === -->
-<script>
-(function() {
-  // ۱. خاموش کردن کامل تمام صدای بوق تکراری
-  window.startDialTone = function() {};
-  window.stopDialTone = function() {};
-
-  // ۲. بازنویسی امن تابع باز کردن چت (openRoom) تا هیچ‌وقت خطا ندهد و صفحه جام نماند
-  const _origOpenRoom = window.openRoom;
-  window.openRoom = function(id) {
-    try {
-      let target = String(id || '').trim();
-      if (!target) return;
-      // تبدیل اعداد فارسی به انگلیسی
-      target = target
-        .replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d))
-        .replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
-      if (typeof _origOpenRoom === 'function') {
-        _origOpenRoom(target);
-      }
-    } catch (err) {
-      console.log('Nava safe openRoom:', err);
-    }
-  };
-
-  // ۳. جلوگیری از باز شدن پنجره قفل‌کننده مرورگر
-  window.alert = function(msg) {
-    console.log('Nava notice:', msg);
-  };
-})();
-</script>
-<!-- === اصلاح خودکار شماره‌های فارسی و عربی در مخاطبین و ورودی‌ها === -->
-<script>
-(function fixPersianNumbersCleanly() {
-  function toEn(str) {
-    return String(str || '')
-      .replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d))
-      .replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
-  }
-
-  // ۱. تبدیل خودکار در لحظه تایپ در تمام کادرهای ورودی برنامه
-  document.addEventListener('input', function(e) {
-    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) {
-      const val = e.target.value;
-      const fixed = toEn(val);
-      if (val !== fixed) e.target.value = fixed;
-    }
-  }, true);
-
-  // ۲. تعمیر یک‌باره شماره‌های فارسی ذخیره شده قبلی (مثل سالم خان جدید)
-  try {
-    let list = JSON.parse(localStorage.getItem('n_cnts') || '[]');
-    let changed = false;
-    list.forEach(c => {
-      const rawEn = toEn(c.raw || c.num || '');
-      const cleanEn = rawEn.replace(/\D/g, '').replace(/^00/, '').replace(/^(90|98|93)(?=\d{9,10}$)/, '').replace(/^0(?=\d{9,10}$)/, '');
-      if (cleanEn && c.num !== cleanEn) {
-        c.num = cleanEn;
-        c.raw = rawEn;
-        changed = true;
-      }
-    });
-    if (changed) {
-      localStorage.setItem('n_cnts', JSON.stringify(list));
-      if (typeof cnts !== 'undefined') cnts = list;
-      if (typeof rndC === 'function') rndC();
-    }
-  } catch (err) {}
-})();
-</script>
-
 </body>
 </html>
