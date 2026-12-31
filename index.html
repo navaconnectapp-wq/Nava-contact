@@ -1345,6 +1345,36 @@ rndC=function(){
   if(btn)btn.innerHTML=tot>0?'💬 چت‌ها <span style="background:#ef4444;color:#fff;font-size:10px;padding:1px 6px;border-radius:10px;margin-right:3px">'+tot+'</span>':'💬 چت‌ها';
 };
 </script>
+<script>
+function navaConfirm(msg){
+  return new Promise(res=>{
+    let ov=document.getElementById('navaConfirmOv');
+    if(!ov){
+      ov=document.createElement('div');
+      ov.id='navaConfirmOv';
+      ov.style.cssText='position:fixed;inset:0;background:rgba(5,10,20,0.85);backdrop-filter:blur(4px);z-index:9999999;display:flex;align-items:center;justify-content:center;padding:20px';
+      document.body.appendChild(ov);
+    }
+    ov.innerHTML='<div style="width:100%;max-width:320px;background:#111b21;border:1.5px solid #00c4b4;border-radius:20px;padding:20px;text-align:center;box-shadow:0 12px 35px rgba(0,0,0,0.75)"><div style="font-size:15px;font-weight:bold;color:#00c4b4;margin-bottom:10px">💠 نوا (Nava)</div><div id="ncMsg" style="font-size:14px;color:#e9edef;line-height:1.6;margin-bottom:18px"></div><div style="display:flex;gap:10px"><button id="ncYes" style="flex:1;background:#00a884;color:#081218;border:none;border-radius:14px;padding:10px;font-weight:bold;font-size:13px;cursor:pointer">تأیید</button><button id="ncNo" style="flex:1;background:#1f2c34;color:#e9edef;border:1px solid rgba(255,255,255,0.1);border-radius:14px;padding:10px;font-weight:bold;font-size:13px;cursor:pointer">لغو</button></div></div>';
+    ov.querySelector('#ncMsg').textContent=msg;
+    ov.style.display='flex';
+    ov.querySelector('#ncYes').onclick=()=>{ov.style.display='none';res(true);};
+    ov.querySelector('#ncNo').onclick=()=>{ov.style.display='none';res(false);};
+  });
+}
+clearChatMsgs=async function(){if(activeChat&&await navaConfirm('تمام پیام‌های این گفتگو پاک شوند؟')){await dbDel('chats/'+roomKey(myId,activeChat));lastChatHash='';loadChat(false);}};
+delActiveContact=async function(){if(activeChat&&await navaConfirm('این مخاطب به‌طور کامل حذف شود؟')){const cid=cleanId(activeChat);cnts=cnts.filter(c=>cleanId(c.num)!==cid);localStorage.setItem('n_cnts',JSON.stringify(cnts));rndC();closeRoom();}};
+delSingleMsg=async function(e,k){e.preventDefault();if(activeChat&&await navaConfirm('این پیام حذف شود؟')){await dbDel('chats/'+roomKey(myId,activeChat)+'/'+k);lastChatHash='';loadChat(false);}};
+deleteCurrentStory=async function(){if(!curSt||!curSt.id)return;if(!await navaConfirm('این استوری حذف شود؟'))return;clearTimeout(stTimer);await dbDel('stories/'+curSt.id);closeSt();rndSt();showNavaToast('✅ استوری حذف شد');};
+logout=async function(){if(await navaConfirm('آیا می‌خواهید حساب کاربری را تغییر دهید؟')){dbDel('calls/'+myId);localStorage.removeItem('nava_id');location.reload();}};
+
+let navaWakeLock=null;
+async function lockScreenWake(){try{if('wakeLock' in navigator&&!navaWakeLock)navaWakeLock=await navigator.wakeLock.request('screen');}catch(e){}}
+const _origCreatePC=createPC;
+createPC=function(to){_origCreatePC(to);lockScreenWake();};
+const _origEndC=endC;
+endC=async function(s){if(navaWakeLock){try{await navaWakeLock.release();}catch(e){}navaWakeLock=null;}return _origEndC(s);};
+</script>
 
 </body>
 </html>
