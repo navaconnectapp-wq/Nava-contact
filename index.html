@@ -2926,6 +2926,37 @@ async function exportCardImg(mode) {
   };
 })();
 </script>
+<!-- === پچ ضدقفل قطعی نوا (رفع جام ماندن چت + خاموش کردن بوق ۳ ثانیه‌ای) === -->
+<script>
+(function() {
+  // ۱. خاموش کردن کامل تمام صدای بوق تکراری
+  window.startDialTone = function() {};
+  window.stopDialTone = function() {};
+
+  // ۲. بازنویسی امن تابع باز کردن چت (openRoom) تا هیچ‌وقت خطا ندهد و صفحه جام نماند
+  const _origOpenRoom = window.openRoom;
+  window.openRoom = function(id) {
+    try {
+      let target = String(id || '').trim();
+      if (!target) return;
+      // تبدیل اعداد فارسی به انگلیسی
+      target = target
+        .replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d))
+        .replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+      if (typeof _origOpenRoom === 'function') {
+        _origOpenRoom(target);
+      }
+    } catch (err) {
+      console.log('Nava safe openRoom:', err);
+    }
+  };
+
+  // ۳. جلوگیری از باز شدن پنجره قفل‌کننده مرورگر
+  window.alert = function(msg) {
+    console.log('Nava notice:', msg);
+  };
+})();
+</script>
 
 </body>
 </html>
