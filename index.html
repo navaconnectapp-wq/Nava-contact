@@ -1412,7 +1412,6 @@ tgPinChat=function(e,num){
   };
   ov.querySelector('#coCls').onclick=()=>{ov.style.display='none';};
 };
-</script>
 function formatLastSeen(ts){
   if(!ts)return '';
   if(Date.now()-ts<25000)return '● آنلاین';
@@ -1424,6 +1423,23 @@ function formatLastSeen(ts){
   if(diff===0)return 'آخرین بازدید: امروز ساعت '+tm;
   if(diff===1)return 'آخرین بازدید: دیروز ساعت '+tm;
   return 'آخرین بازدید: '+d.toLocaleDateString('fa-IR',{month:'long',day:'numeric'})+' ساعت '+tm;
-}
+  }
+const _origOpenRoom=openRoom;
+openRoom=function(n,nm){
+  _origOpenRoom(n,nm);
+  const cid=cleanId(n);
+  if(cid&&!String(cid).startsWith('grp_')&&cid!=='nava_bot'){
+    dbGet('presence/'+cid).then(pr=>{if(pr&&pr.lastSeen)document.getElementById('crSub').textContent=formatLastSeen(pr.lastSeen);});
+  }
+};
+setInterval(()=>{
+  if(activeChat&&!String(activeChat).startsWith('grp_')&&activeChat!=='nava_bot'){
+    const s=document.getElementById('crSub');
+    if(s&&s.textContent.startsWith('آخرین بازدید:')&&!s.textContent.includes('امروز')&&!s.textContent.includes('دیروز')){
+      dbGet('presence/'+activeChat).then(pr=>{if(pr&&pr.lastSeen)s.textContent=formatLastSeen(pr.lastSeen);});
+    }
+  }
+},1500);
+</script>
 </body>
 </html>
