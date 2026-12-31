@@ -18,26 +18,41 @@ firebase.initializeApp({
 });
 
 const messaging = firebase.messaging();
+let bgUnreadCount = 0;
 
 self.addEventListener('push', (event) => {
   let d = {};
   try {
     d = event.data ? event.data.json() : {};
   } catch (e) {
-    d = { data: { title: '📞 تماس ورودی نوا', body: event.data ? event.data.text() : '' } };
+    d = { data: { title: '💬 پیام جدید در نوا', body: event.data ? event.data.text() : '' } };
   }
 
   const n = d.notification || {};
   const dt = d.data || {};
-  const title = n.title || dt.title || dt.callerName || '📞 تماس ورودی نوا (Nava)';
-  const body = n.body || dt.body || 'برای پاسخ به تماس ضربه بزنید...';
-  const callUrl = dt.url || './';
-  const isCall = title.includes('تماس') || body.includes('تماس') || dt.isVideo !== undefined;
+  const rawTitle = n.title || dt.title || dt.callerName || '';
+  const rawBody = n.body || dt.body || '';
+  const isCall = dt.type === 'call' || dt.isVideo === true || dt.isVideo === 'true' || rawTitle.includes('تماس') || rawBody.includes('تماس');
 
-  // یک اعلان واحد با ویبره طولانی پیوسته (بدون تکرار تا کروم اسپم تشخیص ندهد)
+  const title = isCall
+    ? (rawTitle || '📞 تماس ورودی نوا (Nava)')
+    : (rawTitle || '💬 پیام جدید در نوا');
+  const body = isCall
+    ? (rawBody || 'برای پاسخ به تماس ضربه بزنید...')
+    : (rawBody && !rawBody.includes('پاسخ') ? rawBody : 'یک پیام جدید برای شما ارسال شده است');
+
+  const callUrl = dt.url || './';
   const longCallVibrate = isCall
-    ? [800, 300, 800, 300, 800, 300, 800, 300, 800, 300, 800]
+    ? [800, 300, 800, 300, 800, 300, 800, 300, 800]
         : null;
+
+  if (!isCall) {
+    bgUnreadCount++;
+    if (self.navigator && self.navigator.setAppBadge) {
+      self.navigator.setAppBadge(bgUnreadCount).catch(() => {});
+    }
+  }
+
   event.waitUntil(
     self.registration.showNotification(title, {
       body: body,
@@ -59,6 +74,10 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
+  bgUnreadCount = 0;
+  if (self.navigator && self.navigator.clearAppBadge) {
+    self.navigator.clearAppBadge().catch(() => {});
+  }
   if (event.action === 'decline') return;
 
   const targetUrl = event.notification.data?.url || './';
