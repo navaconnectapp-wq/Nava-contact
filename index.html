@@ -1150,7 +1150,25 @@ async function swCam(){
   strm=new MediaStream([...strm.getAudioTracks(),nt]);document.getElementById('locV').srcObject=strm;
 }
 function swapCallVids(){isSwapped=!isSwapped;document.getElementById('locV').className=isSwapped?'vid-full':'vid-mini';document.getElementById('remV').className=isSwapped?'vid-mini':'vid-full';}
-function tgMinCall(){const u=document.getElementById('callUI');if(!u||!pc)return;isMinCall=!isMinCall;u.style.cssText=isMinCall?'display:flex;position:fixed;top:8px;left:8px;right:8px;height:50px;border-radius:14px;background:#064e3b;z-index:9999;align-items:center;justify-content:space-between;padding:0 12px':'display:block';if(isMinCall){u.onclick=()=>tgMinCall();tab('t-chats',document.querySelectorAll('.nav button')[0]);}else u.onclick=null;}
+function tgMinCall(){
+  const u=document.getElementById('callUI');if(!u||!pc)return;
+  isMinCall=!isMinCall;
+  const bar=u.querySelector('.c-bar'),st=document.getElementById('callStTxt');
+  if(isMinCall){
+    u.style.cssText='display:flex;position:fixed;top:10px;left:12px;right:12px;height:52px;border-radius:16px;background:linear-gradient(90deg,#064e3b,#0f766e);border:1.5px solid #00c4b4;z-index:9999;align-items:center;justify-content:space-between;padding:0 14px;box-shadow:0 6px 20px rgba(0,0,0,0.6);cursor:pointer';
+    if(bar)bar.style.display='none';
+    if(st){st.style.cssText='position:static;background:none;padding:0;font-size:13px;font-weight:bold;color:#fff';st.textContent='🟢 در حال مکالمه (برای بازگشت ضربه بزنید)';}
+    u.onclick=()=>tgMinCall();
+    tab('t-chats',document.querySelectorAll('.nav button')[0]);
+  }else{
+    u.removeAttribute('style');u.style.display='block';
+    if(bar)bar.style.display='flex';
+    if(st){st.style.cssText='position:fixed;top:22px;right:18px;background:rgba(15,23,42,0.8);padding:6px 12px;border-radius:12px;font-size:12px;color:#00c4b4;z-index:86';st.textContent='در حال مکالمه';}
+    u.onclick=null;
+  }
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&pc&&strm){strm.getAudioTracks().forEach(t=>t.enabled=!mut);}});
+
 function openAddCallPeer(){showNavaToast('برای تماس گروهی چندنفره از تب چت‌ها گروه بسازید');}
 async function endC(silent){
   clearTimeout(noAnsTmr);stopRing();stopDialTone();const t=remoteId;
