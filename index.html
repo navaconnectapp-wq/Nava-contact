@@ -837,14 +837,12 @@ function showPeerModal(){
   m.innerHTML='<div class="box" style="width:100%;max-width:340px;margin:auto;text-align:center"><div class="row" style="margin-bottom:10px"><b>'+nm+'</b><button class="btn-g" onclick="document.getElementById(\'modalBox\').style.display=\'none\'">✕</button></div>'+(url?'<img src="'+url+'" style="width:100%;height:260px;object-fit:cover;border-radius:12px">':'<div style="width:110px;height:110px;border-radius:50%;background:var(--elev);margin:20px auto;display:flex;align-items:center;justify-content:center;font-size:44px">👤</div>')+'<div style="color:var(--mut);font-size:12px;margin-top:8px;direction:ltr">'+activeChat+'</div></div>';
   m.style.display='flex';
 }
-
-function sendWakePush(targetId,title,body,isCall){
+ function sendWakePush(targetId,title,body,isCall){
   const tid=cleanId(targetId);if(!tid||tid===myId||tid==='nava_bot')return;
   fetch(DB+'/users/'+tid+'/fcmToken.json').then(r=>r.json()).then(tok=>{
-    if(tok)fetch('https://broad-lake-506a.nava-connect-app'+'.workers.dev',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:tok,callerName:myName||'کاربر نوا',callerId:myId,title:title,body:body,isVideo:!!isCall})}).catch(()=>{});
+    if(tok)fetch('https://broad-lake-506a.nava-connect-app'+'.workers.dev',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:tok,type:isCall?'call':'chat',callerName:title,callerId:myId,title:title,body:body,isVideo:!!isCall})}).catch(()=>{});
   }).catch(()=>{});
 }
-
 async function sndMsg(){
   if(!activeChat)return;const inp=document.getElementById('mInp');let txt=inp.value.trim();if(!txt)return;
   if(replyQuote){txt='↩️ «'+replyQuote+'»\n'+txt;cancelReply();}
@@ -1268,6 +1266,29 @@ async function bootApp(){
       if(box.ice&&pc&&pc.remoteDescription){const list=Object.values(box.ice);while(iceIdx<list.length){try{await pc.addIceCandidate(new RTCIceCandidate(list[iceIdx]));}catch(e){}iceIdx++;}}
       if(box.bye){await dbDel('calls/'+myId);endC(true);}
     }
+        let totalUnread=0;
+    for(const c of cnts){
+      const cid=cleanId(c.num);
+      if(!cid||cid===myId||cid===activeChat)continue;
+      const rData=await dbGet('chats/'+roomKey(myId,cid));
+      if(rData){
+        const msgs=Object.values(rData);
+        const unrd=msgs.filter(m=>m&&cleanId(m.from)!==myId&&!m.seen);
+        if(unrd.length!==(unreadMap[cid]||0)){
+          unreadMap[cid]=unrd.length;
+          if(unrd.length>0){
+            const lastT=Math.max(...unrd.map(m=>m.t||0));
+            bumpChatToTop(cid,'',lastT);
+          }else rndC();
+        }
+        totalUnread+=unrd.length;
+      }
+    }
+    if(navigator.setAppBadge){
+      if(totalUnread>0)navigator.setAppBadge(totalUnread).catch(()=>{});
+      else if(navigator.clearAppBadge)navigator.clearAppBadge().catch(()=>{});
+    }
+
     if(activeChat){
       loadChat(true);
       const typ=await dbGet('typing/'+myId+'/'+activeChat);
