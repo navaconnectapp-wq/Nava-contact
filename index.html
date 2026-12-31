@@ -2805,6 +2805,127 @@ async function exportCardImg(mode) {
   }
 })();
 </script>
+<!-- === اصلاح نهایی و یکپارچه نوا (رفع قفل شدن صفحه + اعداد فارسی + بوق تماس) === -->
+<style>
+  #navaToast {
+    position: fixed;
+    bottom: 84px;
+    left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    background: rgba(15, 23, 42, 0.97);
+    color: #e9edef;
+    border: 1.5px solid #00c4b4;
+    padding: 11px 18px;
+    border-radius: 22px;
+    font-size: 13px;
+    font-weight: bold;
+    z-index: 999999;
+    box-shadow: 0 8px 25px rgba(0,0,0,0.65);
+    opacity: 0;
+    pointer-events: none;
+    transition: all 0.25s ease;
+    max-width: 90vw;
+    text-align: center;
+  }
+  #navaToast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+</style>
+<div id="navaToast"></div>
+
+<script>
+(function navaMasterFix() {
+  // ۱. تبدیل خودکار ارقام فارسی و عربی به انگلیسی در کل برنامه
+  window.toEnDigits = function(str) {
+    return String(str || '')
+      .replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d))
+      .replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+  };
+
+  // ۲. تبدیل تمام پنجره‌های قفل‌کننده alert به نوار پیام روان (بدون جام ماندن صفحه)
+  let toastTmr = null;
+  window.showNavaToast = function(msg) {
+    const el = document.getElementById('navaToast');
+    if (!el) return;
+    el.textContent = String(msg || '').replace(/\n/g, ' - ');
+    el.classList.add('show');
+    clearTimeout(toastTmr);
+    toastTmr = setTimeout(() => el.classList.remove('show'), 3200);
+  };
+  window.alert = function(msg) {
+    window.showNavaToast(msg);
+  };
+
+  // ۳. استانداردسازی شماره تلفن با پشتیبانی کامل از اعداد فارسی
+  const _origNorm = window.normalizeNavaPhone;
+  window.normalizeNavaPhone = function(raw) {
+    const converted = window.toEnDigits(raw);
+    if (typeof _origNorm === 'function') return _origNorm(converted);
+    return converted.trim().toLowerCase().replace(/[^a-z0-9_]/g, '');
+  };
+  window.cleanId = function(r) {
+    return window.normalizeNavaPhone(r);
+  };
+
+  // ۴. پنجره اختصاصی داخل برنامه برای دکمه «+ ثبت» (به جای prompt قفل‌کننده مرورگر)
+  window.saveUnknownNumberEverywhere = function(rawNum) {
+    const converted = window.toEnDigits(rawNum).trim();
+    const cid = window.cleanId(converted) || converted.replace(/[^a-zA-Z0-9_@.]/g, '');
+    if (!cid) return window.showNavaToast('شماره معتبر نیست');
+
+    const m = document.getElementById('modalBox');
+    if (!m) return;
+    m.style.zIndex = '999999';
+    m.innerHTML = `
+      <div class="box" style="width:100%;max-width:340px;margin:auto;text-align:center">
+        <div class="row" style="margin-bottom:10px">
+          <b style="color:var(--cyan)">➕ ذخیره نام مخاطب</b>
+          <button type="button" class="btn-g" onclick="document.getElementById('modalBox').style.display='none'">✕</button>
+        </div>
+        <div style="font-size:12px;color:var(--mut);margin-bottom:10px;direction:ltr">${rawNum}</div>
+        <input id="navaQuickSaveInp" placeholder="نام مخاطب را بنویسید..." style="margin-bottom:12px">
+        <button type="button" id="navaQuickSaveSubmit" class="btn-gr" style="width:100%">✓ ذخیره مخاطب</button>
+      </div>
+    `;
+    m.style.display = 'flex';
+    const inp = document.getElementById('navaQuickSaveInp');
+    if (inp) inp.focus();
+
+    document.getElementById('navaQuickSaveSubmit').onclick = function() {
+      const cleanNm = (inp.value || '').trim();
+      if (!cleanNm) return window.showNavaToast('لطفاً نام را بنویسید');
+      m.style.display = 'none';
+
+      const idx = cnts.findIndex(c => window.cleanId(c.num) === cid || c.raw === rawNum);
+      if (idx !== -1) {
+        cnts[idx].name = cleanNm;
+        cnts[idx].num = cid;
+        cnts[idx].raw = converted;
+        delete cnts[idx].isUnknown;
+      } else {
+        cnts.unshift({ name: cleanNm, num: cid, raw: converted });
+      }
+      localStorage.setItem('n_cnts', JSON.stringify(cnts));
+
+      if (typeof rndC === 'function') rndC();
+      if (typeof activeChat !== 'undefined' && window.cleanId(activeChat) === cid) {
+        const tEl = document.getElementById('crTitle');
+        if (tEl) tEl.innerText = cleanNm;
+      }
+      window.showNavaToast('✅ به نام «' + cleanNm + '» ذخیره شد');
+    };
+  };
+
+  // ۵. قطع فوری بوق آزاد هنگام ورود یا خروج از چت و تماس
+  const _origCloseRoom = window.closeRoom;
+  window.closeRoom = function() {
+    if (typeof stopDialTone === 'function') stopDialTone();
+    if (typeof stopRing === 'function') stopRing();
+    if (_origCloseRoom) _origCloseRoom.apply(this, arguments);
+  };
+})();
+</script>
 
 </body>
 </html>
