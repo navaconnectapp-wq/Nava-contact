@@ -2069,6 +2069,117 @@ body{padding-bottom:142px !important}
   }
 })();
 </script>
+<style>
+/* خوانا شدن متن نوا گوش می‌دهد روی لیست چت‌ها و نرخ ارز بدون کادر ضخیم */
+.nava-ai-dock{
+  background:linear-gradient(to top, rgba(4,12,16,0.96) 35%, rgba(4,12,16,0.75) 75%, transparent 100%) !important;
+  left:0 !important;right:0 !important;bottom:60px !important;height:68px !important;border-radius:0 !important;
+}
+</style>
+
+<script>
+(function(){
+  // ۱. مسدود کردن کامل حالت خودکار برای همیشه (فقط دستی با لمس گوی)
+  window.initAlwaysListening = function(){};
+  document.addEventListener('click', function(e){
+    if(!e.target.closest('#navaAiDock, #navaBigCenterOrb')){
+      e.stopImmediatePropagation();
+    }
+  }, true);
+
+  // ۲. تنظیم گوی پایین فقط برای حالت دستی
+  const dock = document.getElementById('navaAiDock');
+  if(dock){
+    const manualDock = dock.cloneNode(true);
+    dock.parentNode.replaceChild(manualDock, dock);
+    const tEl = document.getElementById('navaAiTitle');
+    const sEl = document.getElementById('navaAiSub');
+    if(tEl) tEl.textContent = 'نوا گوش می‌دهد...';
+    if(sEl) sEl.textContent = 'برای فرمان صوتی گوی را لمس کنید';
+
+    manualDock.onclick = function(e){
+      e.stopPropagation();
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if(!SR){
+        const c = prompt('فرمان خود را برای نوا بنویسید (مثلاً: به سالم زنگ بزن):');
+        if(c) processNavaCommand(c);
+        return;
+      }
+      const rec = new SR();
+      rec.lang = 'fa-IR';
+      rec.continuous = false;
+      rec.interimResults = false;
+      manualDock.classList.add('listening');
+      if(tEl) tEl.textContent = '🎙️ صحبت کنید...';
+      if(sEl) sEl.textContent = 'در حال شنیدن فرمان شما...';
+      rec.onresult = function(ev){
+        const said = ev.results[0][0].transcript.trim();
+        if(tEl) tEl.textContent = '«' + said + '»';
+        processNavaCommand(said);
+      };
+      rec.onerror = function(){
+        manualDock.classList.remove('listening');
+        if(tEl) tEl.textContent = 'نوا گوش می‌دهد...';
+        if(sEl) sEl.textContent = 'صدا واضح نبود، دوباره گوی را لمس کنید';
+      };
+      rec.onend = function(){
+        manualDock.classList.remove('listening');
+        setTimeout(function(){
+          if(tEl) tEl.textContent = 'نوا گوش می‌دهد...';
+          if(sEl) sEl.textContent = 'برای فرمان صوتی گوی را لمس کنید';
+        }, 3000);
+      };
+      try{ rec.start(); }catch(err){}
+    };
+  }
+})();
+</script>
+<style>
+/* ۱. بنر تبلیغاتی سه‌بعدی و بزرگ (دقیقاً مطابق عکس ماکاپ) */
+.ad-ban{
+  margin:12px !important;padding:18px 16px !important;border-radius:24px !important;
+  background:linear-gradient(135deg, rgba(16,64,78,0.85) 0%, rgba(8,28,38,0.95) 60%, rgba(0,168,132,0.22) 100%) !important;
+  border:1.5px solid rgba(0,245,228,0.5) !important;
+  box-shadow:0 14px 32px rgba(0,0,0,0.55), inset 0 1px 18px rgba(0,245,228,0.25) !important;
+  position:relative !important;overflow:hidden !important;min-height:92px !important;
+}
+.ad-ban::before{
+  content:'📣';position:absolute;left:14px;top:50%;transform:translateY(-50%) rotate(-12deg);
+  font-size:58px;opacity:0.22;filter:drop-shadow(0 0 18px #00f5e4);pointer-events:none;
+}
+#adTit{font-size:15px !important;color:#00f5e4 !important;text-shadow:0 0 10px rgba(0,245,228,0.4) !important}
+#adSub{font-size:12px !important;color:#e2e8f0 !important;margin-top:4px !important}
+.ad-ban span.btn-b{
+  padding:8px 14px !important;font-size:12px !important;border-radius:16px !important;
+  box-shadow:0 0 18px rgba(0,245,228,0.55) !important;z-index:2;
+}
+
+/* ۲. اندازه متناسب و خوش‌فرم گوی نوا در چت و شماره‌گیر + عدم مزاحمت در پروفایل */
+.nava-ai-dock{
+  height:56px !important;bottom:60px !important;padding:0 16px !important;
+  background:linear-gradient(to top, rgba(4,12,16,0.96) 50%, rgba(4,12,16,0.8) 85%, transparent 100%) !important;
+}
+.nava-orb{width:42px !important;height:42px !important;min-width:42px !important;font-size:19px !important}
+#navaAiTitle{font-size:13px !important}
+#navaAiSub{font-size:11px !important}
+body.in-prof-tab .nava-ai-dock{display:none !important}
+body.in-prof-tab{padding-bottom:75px !important}
+</style>
+
+<script>
+(function(){
+  // ۱. مخفی کردن خودکار گوی پایین فقط هنگام ورود به صفحه پروفایل تا روی نرخ ارزها نیفتد
+  const _origTab = tab;
+  tab = function(id, el){
+    _origTab(id, el);
+    document.body.classList.toggle('in-prof-tab', id === 't-prof');
+  };
+
+  // ۲. زیباسازی متن دکمه تبلیغات سه‌بعدی
+  const adBtn = document.querySelector('#adBan span.btn-b');
+  if(adBtn) adBtn.textContent = 'ثبت تبلیغ شما 🚀';
+})();
+</script>
 
 </body>
 </html>
