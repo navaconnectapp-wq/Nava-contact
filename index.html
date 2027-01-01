@@ -2815,6 +2815,26 @@ window.trTextGlobal = async function(txt, toLang){
   throw new Error('err');
 };
 </script>
+<script>
+window.trTextGlobal = async function(txt, toLang){
+  const clean = String(txt || '').trim();
+  const isFa = /[\u0600-\u06FF]/.test(clean);
+  const src = isFa ? 'fa' : 'en';
+  const trg = (toLang === 'zh-CN') ? 'zh' : toLang;
+  if(src === trg) return clean;
+  try{
+    const r = await fetch('https://translated.net' + encodeURIComponent(clean) + '&langpair=' + src + '|' + trg);
+    const j = await r.json();
+    if(j && j.responseData && j.responseData.translatedText && !j.responseData.translatedText.includes('INVALID')){
+      return j.responseData.translatedText;
+    }
+  }catch(e){}
+  const r2 = await fetch('https://lingva.ml' + encodeURIComponent(toLang) + '/' + encodeURIComponent(clean));
+  const j2 = await r2.json();
+  if(j2 && j2.translation) return j2.translation;
+  throw new Error('tr_fail');
+};
+</script>
 
 </body>
 </html>
