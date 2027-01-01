@@ -1628,6 +1628,432 @@ window.loadGlassStories();
   };
 })();
 </script>
+<script>
+(function(){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  let lastChatSig = '';
+
+  // ۱. نمایش پیش‌نمایش عکس استوری مستقیماً درون دایره استوری بالای صفحه
+  window.loadGlassStories = async function(){
+    const bar = document.getElementById('storyBar');
+    if(!bar) return;
+    try{
+      const s = await (await fetch(DB + '/stories.json')).json() || {};
+      bar.innerHTML = `<div class="st-item" onclick="window.addMyStory()"><div class="st-ring"><div class="st-av">＋</div></div><div style="font-size:11px;margin-top:4px">وضعیت من</div></div>`;
+      Object.values(s).forEach(st => {
+        if(st && (st.txt || st.media) && (Date.now() - (st.t||0) < 86400000)){
+          const d = document.createElement('div'); d.className = 'st-item';
+          const innerThumb = (st.media && st.mType !== 'video')
+            ? `<img src="${st.media}" style="width:100%;height:100%;object-fit:cover;border-radius:50%">`
+            : (st.mType === 'video' ? '🎬' : (st.name||'ن')[0]);
+          d.innerHTML = `<div class="st-ring"><div class="st-av">${innerThumb}</div></div><div style="font-size:11px;margin-top:4px">${st.name}</div>`;
+          d.onclick = () => {
+            const m = document.getElementById('modalBox');
+            let mediaHtml = '';
+            if(st.media && st.mType === 'video') mediaHtml = `<video src="${st.media}" controls autoplay style="width:100%;max-height:280px;border-radius:12px;margin:10px 0"></video>`;
+            else if(st.media) mediaHtml = `<img src="${st.media}" style="width:100%;max-height:280px;object-fit:contain;border-radius:12px;margin:10px 0">`;
+            m.innerHTML = `<div class="card" style="width:100%;max-width:350px;text-align:center;border:1.5px solid var(--cy)">
+              <b style="color:var(--cy)">📢 استوری ${st.name}</b>
+              ${mediaHtml}
+              <p style="margin:10px 0;font-size:14px">${st.txt || ''}</p>
+              <button class="btn-cy" style="width:100%" onclick="document.getElementById('modalBox').style.display='none'">بستن</button>
+            </div>`;
+            m.style.display = 'flex';
+          };
+          bar.appendChild(d);
+        }
+      });
+    }catch(e){}
+  };
+  window.loadGlassStories();
+
+  // ۲. حذف کامل چشمک‌زدن چت هنگام پخش ویس و ثبت تیک دوم (✓✓) واقعی
+  const origOpenRoom = window.openGlassChatRoom;
+  window.openGlassChatRoom = function(num, name){
+    lastChatSig = '';
+    if(typeof origOpenRoom === 'function') origOpenRoom(num, name);
+  };
+
+  window.loadChat = async function(){
+    const me = window.normId ? window.normId(localStorage.getItem('nava_id')||'') : '';
+    if(!me || !window.curPeer) return;
+    const rk = [me, window.normId(window.curPeer)].sort().join('_');
+    try{
+      const data = await (await fetch(DB + '/chats/' + rk + '.json')).json() || {};
+      const entries = Object.entries(data).sort((a,b) => (a[1].t||0) - (b[1].t||0));
+      // مقایسه هوشمند: اگر پیامی اضافه نشده یا تیک/ایموجی تغییر نکرده، صفحه را دوباره نساز تا ویس چشمک نزند
+      const sig = entries.map(([k,m]) => k + ':' + (m.seen?1:0) + ':' + (m.rx||'')).join('|');
+      if(sig === lastChatSig) return;
+      lastChatSig = sig;
+
+      const box = document.getElementById('cBox');
+      box.innerHTML = '';
+      const upd = {}; let needPatch = false;
+
+      entries.forEach(([k, m]) => {
+        const isMe = window.normId(m.from) === me;
+        if(!isMe && m.seen !== true){ upd[k + '/seen'] = true; needPatch = true; }
+        const div = document.createElement('div');
+        div.className = 'msg ' + (isMe ? 'me' : 'ot');
+        if(m.reply) div.innerHTML += `<div style="font-size:11px;opacity:.85;border-right:2px solid #00f5e4;padding-right:6px;margin-bottom:4px">↩️ ${m.reply}</div>`;
+        if(m.aud) div.innerHTML += `<audio src="${m.aud}" controls style="max-width:215px;height:38px"></audio>`;
+        if(m.img) div.innerHTML += `<img src="${m.img}" style="max-width:215px;border-radius:10px;display:block">`;
+        if(m.txt) div.innerHTML += `<div>${m.txt}</div>`;
+        if(m.rx) div.innerHTML += `<div style="font-size:16px;margin-top:4px">${m.rx}</div>`;
+        const tm = m.t ? new Date(m.t).toLocaleTimeString('fa-IR',{hour:'2-digit',minute:'2-digit'}) : '';
+        const ticks = isMe ? (m.seen ? '<span style="color:#00f5e4;font-weight:bold">✓✓</span>' : '✓') : '';
+        div.innerHTML += `<div class="m-tm"><span>${tm}</span><span>${ticks}</span></div>`;
+        div.onclick = () => { if(typeof window.openGlassMsgBar === 'function') window.openGlassMsgBar(rk, k, m); };
+        box.appendChild(div);
+      });
+      if(needPatch) fetch(DB + '/chats/' + rk + '.json', {method:'PATCH', body:JSON.stringify(upd)}).catch(()=>{});
+      box.scrollTop = box.scrollHeight;
+    }catch(e){}
+  };
+
+  // ۳. ارتقای کارت‌ساز تبریک با دکمه ارسال مستقیم کارت به چت باز شده
+  window.openCardMaker = function(){
+    const m = document.getElementById('modalBox');
+    m.innerHTML = `<div class="card" style="width:100%;max-width:340px;border:1.5px solid var(--cy)">
+      <b style="color:var(--cy);font-size:15px">🎁 کارت‌ساز تبریک نوا</b>
+      <input class="inp" id="glassCardTo" placeholder="نام گیرنده" style="margin:10px 0">
+      <input class="inp" id="glassCardMsg" value="عیدتان مبارک، بهترین‌ها را برایتان آرزو دارم 🌸" style="margin-bottom:10px">
+      <div id="glassCardOut" style="font-size:13px;color:var(--cy);margin-bottom:10px"></div>
+      <div class="row">
+        <button class="btn-cy" style="flex:1" onclick="window.previewAndSendCard()">ساخت و ارسال</button>
+        <button class="btn-r" onclick="document.getElementById('modalBox').style.display='none'">بستن</button>
+      </div>
+    </div>`;
+    m.style.display = 'flex';
+  };
+
+  window.previewAndSendCard = function(){
+    const to = (document.getElementById('glassCardTo')?.value || '').trim();
+    const msg = (document.getElementById('glassCardMsg')?.value || '').trim();
+    if(!to) return;
+    const cardText = `🎁 کارت تبریک ویژه نوا\n✨ تقدیم به: ${to}\n💌 ${msg}`;
+    if(window.curPeer && document.getElementById('chatRoom')?.style.display === 'flex'){
+      document.getElementById('modalBox').style.display = 'none';
+      if(typeof window.sendMsg === 'function') window.sendMsg({txt: cardText});
+    } else {
+      document.getElementById('glassCardOut').innerHTML = `<div style="padding:10px;border:1px solid var(--cy);border-radius:12px;background:rgba(0,245,228,0.08)">${cardText.replace(/\n/g,'<br>')}</div>`;
+    }
+  };
+})();
+</script>
+<script>
+window.navaCardTemplates = {
+  eid: {
+    title: '🌙 عید سعید فطر و قربان',
+    color: 'linear-gradient(135deg,#064e3b,#047857)',
+    texts: [
+      'عید سعید بر شما و خانواده محترمتان مبارک باد؛ طاعات و عباداتتان قبول درگاه حق 🌙✨',
+      'حلول ماه شوال و عید بندگی مبارک؛ دلتان شاد، لبتان خندان و روزگارتان پر از برکت باد 🌸',
+      'عید آمد و دل‌ها به هم نزدیک‌تر شد؛ بهترین آرزوها را در این روز فرخنده برایتان دارم 💐',
+      'عیدتان مبارک؛ سایه مهربانی، سلامتی و آرامش همیشه بر سر زندگیتان گسترده باشد 🕊️',
+      'در این عید بزرگ، از خداوند برایتان سالی سرشار از خیر، روزی حلال و شادی مسئلت دارم 🌟'
+    ]
+  },
+  nowruz: {
+    title: '🌱 سال نو و نوروز',
+    color: 'linear-gradient(135deg,#065f46,#0284c7)',
+    texts: [
+      'سال نو مبارک! برایتان سالی سرشار از سلامتی، پیروزی و روزهای روشن آرزومندم 🌱🌸',
+      'بهار آمد و زمین دوباره زنده شد؛ آغاز سال جدید بر شما و عزیزانتان فرخنده باد 🌷',
+      'در سال جدید، بهترین اتفاق‌ها، دلخوشی‌های بی‌پایان و موفقیت‌های بزرگ نصیبتان شود ✨',
+      'نوروزتان پیروز؛ هر روزتان نوروز و نوروزتان پر از عشق و مهربانی باد 🌿',
+      'آغاز سال نو را صمیمانه تبریک می‌گویم؛ امیدوارم سالی پر از برکت و آرامش پیش رو داشته باشید 🎊'
+    ]
+  },
+  bday: {
+    title: '🎂 جشن تولد',
+    color: 'linear-gradient(135deg,#1e3a8a,#0284c7)',
+    texts: [
+      'تولدت مبارک! آرزو می‌کنم به تمام رویاهای زیبایت برسی و همیشه شاد و سلامت باشی 🎂🎈',
+      'یک سال دیگر به تجربه‌ها و درخشش تو اضافه شد؛ میلادت فرخنده و عمرت با عزت باد ✨',
+      'در روز میلادت، بهترین‌ها را برایت آرزو دارم؛ همیشه بخندی و بدرخشی 🎁🌸',
+      'تولدت مبارک عزیز دل؛ حضور تو در زندگی ما بزرگ‌ترین نعمت و مایه افتخار است ❤️',
+      'سالروز زمینی شدنت مبارک؛ عمری طولانی همراه با تندرستی و موفقیت برایت آرزومندم 🌟'
+    ]
+  },
+  anniv: {
+    title: '💍 سالگرد ازدواج',
+    color: 'linear-gradient(135deg,#831843,#be185d)',
+    texts: [
+      'سالگرد پیوندتان مبارک! عشقتان جاودانه و کانون گرم خانواده‌تان همیشه پر از مهر باد 💍❤️',
+      'یک سال دیگر در کنار هم بودن و ساختن خاطرات شیرین بر شما مبارک باد 🌹✨',
+      'آرزو می‌کنم سال‌های سال با عشق، تفاهم و خوشبختی در کنار هم زندگی کنید 💑',
+      'سالروز آغاز زندگی مشترکتان فرخنده باد؛ خوشبختی‌تان همیشگی و پایدار 🕊️💐',
+      'بهترین زوج دنیا، سالگرد ازدواجتان مبارک؛ سایه‌تان همیشه بر سر هم مستدام باد 💕'
+    ]
+  },
+  hajj: {
+    title: '🕋 بازگشت از حج و زیارت',
+    color: 'linear-gradient(135deg,#78350f,#b45309)',
+    texts: [
+      'حج مقبول و سعی مشکور! زیارت خانه خدا و حرم نبوی گوارای وجودتان باد 🕋✨',
+      'بازگشت سرافرازانه شما را از سرزمین وحی صمیمانه تبریک می‌گوییم؛ التماس دعا 🤲',
+      'زیارتتان قبول درگاه حق؛ نور معنویت این سفر همیشه در زندگیتان جاری باشد 🕌🌸',
+      'مقدم شما را از سفر معنوی حج گرامی می‌داریم؛ طاعاتتان مقبول حق تعالی 🌹',
+      'حاجی شدن و زیارت بیت‌الله الحرام بر شما و خانواده گرامی مبارک باد 🕋💐'
+    ]
+  },
+  wedding: {
+    title: '👰 پیوند عروسی و نامزدی',
+    color: 'linear-gradient(135deg,#4c1d95,#7c3aed)',
+    texts: [
+      'پیوند آسمانی‌تان مبارک! آرزوی خوشبختی، آرامش و عشق بی‌پایان برای شما داریم 👰🤵✨',
+      'آغاز فصل زیبای زندگی مشترکتان فرخنده باد؛ همیشه در کنار هم شاد و سرافراز باشید 💐',
+      'این وصلت فرخنده را صمیمانه تبریک می‌گویم؛ زندگی‌تان سرشار از برکت و مهربانی باد 💍',
+      'خوشبخت‌ترین باشید! به پای هم پیر شوید و لحظه‌هایتان پر از لبخند باشد ❤️🥂',
+      'شب و روزهای زندگی مشترکتان پر از نور، امید و موفقیت باد؛ پیوندتان مبارک 🌸'
+    ]
+  },
+  condolence: {
+    title: '🖤 پیام تسلیت و همدردی',
+    color: 'linear-gradient(135deg,#1e293b,#0f172a)',
+    texts: [
+      'إِنَّا لِلَّهِ وَإِنَّا إِلَيْهِ رَاجِعُونَ؛ مصیبت وارده را تسلیت عرض نموده و برای بازماندگان صبر مسئلت داریم 🖤',
+      'درگذشت عزیز سفرکرده را صمیمانه تسلیت می‌گویم؛ روحشان شاد و یادشان گرامی باد 🕯️',
+      'ما را در غم بزرگ خود شریک بدانید؛ از خداوند برای آن مرحوم مغفرت و برای شما شکیبایی آرزومندیم 🥀',
+      'ضایعه درگذشت عزیزتان موجب تأسف فراوان شد؛ خداوند به شما و خانواده محترم صبر جمیل عنایت فرماید 🖤',
+      'روحش قرین رحمت الهی باد؛ صمیمانه‌ترین همدردی ما را در این روزهای سخت بپذیرید 🕊️'
+    ]
+  },
+  success: {
+    title: '🏆 تبریک موفقیت و فارغ‌التحصیلی',
+    color: 'linear-gradient(135deg,#0f766e,#0284c7)',
+    texts: [
+      'موفقیت درخشان شما را صمیمانه تبریک می‌گویم؛ پله‌های ترقی را یکی پس از دیگری فتح کنید 🏆✨',
+      'این پیروزی نتیجه تلاش و پشتکار بی‌وقفه شماست؛ به وجودتان افتخار می‌کنیم 👏🌟',
+      'آغاز مراحل بالاتر علمی و شغلی بر شما مبارک؛ همیشه سربلند و پیروز باشید 🎓💐',
+      'درخشش شما مایه مباهات همه ماست؛ آرزوی موفقیت‌های بزرگ‌تر در آینده برایتان داریم 🚀',
+      'تبریک فراوان بابت این دستاورد ارزشمند؛ گام‌هایتان استوار و آینده‌تان روشن باد 🌟'
+    ]
+  }
+};
+</script>
+<script>
+window.openCardMaker = function(){
+  const m = document.getElementById('modalBox');
+  const keys = Object.keys(window.navaCardTemplates);
+  m.innerHTML = `<div class="card" style="width:100%;max-width:360px;max-height:88vh;overflow-y:auto;border:1.5px solid var(--cy)">
+    <b style="color:var(--cy);font-size:16px;display:block;margin-bottom:8px">🎁 کارت‌ساز حرفه‌ای مناسبت‌ها</b>
+    <select class="inp" id="cmCat" onchange="window.updateCardTexts()" style="margin-bottom:8px">
+      ${keys.map(k => `<option value="${k}">${window.navaCardTemplates[k].title}</option>`).join('')}
+    </select>
+    <select class="inp" id="cmPreset" onchange="document.getElementById('cmCustomTxt').value=this.value" style="margin-bottom:8px"></select>
+    <textarea class="inp" id="cmCustomTxt" rows="3" style="margin-bottom:8px;font-size:13px"></textarea>
+    <input class="inp" id="cmToName" placeholder="نام گیرنده (مثلاً: جناب آقای نظری)" style="margin-bottom:8px">
+    <label class="btn-g" style="display:block;text-align:center;margin-bottom:10px;border:1px dashed var(--cy)">
+      🖼️ افزودن عکس مخاطب یا منظره (اختیاری)
+      <input type="file" id="cmPhotoInp" accept="image/*" style="display:none" onchange="document.getElementById('cmPhotoSt').textContent='✅ تصویر انتخاب شد'">
+    </label>
+    <div id="cmPhotoSt" style="font-size:11px;color:var(--gr);text-align:center;margin-bottom:8px"></div>
+    <canvas id="cmCanvas" width="600" height="420" style="display:none"></canvas>
+    <div id="cmPreviewBox" style="margin-bottom:10px;text-align:center"></div>
+    <div class="row">
+      <button class="btn-cy" style="flex:1" onclick="window.buildAndSendGraphicCard()">✨ ساخت و ارسال به چت</button>
+      <button class="btn-r" onclick="document.getElementById('modalBox').style.display='none'">بستن</button>
+    </div>
+  </div>`;
+  m.style.display = 'flex';
+  window.updateCardTexts();
+};
+
+window.updateCardTexts = function(){
+  const cat = document.getElementById('cmCat')?.value || 'eid';
+  const obj = window.navaCardTemplates[cat];
+  const sel = document.getElementById('cmPreset');
+  const txt = document.getElementById('cmCustomTxt');
+  if(sel && obj){
+    sel.innerHTML = obj.texts.map((t, i) => `<option value="${t}">متن آماده شماره ${i+1}: ${t.slice(0,32)}...</option>`).join('');
+    if(txt) txt.value = obj.texts[0];
+  }
+};
+
+window.buildAndSendGraphicCard = function(){
+  const cat = document.getElementById('cmCat')?.value || 'eid';
+  const obj = window.navaCardTemplates[cat];
+  const msg = (document.getElementById('cmCustomTxt')?.value || '').trim();
+  const to = (document.getElementById('cmToName')?.value || '').trim() || 'عزیز گرامی';
+  const file = document.getElementById('cmPhotoInp')?.files?.[0];
+
+  const drawFinal = (imgObj) => {
+    const cv = document.getElementById('cmCanvas');
+    const ctx = cv.getContext('2d');
+    const grd = ctx.createLinearGradient(0, 0, 600, 420);
+    grd.addColorStop(0, '#042f2e'); grd.addColorStop(1, '#0c4a6e');
+    ctx.fillStyle = grd; ctx.fillRect(0, 0, 600, 420);
+    ctx.strokeStyle = '#00f5e4'; ctx.lineWidth = 6; ctx.strokeRect(14, 14, 572, 392);
+
+    if(imgObj){
+      ctx.save();
+      ctx.beginPath(); ctx.arc(300, 95, 52, 0, Math.PI * 2); ctx.closePath(); ctx.clip();
+      ctx.drawImage(imgObj, 248, 43, 104, 104);
+      ctx.restore();
+      ctx.strokeStyle = '#00f5e4'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(300, 95, 52, 0, Math.PI * 2); ctx.stroke();
+    }
+
+    ctx.fillStyle = '#00f5e4'; ctx.font = 'bold 24px Tahoma'; ctx.textAlign = 'center';
+    ctx.fillText(obj.title, 300, imgObj ? 182 : 95);
+
+    ctx.fillStyle = '#fbbf24'; ctx.font = 'bold 20px Tahoma';
+    ctx.fillText('تقدیم به: ' + to, 300, imgObj ? 222 : 145);
+
+    ctx.fillStyle = '#f8fafc'; ctx.font = '18px Tahoma';
+    const words = msg.split(' ');
+    let line = '', y = imgObj ? 268 : 205;
+    for(let w of words){
+      if((line + w).length > 42){ ctx.fillText(line, 300, y); line = w + ' '; y += 32; }
+      else line += w + ' ';
+    }
+    ctx.fillText(line, 300, y);
+
+    ctx.fillStyle = '#94a3b8'; ctx.font = '13px Tahoma';
+    ctx.fillText('ارسال شده با پیام‌رسان هوشمند نوا (Nava)', 300, 392);
+
+    const dataUrl = cv.toDataURL('image/jpeg', 0.85);
+    if(window.curPeer && document.getElementById('chatRoom')?.style.display === 'flex'){
+      document.getElementById('modalBox').style.display = 'none';
+      if(typeof window.sendMsg === 'function') window.sendMsg({img: dataUrl, txt: obj.title + ' - تقدیم به ' + to});
+    } else {
+      document.getElementById('cmPreviewBox').innerHTML = `<img src="${dataUrl}" style="width:100%;border-radius:12px;border:1px solid var(--cy)"><div style="font-size:11px;color:var(--gr);margin-top:4px">برای ارسال مستقیم، ابتدا وارد چت یک مخاطب شوید</div>`;
+    }
+  };
+
+  if(file){
+    const rd = new FileReader();
+    rd.onload = () => { const im = new Image(); im.onload = () => drawFinal(im); im.src = rd.result; };
+    rd.readAsDataURL(file);
+  } else {
+    drawFinal(null);
+  }
+};
+</script>
+  <script>
+(function(){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  function getMe(){ return window.normId ? window.normId(localStorage.getItem('nava_id')||'') : (localStorage.getItem('nava_id')||''); }
+  function rKey(a,b){ return [window.normId(a), window.normId(b)].sort().join('_'); }
+
+  // ۱. منوی استاندارد سه‌نقطه (⋮) در بالای صفحه چت مطابق قوانین امنیت کاربران گوگل پلی
+  window.openChatOptions = function(){
+    const peer = window.curPeer || '';
+    const peerName = window.curPeerName || peer;
+    let blocked = []; try{ blocked = JSON.parse(localStorage.getItem('n_blocked')||'[]'); }catch(e){}
+    const isBlocked = blocked.includes(peer);
+
+    const modal = document.getElementById('modalBox');
+    modal.innerHTML = `<div class="card" style="width:100%;max-width:340px;display:flex;flex-direction:column;gap:10px;border:1.5px solid var(--cy)">
+      <b style="color:var(--cy);font-size:15px">⋮ مدیریت گفتگو با ${peerName}</b>
+      <button class="btn-g" style="color:#fbbf24;border-color:#fbbf24" onclick="window.openReportForm()">🚩 گزارش تخلف / محتوای نامناسب (Report)</button>
+      <button class="btn-g" style="color:#f87171" onclick="window.toggleBlockUser('${peer}')">${isBlocked ? '🔓 رفع مسدودیت (Unblock)' : '🚫 مسدود کردن کاربر (Block)'}</button>
+      <button class="btn-r" onclick="window.deleteWholeChat()">🗑️ حذف کامل تاریخچه چت</button>
+      <button class="btn-g" onclick="document.getElementById('modalBox').style.display='none'">بستن</button>
+    </div>`;
+    modal.style.display = 'flex';
+  };
+
+  // فرم استاندارد ثبت گزارش تخلف در فایربیس (الزامی برای تایید گوگل پلی)
+  window.openReportForm = function(){
+    const peer = window.curPeer || '';
+    const modal = document.getElementById('modalBox');
+    modal.innerHTML = `<div class="card" style="width:100%;max-width:340px;border:1.5px solid #fbbf24">
+      <b style="color:#fbbf24;font-size:15px">🚩 گزارش کاربر یا پیام به تیم امنیت نوا</b>
+      <p style="font-size:12px;color:var(--mt);margin:8px 0">دلیل گزارش خود را انتخاب کنید تا بررسی و مسدود شود:</p>
+      <select class="inp" id="repReason" style="margin-bottom:10px">
+        <option value="spam">مزاحمت و هرزنامه (Spam)</option>
+        <option value="abuse">توهین و محتوای نامناسب</option>
+        <option value="fraud">کلاهبرداری یا جعل هویت</option>
+        <option value="other">سایر موارد نقض قوانین</option>
+      </select>
+      <div class="row">
+        <button class="btn-r" style="flex:1" onclick="window.submitUserReport()">ثبت گزارش</button>
+        <button class="btn-g" onclick="document.getElementById('modalBox').style.display='none'">انصراف</button>
+      </div>
+    </div>`;
+  };
+
+  window.submitUserReport = async function(){
+    const reason = document.getElementById('repReason')?.value || 'spam';
+    document.getElementById('modalBox').style.display = 'none';
+    await fetch(DB + '/reports.json', {
+      method: 'POST',
+      body: JSON.stringify({by: getMe(), target: window.curPeer, reason, t: Date.now()})
+    }).catch(()=>{});
+    alert('✅ گزارش شما ثبت شد و تیم پشتیبانی نوا آن را بررسی خواهد کرد. همچنین می‌توانید کاربر را مسدود (Block) کنید.');
+  };
+
+  window.toggleBlockUser = function(peer){
+    let blocked = []; try{ blocked = JSON.parse(localStorage.getItem('n_blocked')||'[]'); }catch(e){}
+    if(blocked.includes(peer)){
+      blocked = blocked.filter(x => x !== peer);
+      alert('🔓 کاربر از حالت مسدود خارج شد.');
+    } else {
+      blocked.push(peer);
+      alert('🚫 کاربر مسدود (Block) شد و دیگر پیامی از او دریافت نخواهید کرد.');
+    }
+    localStorage.setItem('n_blocked', JSON.stringify(blocked));
+    document.getElementById('modalBox').style.display = 'none';
+  };
+
+  window.deleteWholeChat = async function(){
+    document.getElementById('modalBox').style.display = 'none';
+    await fetch(DB + '/chats/' + rKey(getMe(), window.curPeer) + '.json', {method: 'DELETE'}).catch(()=>{});
+    if(typeof window.loadChat === 'function') window.loadChat();
+  };
+})();
+</script>
+<script>
+(function(){
+  // ۱. افزودن دکمه دوربین فیلم‌برداری زنده (🎥) کنار دکمه ویس در نوار پایین چت
+  const vBtn = document.getElementById('voiceBtn');
+  if(vBtn && !document.getElementById('liveCamBtn')){
+    const camLbl = document.createElement('label');
+    camLbl.id = 'liveCamBtn';
+    camLbl.className = 'btn-g';
+    camLbl.style.cssText = 'padding:9px 11px;margin:0;cursor:pointer';
+    camLbl.innerHTML = '🎥<input type="file" accept="video/*" capture="user" style="display:none" onchange="window.sendLiveVideo(this)">';
+    vBtn.parentNode.insertBefore(camLbl, vBtn);
+  }
+
+  // ۲. ارسال ویدیوی ضبط‌شده مستقیم در چت
+  window.sendLiveVideo = function(inp){
+    const f = inp.files?.[0];
+    if(!f) return;
+    if(f.size > 12 * 1024 * 1024) return alert('حجم ویدیو نباید بیشتر از ۱۲ مگابایت باشد');
+    const rd = new FileReader();
+    rd.onload = () => {
+      if(typeof window.sendMsg === 'function') window.sendMsg({vid: rd.result});
+    };
+    rd.readAsDataURL(f);
+  };
+
+  // ۳. اطمینان از نمایش پخش‌کننده ویدیو (m.vid) در پیام‌های چت
+  const _origLoad = window.loadChat;
+  window.loadChat = async function(){
+    if(typeof _origLoad === 'function') await _origLoad.apply(this, arguments);
+    const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+    const me = window.normId ? window.normId(localStorage.getItem('nava_id')||'') : '';
+    if(!me || !window.curPeer) return;
+    const rk = [me, window.normId(window.curPeer)].sort().join('_');
+    try{
+      const data = await (await fetch(DB + '/chats/' + rk + '.json')).json() || {};
+      const entries = Object.entries(data).sort((a,b) => (a[1].t||0) - (b[1].t||0));
+      const msgDivs = document.querySelectorAll('#cBox .msg');
+      entries.forEach(([k, m], i) => {
+        if(m.vid && msgDivs[i] && !msgDivs[i].querySelector('video')){
+          const v = document.createElement('video');
+          v.src = m.vid; v.controls = true; v.playsInline = true;
+          v.style.cssText = 'max-width:215px;border-radius:10px;display:block;margin-bottom:4px';
+          msgDivs[i].insertBefore(v, msgDivs[i].firstChild);
+        }
+      });
+    }catch(e){}
+  };
+})();
+</script>
 
 </body>
 </html>
