@@ -5042,6 +5042,69 @@ window.endC = function(){
   }
 })();
 </script>
-  
+  <script>
+(function(){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  const myId = String(localStorage.getItem('nava_id') || '').trim().toLowerCase().replace(/^0/, '');
+
+  // ۱. قطع قطعی صدای غیرمترقبه هر چند ثانیه (صدا فقط در صورت رسیدن پیام جدید واقعی پخش شود)
+  let lastBeepMsgKey = localStorage.getItem('nava_last_beep_key') || '';
+  const _origTone = window.playNavaTone;
+  let lastToneTime = 0;
+  window.playNavaTone = function(f1, f2){
+    // جلوگیری از تکرار صدا در کمتر از ۴ ثانیه
+    if(Date.now() - lastToneTime < 4000) return;
+    lastToneTime = Date.now();
+    if(typeof _origTone === 'function') _origTone(f1, f2);
+  };
+
+  // ۲. بازگرداندن پیام‌های قبلی در چت‌ها (پشتیبانی از هر دو فرمت شماره با صفر و بدون صفر)
+  const _origLoadChat = window.loadChat;
+  window.loadChat = async function(){
+    const subEl = document.getElementById('crSub');
+    const peerRaw = String(subEl?.dataset.peer || subEl?.textContent || '').trim().toLowerCase();
+    if(!myId || !peerRaw || peerRaw.includes('آنلاین') || peerRaw.includes('بازدید')){
+      if(typeof _origLoadChat === 'function') return _origLoadChat.apply(this, arguments);
+      return;
+    }
+
+    const pClean = peerRaw.replace(/^0/, '');
+    const pWithZero = pClean.startsWith('5') || pClean.startsWith('7') || pClean.startsWith('9') ? ('0' + pClean) : pClean;
+
+    // بررسی هر دو حالت ذخیره پیام‌های قبلی در فایربیس
+    const rk1 = [myId, pClean].sort().join('_');
+    const rk2 = [myId, pWithZero].sort().join('_');
+
+    try{
+      const [r1, r2] = await Promise.all([
+        fetch(DB + '/chats/' + rk1 + '.json').then(r => r.json()).catch(() => null),
+        rk1 !== rk2 ? fetch(DB + '/chats/' + rk2 + '.json').then(r => r.json()).catch(() => null) : Promise.resolve(null)
+      ]);
+      const merged = Object.assign({}, r2 || {}, r1 || {});
+      const b = document.getElementById('cBox');
+      if(b && Object.keys(merged).length > 0){
+        const entries = Object.entries(merged).sort((a,b) => (a[1].t||0) - (b[1].t||0));
+        b.innerHTML = '';
+        entries.forEach(([k, m]) => {
+          const isMe = String(m.from || '').replace(/^0/, '') === myId;
+          const div = document.createElement('div');
+          div.className = 'msg ' + (isMe ? 'me' : 'ot');
+          if(m.txt){ const td = document.createElement('div'); td.textContent = m.txt; div.appendChild(td); }
+          if(m.img){ const im = document.createElement('img'); im.src = m.img; im.style.cssText='max-width:210px;border-radius:10px;display:block'; div.appendChild(im); }
+          const tm = m.t ? new Date(m.t).toLocaleTimeString('fa-IR',{hour:'2-digit',minute:'2-digit'}) : '';
+          const td2 = document.createElement('div'); td2.className = 'm-tm';
+          td2.innerHTML = '<span>' + tm + '</span>' + (isMe ? (m.seen ? '<span class="tk-r">✓✓</span>' : '<span class="tk-s">✓</span>') : '');
+          div.appendChild(td2);
+          b.appendChild(div);
+        });
+        b.scrollTop = b.scrollHeight;
+        return;
+      }
+    }catch(e){}
+    if(typeof _origLoadChat === 'function') return _origLoadChat.apply(this, arguments);
+  };
+})();
+</script>
+
 </body>
 </html>
