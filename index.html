@@ -2290,7 +2290,62 @@ body.in-prof-tab{padding-bottom:75px !important}
   };
 })();
 </script>
-  
+  <style>
+/* ۱. افکت عمق سه‌بعدی (3D Glassmorphism) روی کارت‌ها و تبلیغات */
+.ad-ban{
+  background:linear-gradient(145deg, rgba(16,68,84,0.88) 0%, rgba(6,22,30,0.96) 55%, rgba(0,229,212,0.25) 100%) !important;
+  border:1.5px solid rgba(0,245,228,0.6) !important;border-radius:24px !important;
+  box-shadow:0 16px 36px rgba(0,0,0,0.65), inset 0 2px 20px rgba(0,245,228,0.3), 0 0 22px rgba(0,229,212,0.22) !important;
+  transform:perspective(800px) rotateX(2deg) !important;
+}
+.box, .cnt-item, .sarai-item, .rate-pill{
+  box-shadow:0 10px 26px rgba(0,0,0,0.45), inset 0 1px 12px rgba(0,229,212,0.14) !important;
+  border:1px solid rgba(0,229,212,0.28) !important;
+}
+
+/* ۲. گوی هولوگرام سه‌بعدی مرکزی با حلقه‌های چرخان (دقیقاً مثل عکس اول و دوم) */
+.nava-center-dial-orb{
+  width:168px !important;height:168px !important;position:relative !important;
+  background:radial-gradient(circle at 35% 35%, rgba(94,234,212,0.55) 0%, rgba(0,168,132,0.22) 45%, rgba(4,18,24,0.85) 75%) !important;
+  border:2px solid rgba(0,245,228,0.65) !important;
+  box-shadow:0 0 45px rgba(0,229,212,0.5), inset 0 0 28px rgba(0,245,228,0.45) !important;
+  overflow:visible !important;
+}
+.nava-center-dial-orb::before, .nava-center-dial-orb::after{
+  content:'';position:absolute;inset:-14px;border-radius:50%;
+  border:1.5px dashed rgba(0,245,228,0.55);pointer-events:none;
+  animation:nava3dSpin 12s linear infinite;
+}
+.nava-center-dial-orb::after{
+  inset:-24px;border:1px solid rgba(56,189,248,0.35);
+  border-top-color:#00f5e4;border-bottom-color:#00f5e4;
+  animation:nava3dSpinRev 8s linear infinite;
+}
+@keyframes nava3dSpin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+@keyframes nava3dSpinRev{from{transform:rotate(360deg)}to{transform:rotate(0deg)}}
+
+/* ۳. موج صوتی سه‌بعدی در پایین صفحه */
+.nava-orb{
+  box-shadow:0 0 28px #00f5e4, inset 0 0 14px #fff !important;
+  border:2px solid #5eead4 !important;
+}
+</style>
+
+<script>
+(function(){
+  // افزودن گوی هولوگرام سه‌بعدی به بالای صفحه پروفایل و صرافی (دقیقاً مثل عکس دوم)
+  const profTab = document.getElementById('t-prof');
+  const saraiCard = document.getElementById('saraiCardBox');
+  if(profTab && saraiCard && !document.getElementById('navaProf3dOrb')){
+    const pOrbWrap = document.createElement('div');
+    pOrbWrap.id = 'navaProf3dOrb';
+    pOrbWrap.style.cssText = 'padding:18px 0 8px;text-align:center';
+    pOrbWrap.innerHTML = '<div class="nava-center-dial-orb" style="width:146px !important;height:146px !important;margin:0 auto" onclick="document.getElementById(\'navaAiDock\').click()"><div style="font-size:30px;margin-bottom:4px">🌐</div><div style="font-size:11px;color:#00f5e4;padding:0 12px;font-weight:bold">نوا گوش می‌دهد...<br><span style="font-size:10px;color:#cbd5e1;font-weight:normal">نرخ ارز را بپرسید</span></div></div>';
+    profTab.insertBefore(pOrbWrap, saraiCard);
+  }
+})();
+</script>
+
 </body>
 </html>
 
