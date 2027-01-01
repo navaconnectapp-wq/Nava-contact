@@ -2031,6 +2031,288 @@ setInterval(async()=>{
   }
 })();
 </script>
+<script>
+(function(){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  const myId = String(localStorage.getItem('nava_id') || '').trim().toLowerCase();
+  const myName = localStorage.getItem('nava_name') || 'کاربر نوا';
+  let activeChat = null;
+
+  function cleanId(r){
+    let s = String(r||'').trim().toLowerCase();
+    if(!s) return '';
+    if(s.startsWith('grp_') || s==='nava_bot') return s;
+    if(/[a-z]/.test(s)) return s.replace(/[^a-z0-9_]/g,'');
+    let d = s.replace(/\D/g,'');
+    if(d.startsWith('00')) d = d.slice(2);
+    if((d.startsWith('90')||d.startsWith('98')) && d.length===12) return d.slice(2);
+    if(d.startsWith('93') && d.length===11) return d.slice(2);
+    if(d.startsWith('0') && (d.length===10||d.length===11)) return d.slice(1);
+    return d;
+  }
+  function roomKey(a,b){
+    if(String(a).startsWith('grp_')) return a;
+    if(String(b).startsWith('grp_')) return b;
+    return [cleanId(a), cleanId(b)].sort().join('_');
+  }
+
+  // ۱. باز کردن اتاق چت هنگام لمس هر مخاطب + ارسال و نمایش پیام‌ها
+  window.openRoom = function(rawNum, name){
+    const num = cleanId(rawNum);
+    if(!num) return;
+    activeChat = num;
+    document.getElementById('crTitle').textContent = name || rawNum;
+    document.getElementById('crSub').textContent = rawNum;
+    document.getElementById('crPeerAv').textContent = (name||rawNum||'ن')[0];
+    document.getElementById('chatRoom').style.display = 'flex';
+    window.loadChat();
+  };
+  window.closeRoom = function(){
+    activeChat = null;
+    document.getElementById('chatRoom').style.display = 'none';
+  };
+  window.loadChat = async function(){
+    if(!activeChat || !myId) return;
+    try{
+      const r = await fetch(DB + '/chats/' + roomKey(myId, activeChat) + '.json');
+      const data = await r.json();
+      const b = document.getElementById('cBox');
+      if(!b) return;
+      if(!data){ b.innerHTML = '<div style="text-align:center;color:#94a3b8;margin-top:30px">هنوز پیامی نیست</div>'; return; }
+      const entries = Object.entries(data).sort((a,b)=>(a[1].t||0)-(b[1].t||0));
+      b.innerHTML = '';
+      entries.forEach(([k,m])=>{
+        const isMe = cleanId(m.from) === cleanId(myId);
+        const div = document.createElement('div');
+        div.className = 'msg ' + (isMe ? 'me' : 'ot');
+        if(m.img){ const im = document.createElement('img'); im.src = m.img; im.style.cssText='max-width:210px;border-radius:10px;display:block;margin-bottom:4px'; div.appendChild(im); }
+        if(m.txt){ const td = document.createElement('div'); td.textContent = m.txt; div.appendChild(td); }
+        const tm = m.t ? new Date(m.t).toLocaleTimeString('fa-IR',{hour:'2-digit',minute:'2-digit'}) : '';
+        const td2 = document.createElement('div'); td2.className = 'm-tm'; td2.textContent = tm; div.appendChild(td2);
+        b.appendChild(div);
+      });
+      b.scrollTop = b.scrollHeight;
+    }catch(e){}
+  };
+  window.sndMsg = async function(){
+    if(!activeChat || !myId) return;
+    const inp = document.getElementById('mInp');
+    const txt = (inp?.value || '').trim();
+    if(!txt) return;
+    inp.value = '';
+    await fetch(DB + '/chats/' + roomKey(myId, activeChat) + '.json', {
+      method: 'POST',
+      body: JSON.stringify({from: myId, fromName: myName, to: activeChat, txt: txt, t: Date.now(), seen: false})
+    });
+    window.loadChat();
+  };
+
+  // اتصال کلیک مخاطبین در لیست چت‌ها
+  let cnts = [];
+  try{ cnts = JSON.parse(localStorage.getItem('n_cnts') || '[]'); }catch(e){}
+  const cList = document.getElementById('chatList');
+  if(cList && cnts.length){
+    cList.innerHTML = '';
+    cnts.forEach(c=>{
+      const row = document.createElement('div');
+      row.className = 'cnt-item';
+      row.onclick = () => window.openRoom(c.num, c.name);
+      row.innerHTML = '<div style="display:flex;align-items:center"><div class="wa-av">'+(c.name||'ن')[0]+'</div><div><b>'+c.name+'</b><div style="font-size:11px;color:#94a3b8">'+(c.raw||c.num)+'</div></div></div>';
+      cList.appendChild(row);
+    });
+  }
+
+  // ۲. دریافت نرخ جهانی ارزها (AFN)
+  window.updRates = async function(){
+    const rb = document.getElementById('rateBox');
+    if(!rb) return;
+    rb.textContent = 'در حال دریافت...';
+    try{
+      const r = await fetch('https://er-api.com');
+      const j = await r.json();
+      if(j && j.rates){
+        const list = [['USD','🇺🇸 دلار'],['EUR','🇪🇺 یورو'],['TRY','🇹🇷 لیر'],['GBP','🇬🇧 پوند'],['AED','🇦🇪 درهم'],['SAR','🇸🇦 ریال']];
+        rb.innerHTML = list.map(([c,nm])=>'<div class="rate-pill"><span>'+nm+'</span><b style="color:#00f5e4">'+(j.rates[c]?(1/j.rates[c]).toFixed(2):'-')+'</b></div>').join('');
+      }
+    }catch(e){ rb.textContent = 'خطا در دریافت نرخ جهانی'; }
+  };
+  window.updRates();
+  setInterval(()=>{ if(activeChat) window.loadChat(); }, 2500);
+})();
+</script>
+<script>
+(function(){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  const myId = String(localStorage.getItem('nava_id') || '').trim().toLowerCase();
+  const myName = localStorage.getItem('nava_name') || 'کاربر نوا';
+  let pc = null, strm = null, fCam = true, mut = false, ringTmr = null, dialTmr = null, audioCtx = null, incData = null, remoteId = null, iceIdx = 0;
+  const iceCfg = {iceServers:[{urls:'stun:stun.l.google'+'.com:19302'},{urls:'turn:global.relay.metered'+'.ca:80',username:'e8dd65b92f62d3e365b0780c',credential:'32w01M88y4R9lM2S'},{urls:'turn:global.relay.metered'+'.ca:443',username:'e8dd65b92f62d3e365b0780c',credential:'32w01M88y4R9lM2S'}]};
+
+  function cleanId(r){
+    let s = String(r||'').trim().toLowerCase();
+    if(!s) return '';
+    if(/[a-z]/.test(s)) return s.replace(/[^a-z0-9_]/g,'');
+    let d = s.replace(/\D/g,'');
+    if(d.startsWith('00')) d = d.slice(2);
+    if((d.startsWith('90')||d.startsWith('98')) && d.length===12) return d.slice(2);
+    if(d.startsWith('93') && d.length===11) return d.slice(2);
+    if(d.startsWith('0') && (d.length===10||d.length===11)) return d.slice(1);
+    return d;
+  }
+
+  // ۱. اتصال دکمه‌های اعداد شماره‌گیر (۰ تا ۹ و @ و پاک کردن)
+  window.dPress = function(k){ const i = document.getElementById('trgId'); if(i) i.value += k; };
+  window.dDel = function(){ const i = document.getElementById('trgId'); if(i) i.value = i.value.slice(0, -1); };
+
+  // ۲. اتصال تماس صوتی و تصویری WebRTC
+  function ensureAudio(){ if(!audioCtx) audioCtx = new(window.AudioContext||window.webkitAudioContext)(); if(audioCtx.state==='suspended') audioCtx.resume(); }
+  function playTone(f1,f2){ try{ ensureAudio(); const n=audioCtx.currentTime; [f1,f2].forEach((f,i)=>{ const o=audioCtx.createOscillator(),g=audioCtx.createGain(); o.type='sine'; o.frequency.setValueAtTime(f,n+i*0.12); g.gain.setValueAtTime(0.01,n+i*0.12); g.gain.linearRampToValueAtTime(0.4,n+i*0.12+0.03); g.gain.exponentialRampToValueAtTime(0.001,n+i*0.12+0.28); o.connect(g); g.connect(audioCtx.destination); o.start(n+i*0.12); o.stop(n+i*0.12+0.3); }); }catch(e){} }
+  function startDial(){ stopDial(); playTone(425,425); dialTmr = setInterval(()=>{ if(pc && !pc.currentRemoteDescription) playTone(425,425); else stopDial(); }, 3000); }
+  function stopDial(){ if(dialTmr){ clearInterval(dialTmr); dialTmr=null; } }
+  function startRing(){ stopRing(); playTone(660,880); ringTmr = setInterval(()=>{ if(!pc && incData) playTone(660,880); else stopRing(); }, 2200); }
+  function stopRing(){ if(ringTmr){ clearInterval(ringTmr); ringTmr=null; } }
+
+  async function initM(v){
+    if(strm) strm.getTracks().forEach(t=>t.stop());
+    try{ strm = await navigator.mediaDevices.getUserMedia({audio:true, video:v?{facingMode:fCam?'user':'environment'}:false}); }
+    catch(e){ strm = await navigator.mediaDevices.getUserMedia({audio:true, video:false}); }
+    document.getElementById('locV').srcObject = strm;
+  }
+  function createPC(to){
+    iceIdx = 0; pc = new RTCPeerConnection(iceCfg);
+    strm.getTracks().forEach(t=>pc.addTrack(t,strm));
+    pc.onicecandidate = e => { if(e.candidate) fetch(DB+'/calls/'+to+'/ice.json',{method:'POST',body:JSON.stringify(e.candidate)}); };
+    pc.ontrack = e => { stopDial(); document.getElementById('callStTxt').textContent='در حال مکالمه'; const rv=document.getElementById('remV'); if(rv.srcObject!==e.streams[0]) rv.srcObject=e.streams[0]; rv.muted=false; rv.volume=1; };
+  }
+  window.goCall = async function(v){
+    const raw = (document.getElementById('trgId')?.value || '').trim();
+    if(!raw) return alert('آیدی یا شماره مخاطب را وارد کنید');
+    const t = cleanId(raw); remoteId = t;
+    document.getElementById('callStTxt').textContent = 'در حال تماس...';
+    document.getElementById('callUI').style.display = 'block';
+    startDial();
+    try{
+      await initM(v);
+      await fetch(DB+'/calls/'+myId+'.json',{method:'DELETE'});
+      await fetch(DB+'/calls/'+t+'.json',{method:'DELETE'});
+      createPC(t);
+      const off = await pc.createOffer(); await pc.setLocalDescription(off);
+      await fetch(DB+'/calls/'+t+'/offer.json',{method:'PUT',body:JSON.stringify({sdp:off.sdp,type:off.type,from:myId,fromName:myName,vid:v,t:Date.now()})});
+    }catch(e){ alert('دسترسی به میکروفون/دوربین بررسی شود'); window.endC(); }
+  };
+  window.qCall = function(id,v){ if(!id) return; document.getElementById('trgId').value = id; window.goCall(v); };
+  window.ansCall = async function(){
+    stopRing(); if(!incData) return;
+    const f = incData.from, v = incData.vid; remoteId = f;
+    document.getElementById('incUI').style.display = 'none';
+    document.getElementById('callUI').style.display = 'block';
+    try{
+      await initM(v); createPC(f);
+      await pc.setRemoteDescription(new RTCSessionDescription({sdp:incData.sdp,type:incData.type}));
+      const ans = await pc.createAnswer(); await pc.setLocalDescription(ans);
+      await fetch(DB+'/calls/'+f+'/answer.json',{method:'PUT',body:JSON.stringify({sdp:ans.sdp,type:ans.type})});
+    }catch(e){ window.endC(); }
+  };
+  window.rejCall = function(){ stopRing(); if(incData) fetch(DB+'/calls/'+myId+'.json',{method:'DELETE'}); incData=null; document.getElementById('incUI').style.display='none'; };
+  window.endC = function(){
+    stopDial(); stopRing();
+    if(pc){ pc.close(); pc=null; }
+    if(strm){ strm.getTracks().forEach(t=>t.stop()); strm=null; }
+    if(myId) fetch(DB+'/calls/'+myId+'.json',{method:'DELETE'});
+    if(remoteId) fetch(DB+'/calls/'+remoteId+'.json',{method:'DELETE'});
+    incData=null; remoteId=null; document.getElementById('callUI').style.display='none';
+  };
+  window.tgMute = function(){ mut=!mut; if(strm) strm.getAudioTracks().forEach(t=>t.enabled=!mut); };
+  window.swCam = async function(){ fCam=!fCam; if(strm && strm.getVideoTracks().length) await initM(true); };
+
+  // ۳. فعال‌سازی دکمه صوتی «نوا گوش می‌دهد...» با پاسخ فارسی/دری «چشم»
+  function navaSay(txt){
+    playTone(587, 880);
+    const sub = document.getElementById('navaAiSub');
+    if(sub) sub.textContent = '💠 ' + txt;
+    try{
+      if('speechSynthesis' in window){
+        window.speechSynthesis.cancel();
+        const vs = window.speechSynthesis.getVoices() || [];
+        const fa = vs.find(v => (v.lang||'').toLowerCase().startsWith('fa') || (v.lang||'').toLowerCase().startsWith('prs'));
+        if(fa){ const u = new SpeechSynthesisUtterance(txt); u.voice = fa; u.lang = fa.lang; window.speechSynthesis.speak(u); }
+      }
+    }catch(e){}
+  }
+  function runVoiceCmd(raw){
+    const cmd = String(raw||'').trim().toLowerCase();
+    let cnts = []; try{ cnts = JSON.parse(localStorage.getItem('n_cnts')||'[]'); }catch(e){}
+    const q = cmd.replace(/(نوا|سلام|به|با|زنگ بزن|تماس بگیر|تماس|تصویری|صوتی|چت|باز کن|را|رو)/g,' ').trim();
+    const trg = q ? cnts.find(c => c && c.name && c.name.toLowerCase().includes(q)) : null;
+    if(cmd.includes('زنگ') || cmd.includes('تماس')){
+      if(trg){
+        const isV = cmd.includes('تصویری');
+        navaSay('چشم، در حال تماس با ' + trg.name);
+        document.querySelectorAll('.nav button')[1].click();
+        document.getElementById('trgId').value = trg.num;
+        setTimeout(()=>window.goCall(isV), 1000);
+        return;
+      }
+      navaSay('چشم، اما مخاطب پیدا نشد'); return;
+    }
+    if(cmd.includes('دلار') || cmd.includes('نرخ') || cmd.includes('ارز')){
+      navaSay('چشم، نرخ دلار سرای شهزاده ۷۰.۵ افغانی است');
+      document.querySelectorAll('.nav button')[2].click();
+      document.getElementById('foldSaraiAll')?.classList.add('open');
+      return;
+    }
+    if(trg && typeof window.openRoom === 'function'){
+      navaSay('چشم، چت ' + trg.name + ' باز شد');
+      window.openRoom(trg.num, trg.name);
+      return;
+    }
+    navaSay('چشم، انجام می‌دهم');
+  }
+
+  window.startNavaVoiceAI = function(){
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const dock = document.getElementById('navaAiDock'), tit = document.getElementById('navaAiTitle'), sub = document.getElementById('navaAiSub');
+    if(!SR){
+      const c = prompt('فرمان خود را برای نوا بنویسید (مثلاً: به سالم زنگ بزن / نرخ دلار):');
+      if(c) runVoiceCmd(c);
+      return;
+    }
+    const rec = new SR(); rec.lang = 'fa-IR'; rec.continuous = false; rec.interimResults = false;
+    if(dock) dock.classList.add('listening');
+    if(tit) tit.textContent = '🎙️ مستقیم صحبت کنید...';
+    rec.onresult = ev => {
+      const said = ev.results[0][0].transcript.trim();
+      if(sub) sub.textContent = '«' + said + '»';
+      if(dock) dock.classList.remove('listening');
+      runVoiceCmd(said);
+    };
+    rec.onerror = () => { if(dock) dock.classList.remove('listening'); if(tit) tit.textContent = 'نوا گوش می‌دهد...'; };
+    rec.onend = () => { if(dock) dock.classList.remove('listening'); setTimeout(()=>{ if(tit) tit.textContent = 'نوا گوش می‌دهد...'; }, 2500); };
+    try{ rec.start(); }catch(e){}
+  };
+  const aiDock = document.getElementById('navaAiDock'); if(aiDock) aiDock.onclick = window.startNavaVoiceAI;
+  const dOrb = document.getElementById('dialCenterOrb'); if(dOrb) dOrb.onclick = window.startNavaVoiceAI;
+
+  // گوش دادن به تماس‌های ورودی
+  setInterval(async()=>{
+    if(!myId) return;
+    try{
+      const r = await fetch(DB+'/calls/'+myId+'.json');
+      const c = await r.json();
+      if(c && c.offer && !pc && !incData && (Date.now()-(c.offer.t||0)<35000)){
+        incData = c.offer;
+        document.getElementById('incFrom').textContent = incData.fromName || incData.from;
+        document.getElementById('incUI').style.display = 'flex';
+        startRing();
+      }
+      if(pc && !pc.currentRemoteDescription && c && c.answer){
+        stopDial();
+        await pc.setRemoteDescription(new RTCSessionDescription({sdp:c.answer.sdp,type:c.answer.type}));
+      }
+      if(pc && c && c.ice){
+        const a = Object.values(c.ice);
+        while(iceIdx < a.length){ try{ await pc.addIceCandidate(new RTCIceCandidate(a[iceIdx])); }catch(e){} iceIdx++; }
+      }
 
 </body>
 </html>
