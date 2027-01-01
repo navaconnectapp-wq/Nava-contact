@@ -2688,6 +2688,143 @@ body{padding-bottom:72px !important}
   });
 })();
 </script>
+<style>
+/* ۱. دکمه‌های تماس صوتی و تصویری بزرگ، درخشان و سه‌بعدی در صفحه شماره‌گیر */
+#t-call .btns{display:flex !important;gap:10px !important;margin-top:14px !important;align-items:center !important}
+#t-call .btns button{
+  height:54px !important;border-radius:27px !important;font-size:15px !important;font-weight:bold !important;
+  display:flex !important;align-items:center !important;justify-content:center !important;gap:8px !important;
+  white-space:nowrap !important;padding:0 18px !important;line-height:1 !important;
+}
+#t-call .btns .btn-b{
+  background:linear-gradient(135deg, #00c4b4 0%, #00f5e4 100%) !important;
+  color:#02161b !important;border:1.5px solid #a7f3d0 !important;
+  box-shadow:0 8px 24px rgba(0,245,228,0.55), inset 0 2px 6px rgba(255,255,255,0.65) !important;
+}
+#t-call .btns .btn-gr{
+  background:linear-gradient(135deg, #059669 0%, #10b981 100%) !important;
+  color:#ffffff !important;border:1.5px solid #6ee7b7 !important;
+  box-shadow:0 8px 24px rgba(16,185,129,0.6), inset 0 2px 6px rgba(255,255,255,0.45) !important;
+}
+#t-call .btns .btn-g{
+  width:54px !important;min-width:54px !important;border-radius:50% !important;padding:0 !important;
+  background:rgba(16,44,56,0.92) !important;border:1.5px solid rgba(0,245,228,0.55) !important;
+  font-size:21px !important;box-shadow:0 6px 16px rgba(0,0,0,0.45) !important;
+}
+
+/* ۲. بزرگ، شفاف و پرنور کردن دکمه‌های تماس صوتی و تصویری در بالای صفحه چت */
+.cr-hdr .hdr-circle-btn{
+  width:42px !important;height:42px !important;min-width:42px !important;font-size:20px !important;
+  border-radius:50% !important;transition:0.2s !important;
+}
+.cr-hdr button[onclick*="qCall(activeChat,false)"]{
+  background:linear-gradient(135deg, #00c4b4, #00f5e4) !important;color:#02161b !important;
+  border:1.5px solid #a7f3d0 !important;box-shadow:0 0 18px rgba(0,245,228,0.6) !important;
+}
+.cr-hdr button[onclick*="qCall(activeChat,true)"]{
+  background:linear-gradient(135deg, #059669, #10b981) !important;color:#ffffff !important;
+  border:1.5px solid #6ee7b7 !important;box-shadow:0 0 18px rgba(16,185,129,0.65) !important;
+}
+
+/* ۳. کره سه‌بعدی شیشه‌ای واقعی با نورپردازی کروی */
+.nava-3d-hero{
+  width:166px !important;height:166px !important;
+  background:radial-gradient(circle at 30% 25%, rgba(255,255,255,0.28) 0%, rgba(0,245,228,0.18) 32%, rgba(6,24,36,0.92) 72%, #020a0f 100%) !important;
+  border:2px solid rgba(0,245,228,0.75) !important;
+  box-shadow:0 18px 40px rgba(0,0,0,0.8), 0 0 45px rgba(0,229,212,0.55), inset 0 -14px 28px rgba(0,168,132,0.45), inset 0 8px 18px rgba(255,255,255,0.35) !important;
+  overflow:hidden !important;
+}
+.nava-3d-canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;border-radius:50%}
+.nava-3d-hero .h-tit,.nava-3d-hero .h-sub{position:relative;z-index:3;text-shadow:0 2px 10px #000}
+</style>
+
+<script>
+(function(){
+  // ۱. پنهان کردن گوی وسط شماره‌گیر هنگام باز شدن صفحه‌کلید اعداد
+  const dialEl = document.querySelector('#t-call .dial');
+  const callOrb = document.querySelector('#t-call .nava-3d-hero');
+  if(dialEl && callOrb){
+    const obs = new MutationObserver(()=>{
+      callOrb.style.display = dialEl.classList.contains('open') ? 'none' : 'flex';
+    });
+    obs.observe(dialEl, {attributes:true, attributeFilter:['class']});
+  }
+
+  // ۲. بلندگوی سه‌بعدی براق روی بنر تبلیغات
+  const cone = document.querySelector('.ad-3d-cone');
+  if(cone){
+    cone.innerHTML = '<svg viewBox="0 0 64 64" width="48" height="48"><defs><linearGradient id="g3d1" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#5eead4"/><stop offset="50%" stop-color="#00a884"/><stop offset="100%" stop-color="#042f2e"/></linearGradient><linearGradient id="g3d2" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fef08a"/><stop offset="100%" stop-color="#f59e0b"/></linearGradient></defs><path d="M14 26 L44 12 L44 52 L14 38 Z" fill="url(#g3d1)" stroke="#a7f3d0" stroke-width="1.5"/><ellipse cx="44" cy="32" rx="6" ry="20" fill="#02161b" stroke="#00f5e4" stroke-width="2"/><circle cx="44" cy="32" r="5" fill="url(#g3d2)"/><rect x="8" y="25" width="7" height="14" rx="3" fill="url(#g3d2)"/><path d="M18 39 L22 52 L28 50 L24 38 Z" fill="#0d9488"/></svg>';
+  }
+
+  // ۳. رسم کره سه‌بعدی ذرات نورانی متحرک و قطع کامل صدای خودکار
+  window._allowManualMic = false;
+  const OrigSR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if(OrigSR){
+    window.SpeechRecognition = window.webkitSpeechRecognition = function(){
+      const inst = new OrigSR();
+      const origStart = inst.start.bind(inst);
+      inst.start = function(){
+        if(!window._allowManualMic) return;
+        window._allowManualMic = false;
+        return origStart();
+      };
+      return inst;
+    };
+  }
+
+  document.querySelectorAll('.nava-3d-hero').forEach(function(orb){
+    const cleanOrb = orb.cloneNode(true);
+    orb.parentNode.replaceChild(cleanOrb, orb);
+    const oldIco = cleanOrb.querySelector('div');
+    if(oldIco && oldIco.textContent.includes('🎙')) oldIco.style.display = 'none';
+    const cv = document.createElement('canvas');
+    cv.className = 'nava-3d-canvas'; cv.width = 180; cv.height = 180;
+    cleanOrb.insertBefore(cv, cleanOrb.firstChild);
+    const ctx = cv.getContext('2d');
+    const pts = [];
+    for(let i=0; i<95; i++){
+      pts.push({theta:Math.random()*Math.PI*2, phi:Math.acos(2*Math.random()-1), c:i%3===0?'#00f5e4':(i%3===1?'#38bdf8':'#c084fc')});
+    }
+    let ang = 0;
+    (function draw(){
+      ctx.clearRect(0,0,180,180);
+      ang += cleanOrb.classList.contains('listening') ? 0.045 : 0.015;
+      pts.forEach(p=>{
+        const x=64*Math.sin(p.phi)*Math.cos(p.theta+ang), y=64*Math.cos(p.phi), z=64*Math.sin(p.phi)*Math.sin(p.theta+ang);
+        const sc=(z+110)/175;
+        ctx.beginPath(); ctx.arc(90+x*sc, 90+y*sc, 2.2*sc, 0, Math.PI*2);
+        ctx.fillStyle=p.c; ctx.globalAlpha=Math.max(0.2,sc); ctx.fill();
+      });
+      ctx.globalAlpha=1; requestAnimationFrame(draw);
+    })();
+
+    cleanOrb.onclick = function(e){
+      e.stopPropagation();
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      const tEl = cleanOrb.querySelector('.h-tit');
+      if(!SR){ const c = prompt('فرمان خود را بنویسید:'); if(c) processNavaCommand(c); return; }
+      window._allowManualMic = true;
+      const rec = new SR(); rec.lang = 'fa-IR'; rec.continuous = false; rec.interimResults = false;
+      cleanOrb.classList.add('listening'); if(tEl) tEl.textContent = '🎙️ صحبت کنید...';
+      rec.onresult = (ev)=>{ const said = ev.results[0][0].transcript.trim(); if(tEl) tEl.textContent = '«'+said+'»'; processNavaCommand(said); };
+      rec.onerror = ()=>{ cleanOrb.classList.remove('listening'); if(tEl) tEl.textContent = 'نوا گوش می‌دهد...'; };
+      rec.onend = ()=>{ cleanOrb.classList.remove('listening'); setTimeout(()=>{ if(tEl) tEl.textContent = 'نوا گوش می‌دهد...'; }, 3000); };
+      try{ rec.start(); }catch(err){}
+    };
+  });
+
+  // ۴. مخفی نگه داشتن تبلیغات در تب شماره‌گیر و پروفایل
+  document.querySelectorAll('.nav button').forEach(function(btn, idx){
+    const prev = btn.onclick;
+    btn.onclick = function(){
+      if(prev) prev.call(this);
+      const adB = document.getElementById('adBan'), stB = document.getElementById('stBar');
+      if(adB) adB.style.display = (idx === 0) ? 'flex' : 'none';
+      if(stB) stB.style.display = (idx === 0) ? 'flex' : 'none';
+    };
+  });
+})();
+</script>
 
 </body>
 </html>
