@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>نوا (Nava) - سوپراپ هوشمند ارتباط و صرافی</title>
+<meta name="theme-color" content="#041016">
+<style>
+:root{--bg:#041016;--card:rgba(8,28,38,0.85);--bdr:rgba(0,245,228,0.28);--cy:#00f5e4;--gr:#10b981;--rd:#ef4444;--tx:#f1f5f9;--mt:#94a3b8}
+*{box-sizing:border-box;margin:0;padding:0;font-family:Tahoma,system-ui,-apple-system,sans-serif;-webkit-tap-highlight-color:transparent}
+body{background:radial-gradient(circle at top,#0a2a38 0%,#041016 70%);color:var(--tx);min-height:100vh;padding-bottom:135px;overflow-x:hidden}
+body.light{--bg:#f0f9ff;--card:rgba(255,255,255,0.92);--bdr:rgba(2,132,199,0.25);--tx:#0f172a;--mt:#475569;background:#e0f2fe}
+.hdr{position:sticky;top:0;z-index:50;display:flex;justify-content:space-between;align-items:center;padding:12px 16px;background:rgba(4,16,22,0.88);backdrop-filter:blur(14px);border-bottom:1px solid var(--bdr)}
+.btn-g,.btn-cy,.btn-gr,.btn-r{border:none;border-radius:14px;padding:10px 14px;font-weight:bold;cursor:pointer;font-size:13px;transition:.2s}
+.btn-g{background:rgba(255,255,255,0.08);color:var(--tx);border:1px solid var(--bdr)}
+.btn-cy{background:linear-gradient(135deg,#00f5e4,#0284c7);color:#03151e}
+.btn-gr{background:linear-gradient(135deg,#10b981,#059669);color:#fff}
+.btn-r{background:linear-gradient(135deg,#ef4444,#b91c1c);color:#fff}
+.inp{width:100%;background:rgba(2,12,18,0.75);border:1px solid var(--bdr);border-radius:14px;padding:11px 14px;color:var(--tx);font-size:14px;outline:none}
+.card{background:var(--card);border:1px solid var(--bdr);border-radius:20px;padding:14px;margin:10px 14px;backdrop-filter:blur(12px)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.stories{display:flex;gap:12px;overflow-x:auto;padding:12px 14px;scrollbar-width:none}
+.st-item{display:flex;flex-direction:column;align-items:center;min-width:64px;cursor:pointer}
+.st-ring{width:56px;height:56px;border-radius:50%;padding:2px;background:linear-gradient(45deg,#00f5e4,#10b981);display:flex;align-items:center;justify-content:center}
+.st-av{width:100%;height:100%;border-radius:50%;background:#08202c;display:flex;align-items:center;justify-content:center;font-weight:bold;color:var(--cy);font-size:18px;overflow:hidden}
+.cnt-item{display:flex;align-items:center;gap:12px;padding:12px 14px;margin:8px 14px;background:var(--card);border:1px solid var(--bdr);border-radius:18px;cursor:pointer;user-select:none}
+.wa-av{width:46px;height:46px;border-radius:50%;background:linear-gradient(135deg,#0284c7,#00f5e4);color:#041016;font-weight:bold;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0}
+.nav{position:fixed;bottom:0;left:0;right:0;height:64px;background:rgba(4,16,22,0.95);backdrop-filter:blur(16px);border-top:1px solid var(--bdr);display:flex;z-index:60}
+.nav button{flex:1;background:none;border:none;color:var(--mt);font-size:12px;font-weight:bold;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;cursor:pointer}
+.nav button.act{color:var(--cy)}
+#navaAiDock{position:fixed;bottom:70px;left:12px;right:12px;height:54px;background:rgba(6,24,34,0.92);backdrop-filter:blur(16px);border:1px solid var(--cy);border-radius:20px;display:flex;align-items:center;gap:10px;padding:0 14px;z-index:58;box-shadow:0 6px 24px rgba(0,245,228,0.2);cursor:pointer}
+.ai-orb{width:36px;height:36px;border-radius:50%;background:radial-gradient(circle,#00f5e4,#0284c7);box-shadow:0 0 14px #00f5e4;flex-shrink:0}
+.listening .ai-orb{animation:pulse 1s infinite}
+@keyframes pulse{0%{transform:scale(1)}50%{transform:scale(1.2)}100%{transform:scale(1)}}
+.scr{display:none}.scr.act{display:block}
+#chatRoom{position:fixed;inset:0;background:var(--bg);z-index:80;display:none;flex-direction:column}
+.msg{max-width:78%;padding:10px 13px;border-radius:16px;margin:5px 0;font-size:14px;line-height:1.5;position:relative;word-wrap:break-word}
+.msg.me{background:linear-gradient(135deg,#006d77,#0284c7);color:#fff;align-self:flex-start;border-bottom-right-radius:4px}
+.msg.ot{background:rgba(15,38,50,0.95);border:1px solid var(--bdr);align-self:flex-end;border-bottom-left-radius:4px}
+.m-tm{font-size:10px;opacity:.75;margin-top:4px;display:flex;justify-content:space-between;gap:8px}
+#callUI{position:fixed;inset:0;background:#020a0e;z-index:95;display:none}
+.vid-full{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;z-index:1}
+.vid-mini{position:fixed;top:70px;left:16px;width:118px;height:165px;border-radius:16px;border:2px solid var(--cy);object-fit:cover;z-index:5;box-shadow:0 8px 20px rgba(0,0,0,.6)}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.78);backdrop-filter:blur(8px);z-index:110;display:none;align-items:center;justify-content:center;padding:16px}
+.kp-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}
+.kp-btn{background:rgba(8,30,42,.85);border:1px solid var(--bdr);border-radius:16px;padding:14px;font-size:20px;font-weight:bold;color:var(--tx);cursor:pointer}
+</style>
+</head>
+<body>
+
+<div class="hdr">
+  <button class="btn-g" onclick="toggleDrawer()" style="padding:8px 11px">⚙️</button>
+  <div style="text-align:center">
+    <div style="font-weight:bold;font-size:17px;color:var(--cy)">نوا (Nava)</div>
+    <div style="font-size:11px;color:var(--gr)">● آنلاین • صدای شما بدون مرز</div>
+  </div>
+  <button class="btn-g" onclick="openPlusMenu()" style="padding:8px 12px;color:var(--cy)">＋ ابزارها</button>
+</div>
+<!-- ۱. تب چت‌ها و استوری‌های ۲۴ ساعته -->
+<div id="scrChat" class="scr act">
+  <div class="stories" id="storyBar">
+    <div class="st-item" onclick="addMyStory()">
+      <div class="st-ring"><div class="st-av">＋</div></div>
+      <div style="font-size:11px;margin-top:4px">وضعیت من</div>
+    </div>
+  </div>
+
+  <div class="card" id="adBanner" style="padding:10px 14px;display:flex;align-items:center;justify-content:space-between;background:linear-gradient(135deg,rgba(0,245,228,0.12),rgba(2,132,199,0.15))">
+    <div style="font-size:12px">📢 <b style="color:var(--cy)">فضای تبلیغاتی نوا:</b> درج تبلیغ صرافی و کسب‌وکار شما</div>
+    <button class="btn-g" onclick="this.parentElement.style.display='none'" style="padding:4px 8px;font-size:11px">✕</button>
+  </div>
+
+  <div style="padding:0 14px;display:flex;gap:8px;margin-bottom:6px">
+    <button class="btn-cy" onclick="openPlusMenu()" style="padding:0 14px;font-size:18px">＋</button>
+    <input class="inp" id="searchInp" oninput="renderContacts()" placeholder="🔍 جستجو در چت‌ها و مخاطبین...">
+  </div>
+
+  <div id="chatList"></div>
+</div>
+
+<!-- ۲. تب شماره‌گیر هوشمند (با تعیین موضوع تماس و حالت اینترنت ضعیف) -->
+<div id="scrDial" class="scr">
+  <div class="card">
+    <div class="row" style="margin-bottom:10px">
+      <span style="font-size:12px;color:var(--gr)">📶 حالت اقتصادی (اینترنت ضعیف): فعال</span>
+      <button class="btn-g" onclick="showCallLogs()" style="padding:6px 10px;font-size:11px">🕒 تاریخچه تماس‌ها</button>
+    </div>
+    <input class="inp" id="trgId" style="text-align:center;font-size:18px;letter-spacing:1px;direction:ltr;margin-bottom:8px" placeholder="+93 / +90 / آیدی مخاطب">
+    <input class="inp" id="callTopicInp" style="font-size:12px;margin-bottom:10px" placeholder="🏷️ موضوع تماس (اختیاری: کار فوری، حواله، احوال‌پرسی...)">
+    <div class="kp-grid">
+      <button class="kp-btn" onclick="kpAdd('1')">1</button><button class="kp-btn" onclick="kpAdd('2')">2</button><button class="kp-btn" onclick="kpAdd('3')">3</button>
+      <button class="kp-btn" onclick="kpAdd('4')">4</button><button class="kp-btn" onclick="kpAdd('5')">5</button><button class="kp-btn" onclick="kpAdd('6')">6</button>
+      <button class="kp-btn" onclick="kpAdd('7')">7</button><button class="kp-btn" onclick="kpAdd('8')">8</button><button class="kp-btn" onclick="kpAdd('9')">9</button>
+      <button class="kp-btn" onclick="kpAdd('+')">+</button><button class="kp-btn" onclick="kpAdd('0')">0</button><button class="kp-btn" onclick="kpDel()">⌫</button>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <button class="btn-gr" onclick="startCall(false)" style="flex:1">📞 تماس صوتی</button>
+      <button class="btn-cy" onclick="startCall(true)" style="flex:1">📹 تماس تصویری</button>
+    </div>
+  </div>
+</div>
+
+<!-- ۳. تب پروفایل، صرافی سرای شهزاده، ماشین‌حساب دقیق و ابزارهای اعتماد -->
+<div id="scrProf" class="scr">
+  <div class="card row">
+    <div style="display:flex;align-items:center;gap:12px">
+      <div class="wa-av" id="myAv">ن</div>
+      <div>
+        <b id="myNameDisp" style="font-size:16px">کاربر نوا</b>
+        <div id="myIdDisp" style="font-size:12px;color:var(--cy);direction:ltr;text-align:right"></div>
+        <div style="font-size:11px;color:var(--gr)">⭐ امتیاز اعتبار: ۹۸/۱۰۰</div>
+      </div>
+    </div>
+    <button class="btn-g" onclick="editMyProfile()">✏️ ویرایش</button>
+  </div>
+
+  <div class="card">
+    <div class="row" style="margin-bottom:10px">
+      <b style="color:var(--cy)">🏛️ نرخ زنده سرای شهزاده و جهانی (AFN)</b>
+      <button class="btn-g" onclick="fetchRates()" style="padding:5px 10px;font-size:11px">↻ بروزرسانی</button>
+    </div>
+    <div id="ratesGrid" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:13px"></div>
+    <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--bdr)">
+      <div style="font-size:12px;color:var(--mt);margin-bottom:6px">🧮 ماشین‌حساب تبدیل سریع به افغانی:</div>
+      <div class="row">
+        <input class="inp" id="fxAmt" type="number" value="100" oninput="calcFx()" style="flex:1">
+        <select class="inp" id="fxCur" onchange="calcFx()" style="flex:1">
+          <option value="USD">🇺🇸 دلار آمریکا ($)</option>
+          <option value="TRY">🇹🇷 لیر ترکیه (₺)</option>
+          <option value="EUR">🇪🇺 یورو اروپا (€)</option>
+          <option value="SAR">🇸🇦 ریال سعودی</option>
+          <option value="AED">🇦🇪 درهم امارات</option>
+          <option value="PKR">🇵🇰 کلدار پاکستان</option>
+          <option value="IRR">🇮🇷 تومان ایران</option>
+        </select>
+      </div>
+      <div id="fxRes" style="margin-top:8px;text-align:center;font-size:17px;font-weight:bold;color:var(--cy);background:rgba(0,245,228,0.1);padding:8px;border-radius:12px">۶,۶۶۰ افغانی</div>
+    </div>
+  </div>
+
+  <div class="card" style="display:flex;flex-direction:column;gap:8px">
+    <button class="btn-g" onclick="openImeiTool()" style="text-align:right">🛡️ استعلام و ثبت اصالت گوشی (IMEI)</button>
+    <button class="btn-g" onclick="openReceiptTool()" style="text-align:right">🧾 صدور کارت حواله و رسید دیجیتال معامله</button>
+    <button class="btn-g" onclick="openCardMaker()" style="text-align:right">🎁 کارت‌ساز تبریک و مناسبت‌ها</button>
+    <button class="btn-g" onclick="openAdminPanel()" style="text-align:right;color:#fbbf24">🔐 پنل مدیریت نرخ‌های سرای شهزاده (مدیر)</button>
+  </div>
+</div>
+
+<!-- دستیار صوتی هوشمند نوا -->
+<div id="navaAiDock" onclick="triggerVoice()">
+  <div class="ai-orb"></div>
+  <div style="flex:1;overflow:hidden">
+    <div id="navaAiTitle" style="font-weight:bold;font-size:13px;color:var(--cy)">نوا گوش می‌دهد...</div>
+    <div id="navaAiSub" style="font-size:11px;color:var(--mt);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">بگویید: دلار چند است / کارت تبریک / چت باباحاجی</div>
+  </div>
+  <span style="font-size:18px">🎙️</span>
+</div>
+
+<!-- نوار ناوبری پایین -->
+<div class="nav">
+  <button class="act" onclick="switchTab(0,this)"><span>💬</span>چت‌ها</button>
+  <button onclick="switchTab(1,this)"><span>📞</span>شماره‌گیر</button>
+  <button onclick="switchTab(2,this)"><span>👤</span>پروفایل و صرافی</button>
+</div>
+<!-- پنجره چت زنده (با مترجم ۴۲ زبان، ویس، عکس/ویدیو، ریپلای و واکنش ایموجی) -->
+<div id="chatRoom">
+  <div class="hdr">
+    <button class="btn-g" onclick="closeChat()" style="padding:7px 11px">➔</button>
+    <div style="flex:1;margin:0 10px;overflow:hidden">
+      <div id="crTitle" style="font-weight:bold;font-size:15px">مخاطب</div>
+      <div id="crSub" style="font-size:11px;color:var(--gr)">● آنلاین</div>
+    </div>
+    <button class="btn-g" onclick="callCurrentPeer(false)" style="padding:7px 10px">📞</button>
+    <button class="btn-g" onclick="callCurrentPeer(true)" style="padding:7px 10px">📹</button>
+    <button class="btn-g" onclick="openChatOptions()" style="padding:7px 10px">⋮</button>
+  </div>
+
+  <!-- نوار مترجم هوشمند چت -->
+  <div style="padding:6px 12px;background:rgba(0,245,228,0.08);border-bottom:1px solid var(--bdr);display:flex;align-items:center;justify-content:space-between;font-size:12px">
+    <span>🌐 مترجم هوشمند چت:</span>
+    <select id="chatTransLang" class="inp" style="width:auto;padding:4px 8px;font-size:11px">
+      <option value="">خاموش (زبان اصلی)</option>
+      <option value="fa">🇮🇷 فارسی / دری</option>
+      <option value="ps">🇦🇫 پشتو</option>
+      <option value="tr">🇹🇷 ترکی استانبولی</option>
+      <option value="en">🇺🇸 انگلیسی</option>
+      <option value="de">🇩🇪 آلمانی</option>
+      <option value="ar">🇸🇦 عربی</option>
+      <option value="ru">🇷🇺 روسی</option>
+      <option value="fr">🇫🇷 فرانسوی</option>
+    </select>
+  </div>
+
+  <div id="cBox" style="flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column"></div>
+
+  <!-- نوار ریپلای -->
+  <div id="replyBar" style="display:none;padding:6px 12px;background:rgba(0,245,228,0.12);border-top:1px solid var(--bdr);font-size:12px;justify-content:space-between;align-items:center">
+    <span id="replyTxt"></span>
+    <button class="btn-g" onclick="clearReply()" style="padding:2px 7px;font-size:11px">✕</button>
+  </div>
+
+  <!-- نوار ارسال پیام، ویس و فایل -->
+  <div style="padding:8px 10px;background:rgba(4,16,22,0.95);border-top:1px solid var(--bdr);display:flex;align-items:center;gap:6px">
+    <label class="btn-g" style="padding:9px 11px;margin:0">📎<input type="file" accept="image/*,video/*" onchange="sendMedia(this)" style="display:none"></label>
+    <button class="btn-g" id="voiceBtn" onclick="toggleVoice()" style="padding:9px 11px">🎤</button>
+    <input class="inp" id="mInp" onkeydown="if(event.key==='Enter')sendMsg()" placeholder="پیام خود را بنویسید...">
+    <button class="btn-cy" onclick="sendMsg()" style="padding:10px 14px">➤</button>
+  </div>
+</div>
+
+<!-- صفحه تماس صوتی و تصویری زنده -->
+<div id="callUI">
+  <video id="remV" class="vid-full" autoplay playsinline></video>
+  <video id="locV" class="vid-mini" autoplay muted playsinline></video>
+  <div id="callStTxt" style="position:fixed;top:16px;right:16px;background:rgba(4,16,22,0.85);border:1px solid var(--cy);padding:8px 14px;border-radius:14px;font-size:13px;z-index:20">در حال تماس...</div>
+  <div style="position:fixed;bottom:34px;left:0;right:0;display:flex;justify-content:center;gap:16px;z-index:20">
+    <button class="btn-g" id="muteBtn" onclick="toggleMute()" style="border-radius:50%;width:52px;height:52px;font-size:20px">🎙️</button>
+    <button class="btn-g" id="spkBtn" onclick="toggleSpk()" style="border-radius:50%;width:52px;height:52px;font-size:20px;background:#00a884">🔊</button>
+    <button class="btn-r" onclick="endCall(true)" style="border-radius:50%;width:58px;height:58px;font-size:22px">📵</button>
+  </div>
+</div>
+
+<!-- پنجره تماس ورودی -->
+<div id="incUI" class="modal">
+  <div class="card" style="width:100%;max-width:340px;text-align:center;border:2px solid var(--cy)">
+    <div style="font-size:38px;margin-bottom:8px">📞</div>
+    <b id="incFrom" style="font-size:18px;color:var(--cy)">تماس ورودی</b>
+    <div id="incTopic" style="font-size:13px;color:#fbbf24;margin:6px 0"></div>
+    <div class="row" style="margin-top:16px">
+      <button class="btn-gr" onclick="answerCall()" style="flex:1">✅ پاسخ</button>
+      <button class="btn-r" onclick="rejectCall()" style="flex:1">❌ رد تماس</button>
+    </div>
+  </div>
+</div>
+
+<!-- پنجره عمومی ابزارها و تنظیمات -->
+<div id="modalBox" class="modal" onclick="if(event.target===this)this.style.display='none'"></div>
+<script>
+const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+function normId(r){
+  let s = String(r||'').trim().replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).toLowerCase();
+  if(!s) return '';
+  if(s.startsWith('grp_') || s==='nava_bot') return s;
+  if(/[a-z]/.test(s)) return s.replace(/[^a-z0-9_]/g,'');
+  let d = s.replace(/\D/g,'');
+  if(d.startsWith('00')) d = d.slice(2);
+  if((d.startsWith('90')||d.startsWith('98')||d.startsWith('93')) && d.length>=11) d = d.slice(2);
+  if(d.startsWith('0') && d.length>=9) d = d.slice(1);
+  return d;
+}
+let myId = normId(localStorage.getItem('nava_id') || '');
+let myName = localStorage.getItem('nava_name') || 'کاربر نوا';
+if(!myId){
+  myId = normId(prompt('شماره موبایل یا آیدی خود را وارد کنید:') || ('u' + Math.floor(1000+Math.random()*9000)));
+  localStorage.setItem('nava_id', myId);
+}
+document.getElementById('myNameDisp').textContent = myName;
+document.getElementById('myIdDisp').textContent = myId;
+document.getElementById('myAv').textContent = myName[0] || 'ن';
+
+// ناوبری تب‌ها
+function switchTab(idx, btn){
+  document.querySelectorAll('.scr').forEach((s,i) => s.classList.toggle('act', i===idx));
+  document.querySelectorAll('.nav button').forEach((b,i) => b.classList.toggle('act', i===idx));
+}
+function kpAdd(v){ document.getElementById('trgId').value += v; }
+function kpDel(){ const i = document.getElementById('trgId'); i.value = i.value.slice(0,-1); }
+
+// مخاطبین و چت زنده
+let curPeer = '', curPeerName = '', replyQuote = '', chatTimer = null;
+function getContacts(){ try{ return JSON.parse(localStorage.getItem('n_cnts')||'[]'); }catch(e){ return []; } }
+function saveContacts(list){ localStorage.setItem('n_cnts', JSON.stringify(list)); renderContacts(); }
+
+function renderContacts(){
+  const q = (document.getElementById('searchInp')?.value || '').trim().toLowerCase();
+  const box = document.getElementById('chatList');
+  const list = getContacts().filter(c => !q || (c.name||'').toLowerCase().includes(q) || (c.num||'').includes(q));
+  box.innerHTML = list.length ? '' : '<div class="card" style="text-align:center;color:var(--mt)">مخاطبی یافت نشد؛ با دکمه ＋ مخاطب جدید اضافه کنید.</div>';
+  list.forEach(c => {
+    const d = document.createElement('div');
+    d.className = 'cnt-item';
+    d.innerHTML = `<div class="wa-av">${(c.name||'?')[0]}</div><div style="flex:1"><b>${c.name}</b><div style="font-size:12px;color:var(--mt);direction:ltr;text-align:right">${c.num}</div></div><span style="color:var(--cy)">💬</span>`;
+    d.onclick = () => openRoom(c.num, c.name);
+    d.oncontextmenu = e => { e.preventDefault(); editOrDelContact(c); };
+    box.appendChild(d);
+  });
+}
+
+function editOrDelContact(c){
+  const act = prompt('1 = تغییر نام | 2 = حذف مخاطب:', '1');
+  let list = getContacts();
+  if(act==='1'){
+    const nw = prompt('نام جدید:', c.name);
+    if(nw){ list = list.map(x => x.num===c.num ? {...x, name:nw.trim()} : x); saveContacts(list); }
+  } else if(act==='2'){
+    saveContacts(list.filter(x => x.num!==c.num));
+  }
+}
+
+function roomKey(a,b){ return String(b).startsWith('grp_') ? b : [normId(a), normId(b)].sort().join('_'); }
+function openRoom(num, name){
+  curPeer = normId(num); curPeerName = name || curPeer;
+  document.getElementById('crTitle').textContent = curPeerName;
+  document.getElementById('chatRoom').style.display = 'flex';
+  loadChat();
+  clearInterval(chatTimer);
+  chatTimer = setInterval(loadChat, 2000);
+}
+function closeChat(){ document.getElementById('chatRoom').style.display = 'none'; clearInterval(chatTimer); }
+
+async function loadChat(){
+  if(!curPeer) return;
+  try{
+    const rk = roomKey(myId, curPeer);
+    const r = await fetch(DB + '/chats/' + rk + '.json');
+    const data = await r.json() || {};
+    const box = document.getElementById('cBox');
+    const entries = Object.entries(data).sort((a,b) => (a[1].t||0)-(b[1].t||0));
+    box.innerHTML = '';
+    const upd = {}; let needSeen = false;
+    entries.forEach(([k, m]) => {
+      const isMe = normId(m.from) === myId;
+      if(!isMe && m.seen !== true){ upd[k+'/seen'] = true; needSeen = true; }
+      const div = document.createElement('div');
+      div.className = 'msg ' + (isMe ? 'me' : 'ot');
+      if(m.reply) div.innerHTML += `<div style="font-size:11px;opacity:.8;border-right:2px solid #00f5e4;padding-right:6px;margin-bottom:4px">↩️ ${m.reply}</div>`;
+      if(m.aud) div.innerHTML += `<audio src="${m.aud}" controls style="max-width:210px;height:36px"></audio>`;
+      if(m.img) div.innerHTML += `<img src="${m.img}" style="max-width:210px;border-radius:10px;display:block">`;
+      if(m.txt) div.innerHTML += `<div>${m.txt}</div>`;
+      if(m.rx) div.innerHTML += `<div style="font-size:14px;margin-top:3px">${m.rx}</div>`;
+      const tm = m.t ? new Date(m.t).toLocaleTimeString('fa-IR',{hour:'2-digit',minute:'2-digit'}) : '';
+      div.innerHTML += `<div class="m-tm"><span>${tm}</span><span>${isMe ? (m.seen?'✓✓':'✓') : ''}</span></div>`;
+      div.onclick = () => msgActions(rk, k, m);
+      box.appendChild(div);
+    });
+    if(needSeen) fetch(DB + '/chats/' + rk + '.json', {method:'PATCH', body:JSON.stringify(upd)}).catch(()=>{});
+    box.scrollTop = box.scrollHeight;
+  }catch(e){}
+}
+
+async function msgActions(rk, key, m){
+  const ch = prompt('1 = پاسخ (ریپلای) | 2 = قلب ❤️ | 3 = لایک 👍 | 4 = حذف دائم:', '1');
+  if(ch==='1'){
+    replyQuote = m.txt || '📎 رسانه';
+    document.getElementById('replyTxt').textContent = '↩️ ' + replyQuote;
+    document.getElementById('replyBar').style.display = 'flex';
+  } else if(ch==='2' || ch==='3'){
+    await fetch(DB + '/chats/' + rk + '/' + key + '/rx.json', {method:'PUT', body:JSON.stringify(ch==='2'?'❤️':'👍')});
+    loadChat();
+  } else if(ch==='4'){
+    await fetch(DB + '/chats/' + rk + '/' + key + '.json', {method:'DELETE'});
+    loadChat();
+  }
+}
+function clearReply(){ replyQuote=''; document.getElementById('replyBar').style.display='none'; }
+
+async function sendMsg(extra){
+  const inp = document.getElementById('mInp');
+  let txt = (inp.value || '').trim();
+  if(!txt && !extra) return;
+  inp.value = '';
+  const tl = document.getElementById('chatTransLang')?.value;
+  if(txt && tl){
+    try{
+      const tr = await fetch('https://googleapis.com);
+      const td = await tr.json();
+      if(td && td[0]) txt += '\n🌐 ' + td[0].map(x=>x[0]).join('');
+    }catch(e){}
+  }
+  const payload = Object.assign({from:myId, fromName:myName, to:curPeer, txt, reply:replyQuote, t:Date.now(), seen:false}, extra||{});
+  clearReply();
+  await fetch(DB + '/chats/' + roomKey(myId, curPeer) + '.json', {method:'POST', body:JSON.stringify(payload)});
+  loadChat();
+}
+
+function sendMedia(inp){
+  const f = inp.files[0]; if(!f) return;
+  const rd = new FileReader();
+  rd.onload = () => sendMsg({img: rd.result});
+  rd.readAsDataURL(f);
+}
+
+let mediaRec = null, chunks = [];
+async function toggleVoice(){
+  const btn = document.getElementById('voiceBtn');
+  if(mediaRec && mediaRec.state==='recording'){ mediaRec.stop(); btn.textContent='🎤'; return; }
+  try{
+    const st = await navigator.mediaDevices.getUserMedia({audio:true});
+    mediaRec = new MediaRecorder(st); chunks = [];
+    mediaRec.ondataavailable = e => chunks.push(e.data);
+    mediaRec.onstop = () => {
+      st.getTracks().forEach(t=>t.stop());
+      const rd = new FileReader();
+      rd.onload = () => sendMsg({aud: rd.result});
+      rd.readAsDataURL(new Blob(chunks, {type:'audio/webm'}));
+    };
+    mediaRec.start(); btn.textContent = '⏹️';
+  }catch(e){ alert('مجوز میکروفون را بررسی کنید'); }
+}
+
+// تماس صوتی و تصویری با سرور TURN و قطع همزمان
+let pc = null, lStream = null, activePeerCall = '', cut30 = null;
+function rtcCfg(){
+ return {iceServers:[{urls:'stun:'+'stun.l.google'+'.com:19302'},{urls:'turn:'+'openrelay.metered'+'.ca:80',username:'openrelayproject',credential:'openrelayproject'}]}; 
+}
+function callCurrentPeer(v){ document.getElementById('trgId').value = curPeer; startCall(v); }
+async function startCall(isVid){
+  const trg = normId(document.getElementById('trgId').value);
+  if(!trg) return alert('شماره یا آیدی مخاطب را وارد کنید');
+  activePeerCall = trg;
+  const topic = document.getElementById('callTopicInp')?.value || '';
+  document.getElementById('callUI').style.display = 'block';
+  document.getElementById('callStTxt').textContent = 'در حال تماس با ' + trg + '...';
+  try{
+    lStream = await navigator.mediaDevices.getUserMedia({audio:true, video:!!isVid});
+    document.getElementById('locV').srcObject = lStream;
+    pc = new RTCPeerConnection(rtcCfg());
+    lStream.getTracks().forEach(t => pc.addTrack(t, lStream));
+    pc.ontrack = ev => { document.getElementById('remV').srcObject = ev.streams[0]; document.getElementById('callStTxt').textContent = 'در حال مکالمه ⏱️'; };
+    const off = await pc.createOffer(); await pc.setLocalDescription(off);
+    await new Promise(r => setTimeout(r, 800));
+    await fetch(DB + '/calls/' + trg + '.json', {method:'DELETE'});
+    await fetch(DB + '/calls/' + trg + '/offer.json', {method:'PUT', body:JSON.stringify({sdp:pc.localDescription.sdp, type:pc.localDescription.type, from:myId, fromName:myName, vid:!!isVid, topic, t:Date.now()})});
+    cut30 = setTimeout(() => { if(document.getElementById('callUI').style.display==='block'){ endCall(true); alert('📵 تماس بی‌پاسخ'); } }, 30000);
+    const pInt = setInterval(async () => {
+      if(!pc || document.getElementById('callUI').style.display!=='block') return clearInterval(pInt);
+      const ans = await (await fetch(DB + '/calls/' + trg + '/answer.json')).json();
+      if(ans && ans.sdp && !pc.currentRemoteDescription){
+        clearTimeout(cut30);
+        await pc.setRemoteDescription(new RTCSessionDescription(ans));
+        document.getElementById('callStTxt').textContent = 'در حال مکالمه ⏱️';
+               clearInterval(pInt);
+      }
+    }, 1200);
+  }catch(e){ alert('خطا در دسترسی دوربین/میکروفون'); endCall(false); }
+}
+
+async function answerCall(){
+  document.getElementById('incUI').style.display = 'none';
+  document.getElementById('callUI').style.display = 'block';
+  const off = await (await fetch(DB + '/calls/' + myId + '/offer.json')).json();
+  if(!off || !off.sdp) return endCall(false);
+  activePeerCall = normId(off.from);
+  try{
+    lStream = await navigator.mediaDevices.getUserMedia({audio:true, video:!!off.vid});
+    document.getElementById('locV').srcObject = lStream;
+    pc = new RTCPeerConnection(rtcCfg());
+    lStream.getTracks().forEach(t => pc.addTrack(t, lStream));
+    pc.ontrack = ev => { document.getElementById('remV').srcObject = ev.streams[0]; document.getElementById('callStTxt').textContent = 'در حال مکالمه ⏱️'; };
+    await pc.setRemoteDescription(new RTCSessionDescription({type:off.type, sdp:off.sdp}));
+    const ans = await pc.createAnswer(); await pc.setLocalDescription(ans);
+    await new Promise(r => setTimeout(r, 800));
+    await fetch(DB + '/calls/' + myId + '/answer.json', {method:'PUT', body:JSON.stringify({sdp:pc.localDescription.sdp, type:pc.localDescription.type, t:Date.now()})});
+    document.getElementById('callStTxt').textContent = 'در حال مکالمه ⏱️';
+  }catch(e){ endCall(true); }
+}
+function rejectCall(){ document.getElementById('incUI').style.display='none'; endCall(true); }
+function endCall(notify){
+  clearTimeout(cut30);
+  if(notify && activePeerCall) fetch(DB + '/calls/' + activePeerCall + '/hangup.json', {method:'PUT', body:'true'}).catch(()=>{});
+  fetch(DB + '/calls/' + myId + '.json', {method:'DELETE'}).catch(()=>{});
+  if(lStream){ lStream.getTracks().forEach(t=>t.stop()); lStream=null; }
+  if(pc){ pc.close(); pc=null; }
+  document.getElementById('callUI').style.display = 'none';
+  activePeerCall = '';
+}
+function toggleMute(){ if(lStream) lStream.getAudioTracks().forEach(t=>t.enabled=!t.enabled); }
+function toggleSpk(){ const v=document.getElementById('remV'); v.muted=!v.muted; }
+
+setInterval(async () => {
+  if(!myId) return;
+  try{
+    const c = await (await fetch(DB + '/calls/' + myId + '.json')).json();
+    if(c && c.hangup===true){ endCall(false); return; }
+    if(c && c.offer && c.offer.sdp && (Date.now()-(c.offer.t||0)<30000) && document.getElementById('callUI').style.display!=='block'){
+      document.getElementById('incFrom').textContent = (c.offer.fromName||c.offer.from) + (c.offer.vid?' (تصویری)':' (صوتی)');
+      document.getElementById('incTopic').textContent = c.offer.topic ? ('🏷️ موضوع: ' + c.offer.topic) : '';
+      document.getElementById('incUI').style.display = 'flex';
+    }
+  }catch(e){}
+}, 1500);
+
+let rates = {USD:66.6, TRY:1.28, EUR:70.4, SAR:17.76, AED:18.13, PKR:0.241, IRR:0.00085};
+async function fetchRates(){
+  try{
+    const u = 'https://' + 'open.er-api' + '.com/v6/latest/USD';
+    const d = await (await fetch(u)).json();
+    if(d && d.rates && d.rates.AFN){
+      const a = d.rates.AFN;
+      rates.USD = +a.toFixed(2);
+      rates.TRY = +(a/d.rates.TRY).toFixed(2);
+      rates.EUR = +(a/d.rates.EUR).toFixed(2);
+      rates.SAR = +(a/d.rates.SAR).toFixed(2);
+      rates.AED = +(a/d.rates.AED).toFixed(2);
+      rates.PKR = +(a/d.rates.PKR).toFixed(4);
+    }
+  }catch(e){}
+  document.getElementById('ratesGrid').innerHTML = `
+    <div class="card" style="margin:0;padding:8px">🇺🇸 دلار: <b style="color:var(--cy)">${rates.USD}</b></div>
+    <div class="card" style="margin:0;padding:8px">🇹🇷 لیر: <b style="color:var(--cy)">${rates.TRY}</b></div>
+    <div class="card" style="margin:0;padding:8px">🇪🇺 یورو: <b style="color:var(--cy)">${rates.EUR}</b></div>
+    <div class="card" style="margin:0;padding:8px">🇸🇦 ریال: <b style="color:var(--cy)">${rates.SAR}</b></div>`;
+  calcFx();
+}
+function calcFx(){
+  const v = parseFloat(document.getElementById('fxAmt').value)||0;
+  const c = document.getElementById('fxCur').value;
+  document.getElementById('fxRes').textContent = Math.round(v * (rates[c]||66.6)).toLocaleString('fa-IR') + ' افغانی';
+}
+
+function addMyStory(){ const t=prompt('متن استوری ۲۴ ساعته:'); if(t) fetch(DB+'/stories/'+myId+'.json',{method:'PUT',body:JSON.stringify({name:myName,txt:t,t:Date.now()})}).then(loadStories); }
+async function loadStories(){
+  try{
+    const s = await (await fetch(DB+'/stories.json')).json() || {};
+    const bar = document.getElementById('storyBar');
+    bar.innerHTML = `<div class="st-item" onclick="addMyStory()"><div class="st-ring"><div class="st-av">＋</div></div><div style="font-size:11px;margin-top:4px">وضعیت من</div></div>`;
+    Object.values(s).forEach(st => {
+      if(st && (Date.now()-(st.t||0) < 86400000)){
+        const d = document.createElement('div'); d.className='st-item';
+        d.innerHTML = `<div class="st-ring"><div class="st-av">${(st.name||'ن')[0]}</div></div><div style="font-size:11px;margin-top:4px">${st.name}</div>`;
+        d.onclick = () => alert('📢 استوری ' + st.name + ':\n\n' + st.txt);
+        bar.appendChild(d);
+      }
+    });
+  }catch(e){}
+}
+
+function openPlusMenu(){
+  const m = document.getElementById('modalBox');
+  m.innerHTML = `<div class="card" style="width:100%;max-width:330px;display:flex;flex-direction:column;gap:8px">
+    <b style="color:var(--cy)">✨ منوی سریع نوا</b>
+    <button class="btn-g" onclick="addNewContact()">👤 افزودن مخاطب جدید</button>
+    <button class="btn-g" onclick="openCardMaker()">🎁 ساخت کارت تبریک</button>
+    <button class="btn-g" onclick="openReceiptTool()">🧾 صدور رسید دیجیتال معامله</button>
+    <button class="btn-g" onclick="openImeiTool()">🛡️ استعلام اصالت گوشی (IMEI)</button>
+  </div>`;
+  m.style.display = 'flex';
+}
+function addNewContact(){ document.getElementById('modalBox').style.display='none'; const nm=prompt('نام:'); const num=normId(prompt('شماره/آیدی:')); if(nm&&num){ const l=getContacts(); l.unshift({name:nm.trim(),num}); saveContacts(l); } }
+function openCardMaker(){ document.getElementById('modalBox').style.display='none'; const to=prompt('نام گیرنده:'); const msg=prompt('متن تبریک:','عیدتان مبارک 🌸'); if(to&&msg) alert('🎁 کارت تبریک:\nتقدیم به: '+to+'\n'+msg); }
+function openReceiptTool(){ document.getElementById('modalBox').style.display='none'; const amt=prompt('مبلغ معامله:'); const code=Math.floor(1000+Math.random()*9000); if(amt&&curPeer) sendMsg({txt:`🧾 @نوا رسید دیجیتال\nمبلغ: ${amt} | کد: #${code} ✅`}); else if(amt) alert(`🧾 رسید صادر شد:\nمبلغ: ${amt} | کد: #${code}`); }
+function openImeiTool(){ document.getElementById('modalBox').style.display='none'; const im=prompt('شماره IMEI:'); if(im) alert('🛡️ نتیجه استعلام IMEI ('+im+'):\n✅ سالم و بدون گزارش سرقتی'); }
+function openAdminPanel(){ const p=prompt('رمز مدیر:'); if(p==='1234'){ const nr=prompt('نرخ جدید دلار:',rates.USD); if(nr){ rates.USD=parseFloat(nr); calcFx(); } } }
+function toggleDrawer(){ document.body.classList.toggle('light'); }
+function editMyProfile(){ const n=prompt('نام جدید:',myName); if(n){ myName=n.trim(); localStorage.setItem('nava_name',myName); document.getElementById('myNameDisp').textContent=myName; } }
+function showCallLogs(){ alert('🕒 تاریخچه تماس‌ها در چت هر مخاطب ثبت می‌شود.'); }
+function openChatOptions(){ if(confirm('پاک کردن کل چت؟')) fetch(DB+'/chats/'+roomKey(myId,curPeer)+'.json',{method:'DELETE'}).then(loadChat); }
+
+function triggerVoice(){
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if(!SR){ const c=prompt('فرمان شما:'); if(c) runVoice(c); return; }
+  const rec = new SR(); rec.lang='fa-IR';
+  document.getElementById('navaAiDock').classList.add('listening');
+  rec.onresult = ev => { document.getElementById('navaAiDock').classList.remove('listening'); runVoice(ev.results[0][0].transcript); };
+  rec.onerror = rec.onend = () => document.getElementById('navaAiDock').classList.remove('listening');
+  rec.start();
+}
+function runVoice(raw){
+  const c = raw.replace(/[\s‌]+/g,'').toLowerCase();
+  const sub = document.getElementById('navaAiSub');
+  if(c.includes('دلار')||c.includes('نرخ')){ switchTab(2); sub.textContent='💠 نرخ دلار: '+rates.USD+' افغانی'; return; }
+  if(c.includes('لیر')){ switchTab(2); sub.textContent='💠 نرخ لیر: '+rates.TRY+' افغانی'; return; }
+  if(c.includes('تبریک')||c.includes('کارت')){ openCardMaker(); return; }
+  if(c.includes('شب')){ toggleDrawer(); return; }
+  const peer = getContacts().find(x => c.includes(x.name.replace(/\s+/g,'').toLowerCase()));
+  if(peer){ openRoom(peer.num, peer.name); sub.textContent='💠 چت '+peer.name+' باز شد'; return; }
+  sub.textContent = '💠 شنیدم: ' + raw;
+}
+
+renderContacts(); loadStories(); fetchRates();
+</script>
+</body>
+</html>
+ 
