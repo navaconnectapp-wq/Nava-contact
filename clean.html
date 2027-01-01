@@ -1376,6 +1376,258 @@ window.publishGlassStory = async function(){
   window.fetchRates();
 })();
 </script>
+<style>
+/* درشت و استاندارد کردن دکمه‌های داخل اتاق چت */
+#chatRoom .hdr button { padding: 9px 13px !important; font-size: 16px !important; border-radius: 14px !important; }
+#chatRoom .cr-foot button, #chatRoom .cr-foot label { padding: 11px 14px !important; font-size: 18px !important; border-radius: 15px !important; }
+#chatTransLang { padding: 6px 10px !important; font-size: 13px !important; min-width: 145px; }
+</style>
+
+<script>
+// ۱. ارتقای استوری ۲۴ ساعته به انتخاب عکس/ویدیو از گالری + متن
+window.addMyStory = function(){
+  const m = document.getElementById('modalBox');
+  m.innerHTML = `<div class="card" style="width:100%;max-width:340px;border:1.5px solid var(--cy)">
+    <b style="color:var(--cy);font-size:15px">⭕ ثبت وضعیت ۲۴ ساعته (متن، عکس یا ویدیو)</b>
+    <input class="inp" id="glassStoryInp" placeholder="متن استوری خود را بنویسید..." style="margin:10px 0">
+    <label class="btn-g" style="display:block;text-align:center;margin-bottom:10px;border:1px dashed var(--cy)">
+      📷 انتخاب عکس یا ویدیو از گالری
+      <input type="file" id="glassStoryFile" accept="image/*,video/*" style="display:none" onchange="document.getElementById('stFileName').textContent='✅ فایل انتخاب شد: '+this.files[0]?.name">
+    </label>
+    <div id="stFileName" style="font-size:12px;color:var(--gr);margin-bottom:10px;text-align:center"></div>
+    <div class="row">
+      <button class="btn-gr" style="flex:1" onclick="window.publishGlassStory()">انتشار استوری</button>
+      <button class="btn-r" onclick="document.getElementById('modalBox').style.display='none'">بستن</button>
+    </div>
+  </div>`;
+  m.style.display = 'flex';
+};
+
+window.publishGlassStory = async function(){
+  const txt = (document.getElementById('glassStoryInp')?.value || '').trim();
+  const file = document.getElementById('glassStoryFile')?.files?.[0];
+  if(!txt && !file) return;
+  document.getElementById('modalBox').style.display = 'none';
+
+  const sendToDb = async (mediaData, mediaType) => {
+    const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+    const id = localStorage.getItem('nava_id') || 'u1';
+    const nm = localStorage.getItem('nava_name') || 'کاربر نوا';
+    await fetch(DB + '/stories/' + id + '.json', {
+      method: 'PUT',
+      body: JSON.stringify({name: nm, txt, media: mediaData || '', mType: mediaType || '', t: Date.now()})
+    }).catch(()=>{});
+    if(typeof window.loadGlassStories === 'function') window.loadGlassStories();
+  };
+
+  if(file){
+    const rd = new FileReader();
+    rd.onload = () => sendToDb(rd.result, file.type.startsWith('video') ? 'video' : 'image');
+    rd.readAsDataURL(file);
+  } else {
+    sendToDb('', '');
+  }
+};
+
+// نمایش عکس یا ویدیوی استوری هنگام لمس دایره استوری
+window.loadGlassStories = async function(){
+  const bar = document.getElementById('storyBar');
+  if(!bar) return;
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  try{
+    const s = await (await fetch(DB + '/stories.json')).json() || {};
+    bar.innerHTML = `<div class="st-item" onclick="window.addMyStory()"><div class="st-ring"><div class="st-av">＋</div></div><div style="font-size:11px;margin-top:4px">وضعیت من</div></div>`;
+    Object.values(s).forEach(st => {
+      if(st && (st.txt || st.media) && (Date.now() - (st.t||0) < 86400000)){
+        const d = document.createElement('div'); d.className = 'st-item';
+        d.innerHTML = `<div class="st-ring"><div class="st-av">${(st.name||'ن')[0]}</div></div><div style="font-size:11px;margin-top:4px">${st.name}</div>`;
+        d.onclick = () => {
+          const m = document.getElementById('modalBox');
+          let mediaHtml = '';
+          if(st.media && st.mType === 'video') mediaHtml = `<video src="${st.media}" controls autoplay style="width:100%;max-height:280px;border-radius:12px;margin:10px 0"></video>`;
+          else if(st.media) mediaHtml = `<img src="${st.media}" style="width:100%;max-height:280px;object-fit:contain;border-radius:12px;margin:10px 0">`;
+          m.innerHTML = `<div class="card" style="width:100%;max-width:350px;text-align:center;border:1.5px solid var(--cy)">
+            <b style="color:var(--cy)">📢 استوری ${st.name}</b>
+            ${mediaHtml}
+            <p style="margin:10px 0;font-size:14px">${st.txt || ''}</p>
+            <button class="btn-cy" style="width:100%" onclick="document.getElementById('modalBox').style.display='none'">بستن</button>
+          </div>`;
+          m.style.display = 'flex';
+        };
+        bar.appendChild(d);
+      }
+    });
+  }catch(e){}
+};
+window.loadGlassStories();
+</script>
+<script>
+(function(){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  let chatLoop = null, curReply = '';
+
+  function getMe(){ return window.normId ? window.normId(localStorage.getItem('nava_id')||'') : (localStorage.getItem('nava_id')||''); }
+  function rKey(a,b){ return [window.normId(a), window.normId(b)].sort().join('_'); }
+
+  // گسترش لیست زبان‌های مترجم چت
+  const langSel = document.getElementById('chatTransLang');
+  if(langSel){
+    langSel.innerHTML = `
+      <option value="">خاموش (زبان اصلی)</option>
+      <option value="fa">🇮🇷 فارسی / دری</option>
+      <option value="ps">🇦🇫 پشتو</option>
+      <option value="tr">🇹🇷 ترکی استانبولی</option>
+      <option value="en">🇺🇸 انگلیسی</option>
+      <option value="de">🇩🇪 آلمانی</option>
+      <option value="ar">🇸🇦 عربی</option>
+      <option value="ru">🇷🇺 روسی</option>
+      <option value="fr">🇫🇷 فرانسوی</option>
+      <option value="es">🇪🇸 اسپانیایی</option>
+      <option value="ur">🇵🇰 اردو</option>
+      <option value="hi">🇮🇳 هندی</option>
+      <option value="zh-CN">🇨🇳 چینی</option>
+    `;
+  }
+
+  window.closeChat = function(){
+    document.getElementById('chatRoom').style.display = 'none';
+    clearInterval(chatLoop);
+  };
+
+  window.openGlassChatRoom = function(num, name){
+    window.curPeer = window.normId(num);
+    window.curPeerName = name || window.curPeer;
+    document.getElementById('crTitle').textContent = window.curPeerName;
+    document.getElementById('chatRoom').style.display = 'flex';
+    window.loadChat();
+    clearInterval(chatLoop);
+    chatLoop = setInterval(window.loadChat, 2000);
+  };
+
+  window.loadChat = async function(){
+    const me = getMe();
+    if(!me || !window.curPeer) return;
+    try{
+      const rk = rKey(me, window.curPeer);
+      const data = await (await fetch(DB + '/chats/' + rk + '.json')).json() || {};
+      const box = document.getElementById('cBox');
+      const entries = Object.entries(data).sort((a,b) => (a[1].t||0) - (b[1].t||0));
+      box.innerHTML = '';
+      entries.forEach(([k, m]) => {
+        const isMe = window.normId(m.from) === me;
+        const div = document.createElement('div');
+        div.className = 'msg ' + (isMe ? 'me' : 'ot');
+        if(m.reply) div.innerHTML += `<div style="font-size:11px;opacity:.85;border-right:2px solid #00f5e4;padding-right:6px;margin-bottom:4px">↩️ ${m.reply}</div>`;
+        if(m.aud) div.innerHTML += `<audio src="${m.aud}" controls style="max-width:215px;height:38px"></audio>`;
+        if(m.img) div.innerHTML += `<img src="${m.img}" style="max-width:215px;border-radius:10px;display:block">`;
+        if(m.txt) div.innerHTML += `<div>${m.txt}</div>`;
+        if(m.rx) div.innerHTML += `<div style="font-size:16px;margin-top:4px">${m.rx}</div>`;
+        const tm = m.t ? new Date(m.t).toLocaleTimeString('fa-IR',{hour:'2-digit',minute:'2-digit'}) : '';
+        div.innerHTML += `<div class="m-tm"><span>${tm}</span><span>${isMe ? (m.seen?'✓✓':'✓') : ''}</span></div>`;
+        div.onclick = () => window.openGlassMsgBar(rk, k, m);
+        box.appendChild(div);
+      });
+      box.scrollTop = box.scrollHeight;
+    }catch(e){}
+  };
+
+  // پنجره شیشه‌ای ریپلای، ایموجی (❤️ 👍 😂 😍 🙏) و حذف پیام
+  window.openGlassMsgBar = function(rk, key, m){
+    const modal = document.getElementById('modalBox');
+    const emojis = ['❤️','👍','😂','😍','🙏'];
+    modal.innerHTML = `<div class="card" style="width:100%;max-width:330px;border:1.5px solid var(--cy);text-align:center">
+      <div style="display:flex;justify-content:space-around;margin-bottom:12px;font-size:26px">
+        ${emojis.map(em => `<span style="cursor:pointer" onclick="window.reactMsgGlass('${rk}','${key}','${em}')">${em}</span>`).join('')}
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <button class="btn-cy" onclick="window.setGlassReply('${(m.txt||'📎 رسانه').replace(/'/g,'')}')">↩️ پاسخ (ریپلای) به پیام</button>
+        <button class="btn-r" onclick="window.delMsgGlass('${rk}','${key}')">🗑️ حذف دائم پیام</button>
+        <button class="btn-g" onclick="document.getElementById('modalBox').style.display='none'">بستن</button>
+      </div>
+    </div>`;
+    modal.style.display = 'flex';
+  };
+
+  window.reactMsgGlass = async function(rk, key, em){
+    document.getElementById('modalBox').style.display = 'none';
+    await fetch(DB + '/chats/' + rk + '/' + key + '/rx.json', {method:'PUT', body:JSON.stringify(em)});
+    window.loadChat();
+  };
+  window.delMsgGlass = async function(rk, key){
+    document.getElementById('modalBox').style.display = 'none';
+    await fetch(DB + '/chats/' + rk + '/' + key + '.json', {method:'DELETE'});
+    window.loadChat();
+  };
+  window.setGlassReply = function(q){
+    document.getElementById('modalBox').style.display = 'none';
+    curReply = q;
+    document.getElementById('replyTxt').textContent = '↩️ ' + q;
+    document.getElementById('replyBar').style.display = 'flex';
+  };
+  window.clearReply = function(){ curReply = ''; document.getElementById('replyBar').style.display = 'none'; };
+
+  window.sendMsg = async function(extra){
+    const inp = document.getElementById('mInp');
+    let txt = (inp?.value || '').trim();
+    if(!txt && !extra) return;
+    if(inp) inp.value = '';
+    const tl = document.getElementById('chatTransLang')?.value;
+    if(txt && tl){
+      try{
+        const u = 'https://' + 'translate.googleapis' + '.com/translate_a/single?client=gtx&sl=auto&tl=' + tl + '&dt=t&q=' + encodeURIComponent(txt);
+        const td = await (await fetch(u)).json();
+        if(td && td[0]) txt += '\n🌐 ' + td[0].map(x=>x[0]).join('');
+      }catch(e){}
+    }
+    const me = getMe(), myName = localStorage.getItem('nava_name') || 'کاربر نوا';
+    const payload = Object.assign({from:me, fromName:myName, to:window.curPeer, txt, reply:curReply, t:Date.now(), seen:false}, extra||{});
+    window.clearReply();
+    await fetch(DB + '/chats/' + rKey(me, window.curPeer) + '.json', {method:'POST', body:JSON.stringify(payload)});
+    window.loadChat();
+  };
+
+  window.sendMedia = function(inp){
+    const f = inp.files?.[0]; if(!f) return;
+    const rd = new FileReader();
+    rd.onload = () => window.sendMsg({img: rd.result});
+    rd.readAsDataURL(f);
+  };
+
+  let vRec = null, vChunks = [];
+  window.toggleVoice = async function(){
+    const btn = document.getElementById('voiceBtn');
+    if(vRec && vRec.state === 'recording'){ vRec.stop(); btn.textContent = '🎤'; return; }
+    try{
+      const st = await navigator.mediaDevices.getUserMedia({audio:true});
+      vRec = new MediaRecorder(st); vChunks = [];
+      vRec.ondataavailable = e => vChunks.push(e.data);
+      vRec.onstop = () => {
+        st.getTracks().forEach(t=>t.stop());
+        const rd = new FileReader();
+        rd.onload = () => window.sendMsg({aud: rd.result});
+        rd.readAsDataURL(new Blob(vChunks, {type:'audio/webm'}));
+      };
+      vRec.start(); btn.textContent = '⏹️';
+    }catch(e){}
+  };
+
+  window.callCurrentPeer = function(v){
+    window.switchTab(1);
+    const inp = document.getElementById('trgId');
+    if(inp) inp.value = window.curPeer;
+    if(typeof startCall === 'function') startCall(v);
+  };
+  window.openChatOptions = function(){
+    const modal = document.getElementById('modalBox');
+    modal.innerHTML = `<div class="card" style="width:100%;max-width:320px;border:1.5px solid var(--cy)">
+      <b style="color:var(--cy)">⋮ گزینه‌های گفتگو</b>
+      <button class="btn-r" style="width:100%;margin-top:10px" onclick="fetch('${DB}/chats/${rKey(getMe(),window.curPeer)}.json',{method:'DELETE'}).then(()=>{document.getElementById('modalBox').style.display='none';window.loadChat();})">🗑️ پاک کردن کل پیام‌های چت</button>
+      <button class="btn-g" style="width:100%;margin-top:8px" onclick="document.getElementById('modalBox').style.display='none'">بستن</button>
+    </div>`;
+    modal.style.display = 'flex';
+  };
+})();
+</script>
 
 </body>
 </html>
