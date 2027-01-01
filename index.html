@@ -6341,6 +6341,73 @@ window.smartPhoneNorm = function(raw){
   }, 2500);
 })();
 </script>
+<script>
+(function(){
+  const norm = window.smartPhoneNorm || (r => String(r||'').trim().toLowerCase().replace(/^0/,''));
+
+  // ۱. حذف دکمه «ترجمه» از نوار واکنش و ریپلای روی پیام‌ها تا نوار تمیز و جمع‌وجور شود
+  const bar = document.getElementById('navaReactBar');
+  if(bar){
+    bar.querySelectorAll('button').forEach(btn => {
+      if((btn.textContent || '').includes('ترجمه') || (btn.onclick && String(btn.onclick).includes('Trans'))){
+        btn.style.display = 'none';
+      }
+    });
+  }
+
+  // ۲. انتقال فوری مخاطب به اولین ردیف لیست چت‌ها هنگام ارسال پیام (متن، عکس یا صدا)
+  function bringCurrentPeerToTop(){
+    const subEl = document.getElementById('crSub');
+    const titleEl = document.getElementById('crTitle');
+    const peerName = (titleEl?.textContent || '').trim();
+    const rawPeer = subEl?.dataset.peer || subEl?.textContent || '';
+    const cid = norm(rawPeer);
+
+    // به‌روزرسانی ترتیب در حافظه گوشی
+    try{
+      let cnts = JSON.parse(localStorage.getItem('n_cnts') || '[]');
+      const idx = cnts.findIndex(c => (cid && norm(c.num) === cid) || (peerName && (c.name||'').trim() === peerName));
+      if(idx > 0){
+        const item = cnts.splice(idx, 1)[0];
+        item.lastT = Date.now();
+        cnts.unshift(item);
+        localStorage.setItem('n_cnts', JSON.stringify(cnts));
+      }
+    }catch(e){}
+
+    // جابه‌جایی فوری ردیف در صفحه لیست چت‌ها به بالاترین نقطه
+    const chatList = document.getElementById('chatList');
+    if(chatList){
+      const rows = Array.from(chatList.querySelectorAll('.cnt-item'));
+      const targetRow = rows.find(r => {
+        const bTxt = (r.querySelector('b')?.textContent || '').trim();
+        return (peerName && bTxt === peerName) || (cid && r.textContent.includes(cid));
+      });
+      if(targetRow && chatList.firstElementChild !== targetRow){
+        chatList.insertBefore(targetRow, chatList.firstElementChild);
+      }
+    }
+  }
+
+  // اتصال به دکمه ارسال پیام، دکمه Enter، ارسال عکس و ارسال صدا
+  const sendBtn = document.querySelector('.cr-inp .btn-gr, #sndBtn, button[onclick*="sndMsg"]');
+  if(sendBtn){
+    sendBtn.addEventListener('click', () => setTimeout(bringCurrentPeerToTop, 150));
+  }
+  const mInp = document.getElementById('mInp');
+  if(mInp){
+    mInp.addEventListener('keydown', e => { if(e.key === 'Enter') setTimeout(bringCurrentPeerToTop, 150); });
+  }
+  const _origImg = window.sndChatImg;
+  if(typeof _origImg === 'function'){
+    window.sndChatImg = function(){ bringCurrentPeerToTop(); return _origImg.apply(this, arguments); };
+  }
+  const _origVoice = window.toggleVoiceRec;
+  if(typeof _origVoice === 'function'){
+    window.toggleVoiceRec = function(){ bringCurrentPeerToTop(); return _origVoice.apply(this, arguments); };
+  }
+})();
+</script>
 
 </body>
 </html>
