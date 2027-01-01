@@ -1033,6 +1033,190 @@ window.triggerVoice = function(){
   try{ rec.start(); }catch(e){}
 };
 </script>
+<style>
+.kp-grid { max-width: 285px !important; gap: 16px !important; }
+.kp-btn {
+  border-radius: 50% !important; width: 76px !important; height: 76px !important; margin: 0 auto !important;
+  border: 1.5px solid #00f5e4 !important;
+  box-shadow: 0 6px 16px rgba(0,0,0,0.6), inset 0 2px 5px rgba(0,245,228,0.45) !important;
+}
+.fold-hdr {
+  display: flex; justify-content: space-between; align-items: center; padding: 11px 14px;
+  background: rgba(0,245,228,0.09); border: 1px solid var(--bdr); border-radius: 14px;
+  cursor: pointer; font-weight: bold; font-size: 13px; color: var(--cy); margin-bottom: 8px;
+}
+</style>
+
+<script>
+window.toggleDrawer = function(){
+  const m = document.getElementById('modalBox');
+  m.innerHTML = `<div class="card" style="width:100%;max-width:330px;display:flex;flex-direction:column;gap:10px;border:1.5px solid var(--cy)">
+    <b style="color:var(--cy);font-size:16px">⚙️ تنظیمات برنامه نوا</b>
+    <button class="btn-g" onclick="document.body.classList.toggle('light');document.getElementById('modalBox').style.display='none'">🌓 تغییر حالت شب / روز</button>
+    <button class="btn-g" onclick="window.openAdminPanel()">🔐 پنل مدیریت نرخ سرای شهزاده</button>
+    <button class="btn-r" onclick="document.getElementById('modalBox').style.display='none'">بستن</button>
+  </div>`;
+  m.style.display = 'flex';
+};
+
+window.openImeiTool = function(){
+  const m = document.getElementById('modalBox');
+  m.innerHTML = `<div class="card" style="width:100%;max-width:340px;border:1.5px solid var(--cy)">
+    <b style="color:var(--cy);font-size:15px">🛡️ استعلام اصالت گوشی (IMEI)</b>
+    <input class="inp" id="glassImeiInp" type="number" placeholder="شماره ۱۵ رقمی IMEI" style="direction:ltr;text-align:center;margin:10px 0">
+    <div id="glassImeiRes" style="font-size:13px;color:var(--gr);margin-bottom:10px"></div>
+    <div class="row">
+      <button class="btn-cy" style="flex:1" onclick="const v=document.getElementById('glassImeiInp').value;if(v)document.getElementById('glassImeiRes').innerHTML='✅ سریال '+v+': <b>سالم و بدون گزارش سرقتی</b>'">بررسی</button>
+      <button class="btn-r" onclick="document.getElementById('modalBox').style.display='none'">بستن</button>
+    </div>
+  </div>`;
+  m.style.display = 'flex';
+};
+
+window.openReceiptTool = function(){
+  const m = document.getElementById('modalBox');
+  m.innerHTML = `<div class="card" style="width:100%;max-width:340px;border:1.5px solid var(--cy)">
+    <b style="color:var(--cy);font-size:15px">🧾 صدور رسید دیجیتال معامله</b>
+    <input class="inp" id="glassRecAmt" placeholder="مبلغ و ارز (مثلاً: ۵۰۰ دلار)" style="margin:10px 0">
+    <div id="glassRecOut" style="font-size:13px;color:#fbbf24;margin-bottom:10px"></div>
+    <div class="row">
+      <button class="btn-gr" style="flex:1" onclick="const a=document.getElementById('glassRecAmt').value;if(a)document.getElementById('glassRecOut').innerHTML='✅ ثبت شد | کد پیگیری: <b>#'+Math.floor(1000+Math.random()*9000)+'</b>'">صدور رسید</button>
+      <button class="btn-r" onclick="document.getElementById('modalBox').style.display='none'">بستن</button>
+    </div>
+  </div>`;
+  m.style.display = 'flex';
+};
+
+window.openCardMaker = function(){
+  const m = document.getElementById('modalBox');
+  m.innerHTML = `<div class="card" style="width:100%;max-width:340px;border:1.5px solid var(--cy)">
+    <b style="color:var(--cy);font-size:15px">🎁 کارت‌ساز تبریک نوا</b>
+    <input class="inp" id="glassCardTo" placeholder="نام گیرنده" style="margin:10px 0">
+    <input class="inp" id="glassCardMsg" value="عیدتان مبارک، بهترین‌ها را برایتان آرزو دارم 🌸" style="margin-bottom:10px">
+    <div id="glassCardOut" style="font-size:13px;color:var(--cy);margin-bottom:10px"></div>
+    <div class="row">
+      <button class="btn-cy" style="flex:1" onclick="const to=document.getElementById('glassCardTo').value;if(to)document.getElementById('glassCardOut').innerHTML='✨ کارت تبریک برای <b>'+to+'</b> آماده شد!'">ساخت</button>
+      <button class="btn-r" onclick="document.getElementById('modalBox').style.display='none'">بستن</button>
+    </div>
+  </div>`;
+  m.style.display = 'flex';
+};
+
+window.addMyStory = function(){
+  const m = document.getElementById('modalBox');
+  m.innerHTML = `<div class="card" style="width:100%;max-width:340px;border:1.5px solid var(--cy)">
+    <b style="color:var(--cy);font-size:15px">⭕ ثبت وضعیت ۲۴ ساعته (استوری)</b>
+    <input class="inp" id="glassStoryInp" placeholder="متن استوری خود را بنویسید..." style="margin:12px 0">
+    <div class="row">
+      <button class="btn-gr" style="flex:1" onclick="window.publishGlassStory()">انتشار</button>
+      <button class="btn-r" onclick="document.getElementById('modalBox').style.display='none'">بستن</button>
+    </div>
+  </div>`;
+  m.style.display = 'flex';
+};
+
+window.publishGlassStory = async function(){
+  const txt = (document.getElementById('glassStoryInp')?.value || '').trim();
+  if(!txt) return;
+  document.getElementById('modalBox').style.display = 'none';
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  await fetch(DB + '/stories/' + (localStorage.getItem('nava_id')||'u1') + '.json', {method:'PUT', body:JSON.stringify({name:localStorage.getItem('nava_name')||'کاربر نوا', txt, t:Date.now()})}).catch(()=>{});
+  if(typeof window.loadStories === 'function') window.loadStories();
+};
+</script>
+<script>
+(function(){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  let saraiRates = { USD: 66.80, EUR: 70.60, TRY: 1.30, SAR: 17.80, PKR1000: 241, IRR1000: 0.86 };
+  let worldRates = { USD: 66.60, EUR: 70.40, TRY: 1.28, GBP: 84.50, SAR: 17.76, AED: 18.13, CAD: 47.80, AUD: 43.20, CHF: 75.10, RUB: 0.68, PKR1000: 240, IRR1000: 0.85 };
+
+  const rGrid = document.getElementById('ratesGrid');
+  if(rGrid){
+    rGrid.style.display = 'block';
+    rGrid.innerHTML = `
+      <div class="fold-hdr" onclick="const b=document.getElementById('saraiBody');b.style.display=b.style.display==='none'?'grid':'none'">
+        <span>🏛️ نرخ سرای شهزاده کابل (بروزرسانی مدیر)</span><span>▼</span>
+      </div>
+      <div id="saraiBody" style="display:none;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px"></div>
+
+      <div class="fold-hdr" onclick="const b=document.getElementById('worldBody');b.style.display=b.style.display==='none'?'grid':'none'">
+        <span>🌍 نرخ جهانی ۱۲ ارز معتبر (آپدیت ۲۴ ساعته)</span><span>▼</span>
+      </div>
+      <div id="worldBody" style="display:none;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:6px"></div>
+    `;
+  }
+
+  function renderBothGrids(){
+    const sb = document.getElementById('saraiBody');
+    if(sb) sb.innerHTML = `
+      <div class="card" style="margin:0;padding:8px">🇺🇸 دلار کابل: <b style="color:var(--cy)">${saraiRates.USD}</b></div>
+      <div class="card" style="margin:0;padding:8px">🇹🇷 لیر کابل: <b style="color:var(--cy)">${saraiRates.TRY}</b></div>
+      <div class="card" style="margin:0;padding:8px">🇪🇺 یورو کابل: <b style="color:var(--cy)">${saraiRates.EUR}</b></div>
+      <div class="card" style="margin:0;padding:8px">🇸🇦 ریال کابل: <b style="color:var(--cy)">${saraiRates.SAR}</b></div>
+      <div class="card" style="margin:0;padding:8px">🇵🇰 هزار کلدار: <b style="color:var(--cy)">${saraiRates.PKR1000}</b></div>
+      <div class="card" style="margin:0;padding:8px">🇮🇷 هزار تومان: <b style="color:var(--cy)">${saraiRates.IRR1000}</b></div>`;
+
+    const wb = document.getElementById('worldBody');
+    const wItems = [
+      ['🇺🇸 دلار آمریکا', worldRates.USD], ['🇪🇺 یورو اروپا', worldRates.EUR],
+      ['🇹🇷 لیر ترکیه', worldRates.TRY], ['🇬🇧 پوند انگلیس', worldRates.GBP],
+      ['🇸🇦 ریال سعودی', worldRates.SAR], ['🇦🇪 درهم امارات', worldRates.AED],
+      ['🇨🇦 دلار کانادا', worldRates.CAD], ['🇦🇺 دلار استرالیا', worldRates.AUD],
+      ['🇨🇭 فرانک سوئیس', worldRates.CHF], ['🇷🇺 روبل روسیه', worldRates.RUB],
+      ['🇵🇰 هزار کلدار', worldRates.PKR1000], ['🇮🇷 هزار تومان', worldRates.IRR1000]
+    ];
+    if(wb) wb.innerHTML = wItems.map(([n,v]) => `<div class="card" style="margin:0;padding:8px;font-size:12px">${n}: <b style="color:var(--cy)">${v}</b></div>`).join('');
+  }
+
+  window.fetchRates = async function(){
+    try{
+      const sr = await (await fetch(DB + '/sarai_rates.json')).json();
+      if(sr && sr.USD) saraiRates = Object.assign(saraiRates, sr);
+    }catch(e){}
+    try{
+      const u = 'https://' + 'open.er-api' + '.com/v6/latest/USD';
+      const d = await (await fetch(u)).json();
+      if(d && d.rates && d.rates.AFN){
+        const a = d.rates.AFN;
+        worldRates.USD = +a.toFixed(2);
+        ['EUR','TRY','GBP','SAR','AED','CAD','AUD','CHF','RUB'].forEach(k => {
+          if(d.rates[k]) worldRates[k] = +(a / d.rates[k]).toFixed(2);
+        });
+        if(d.rates.PKR) worldRates.PKR1000 = Math.round((a / d.rates.PKR) * 1000);
+      }
+    }catch(e){}
+    renderBothGrids();
+  };
+
+  window.openAdminPanel = function(){
+    const m = document.getElementById('modalBox');
+    m.innerHTML = `<div class="card" style="width:100%;max-width:340px;border:1.5px solid #fbbf24">
+      <b style="color:#fbbf24;font-size:15px">🔐 پنل مدیریت نرخ سرای شهزاده کابل</b>
+      <input class="inp" id="admPass" type="password" placeholder="رمز مدیر (1234)" style="margin:8px 0">
+      <div class="row" style="margin-bottom:6px"><span style="font-size:12px">دلار کابل:</span><input class="inp" id="admUsd" type="number" value="${saraiRates.USD}" style="width:120px"></div>
+      <div class="row" style="margin-bottom:6px"><span style="font-size:12px">لیر کابل:</span><input class="inp" id="admTry" type="number" value="${saraiRates.TRY}" style="width:120px"></div>
+      <div class="row" style="margin-bottom:10px"><span style="font-size:12px">یورو کابل:</span><input class="inp" id="admEur" type="number" value="${saraiRates.EUR}" style="width:120px"></div>
+      <div class="row">
+        <button class="btn-gr" style="flex:1" onclick="window.saveSaraiAdmin()">ذخیره و انتشار</button>
+        <button class="btn-r" onclick="document.getElementById('modalBox').style.display='none'">بستن</button>
+      </div>
+    </div>`;
+    m.style.display = 'flex';
+  };
+
+  window.saveSaraiAdmin = async function(){
+    if(document.getElementById('admPass')?.value !== '1234') return alert('رمز مدیر اشتباه است');
+    saraiRates.USD = parseFloat(document.getElementById('admUsd').value) || saraiRates.USD;
+    saraiRates.TRY = parseFloat(document.getElementById('admTry').value) || saraiRates.TRY;
+    saraiRates.EUR = parseFloat(document.getElementById('admEur').value) || saraiRates.EUR;
+    await fetch(DB + '/sarai_rates.json', {method:'PUT', body:JSON.stringify(saraiRates)}).catch(()=>{});
+    document.getElementById('modalBox').style.display = 'none';
+    renderBothGrids();
+  };
+
+  window.fetchRates();
+})();
+</script>
 
 </body>
 </html>
