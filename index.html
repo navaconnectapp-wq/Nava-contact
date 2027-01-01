@@ -1507,6 +1507,335 @@ async function bootApp(){
 }
 if(myId)bootApp();else if(localStorage.getItem('nava_welcomed'))showScr('scr-login');else showScr('scr-ob1');
 </script>
+  <script>
+/* ارتقا به ۱۰ زبان دنیا + دکمه ترجمه متن قبل از ارسال */
+(function(){
+  const LANGS_10 = [
+    {code:'fa', label:'دری / فارسی', speech:'fa-IR'},
+    {code:'ps', label:'پښتو', speech:'ps-AF'},
+    {code:'tr', label:'Türkçe (ترکی)', speech:'tr-TR'},
+    {code:'en', label:'English (انگلیسی)', speech:'en-US'},
+    {code:'ar', label:'العربية (عربی)', speech:'ar-SA'},
+    {code:'de', label:'Deutsch (آلمانی)', speech:'de-DE'},
+    {code:'ru', label:'Русский (روسی)', speech:'ru-RU'},
+    {code:'fr', label:'Français (فرانسوی)', speech:'fr-FR'},
+    {code:'es', label:'Español (اسپانیایی)', speech:'es-ES'},
+    {code:'ur', label:'اردو', speech:'ur-PK'}
+  ];
+  let idx10 = parseInt(localStorage.getItem('nava_ai_lang_idx')||'0', 10) || 0;
+  if(idx10 >= LANGS_10.length) idx10 = 0;
+  let trTarget10 = localStorage.getItem('nava_chat_trans') || 'fa';
+
+  async function trText10(txt, code){
+    const q = encodeURIComponent(txt);
+    const u = 'https://translate.googleapis.'+'com/translate_a/single?client=gtx&sl=auto&tl=' + code + '&dt=t&q=' + q;
+    const r = await (await fetch(u)).json();
+    return r[0].map(x=>x[0]).join('');
+  }
+
+  // ۱. ارتقای دکمه زبان کنار گوی صوتی به ۱۰ زبان
+  const pill = document.getElementById('navaAiLangPill');
+  if(pill){
+    pill.textContent = '🌐 ' + LANGS_10[idx10].label.split(' ')[0];
+    pill.onclick = function(e){
+      e.stopPropagation();
+      idx10 = (idx10 + 1) % LANGS_10.length;
+      localStorage.setItem('nava_ai_lang_idx', idx10);
+      pill.textContent = '🌐 ' + LANGS_10[idx10].label.split(' ')[0];
+      showNavaToast('🌐 زبان دستیار نوا: ' + LANGS_10[idx10].label);
+    };
+  }
+
+  // ۲. ارتقای صدای هوشمند نوا به ۱۰ زبان
+  navaSpeak = function(text){
+    try{
+      if('speechSynthesis' in window){
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = LANGS_10[idx10].speech;
+        u.rate = 1.0;
+        window.speechSynthesis.speak(u);
+      }
+    }catch(e){}
+  };
+
+  startNavaVoiceAI = function(){
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const dockEl = document.getElementById('navaAiDock');
+    const tit = document.getElementById('navaAiTitle');
+    if(!SR){
+      const cmd = prompt('فرمان خود را بنویسید:');
+      if(cmd) processNavaCommand(cmd);
+      return;
+    }
+    const rec = new SR();
+    rec.lang = LANGS_10[idx10].speech;
+    rec.interimResults = false;
+    dockEl.classList.add('listening');
+    tit.textContent = '🎙️ (' + LANGS_10[idx10].label.split(' ')[0] + ') در حال گوش دادن...';
+    rec.onresult = (e)=>{
+      const said = e.results[0][0].transcript;
+      tit.textContent = '«' + said + '»';
+      processNavaCommand(said);
+    };
+    rec.onerror = ()=>{ dockEl.classList.remove('listening'); tit.textContent = 'نوا گوش می‌دهد...'; };
+    rec.onend = ()=>{ dockEl.classList.remove('listening'); setTimeout(()=>{ tit.textContent = 'نوا گوش می‌دهد...'; }, 3500); };
+    try{ rec.start(); }catch(e){}
+  };
+
+  // ۳. ارتقای منوی ترجمه پیام‌های دریافتی به ۱۰ زبان
+  const rBar = document.getElementById('navaReactBar');
+  if(rBar && rBar.lastElementChild){
+    rBar.lastElementChild.onclick = async function(){
+      rBar.style.display = 'none';
+      if(!selectedMsgData || !selectedMsgData.txt) return showNavaToast('این پیام متن قابل ترجمه ندارد');
+      showNavaToast('⏳ در حال ترجمه...');
+      try{
+        const out = await trText10(selectedMsgData.txt, trTarget10);
+        const m = document.getElementById('modalBox');
+        m.innerHTML = '<div class="box" style="width:100%;max-width:360px;margin:auto;text-align:right">' +
+          '<div class="row" style="margin-bottom:10px"><b style="color:var(--cyan)">🌐 مترجم ۱۰ زبانه نوا</b>' +
+          '<select id="navaTrSel10" style="width:auto;padding:5px 10px;font-size:12px">' +
+          LANGS_10.map(l=>'<option value="'+l.code+'" '+(l.code===trTarget10?'selected':'')+'>'+l.label+'</option>').join('') +
+          '</select><button class="btn-g" onclick="document.getElementById(\'modalBox\').style.display=\'none\'">✕</button></div>' +
+          '<div style="background:var(--elev);padding:12px;border-radius:14px;font-size:14px;line-height:1.7;color:#f0fdfa" id="navaTrOut10">' + out + '</div></div>';
+        m.style.display = 'flex';
+        document.getElementById('navaTrSel10').onchange = async function(){
+          trTarget10 = this.value;
+          localStorage.setItem('nava_chat_trans', trTarget10);
+          document.getElementById('navaTrOut10').textContent = await trText10(selectedMsgData.txt, trTarget10);
+        };
+      }catch(e){ showNavaToast('خطا در اتصال به مترجم'); }
+    };
+  }
+
+  // ۴. افزودن دکمه ترجمه متن قبل از ارسال کنار کادر تایپ
+  const crInp = document.querySelector('.cr-inp');
+  const mInp = document.getElementById('mInp');
+  if(crInp && mInp && !document.getElementById('navaPreSendTrBtn')){
+    const trSendBtn = document.createElement('button');
+    trSendBtn.id = 'navaPreSendTrBtn';
+    trSendBtn.type = 'button';
+    trSendBtn.className = 'c-icon-btn';
+    trSendBtn.textContent = '🌐';
+    trSendBtn.onclick = function(){
+      const rawTxt = mInp.value.trim();
+      if(!rawTxt) return showNavaToast('ابتدا پیام خود را بنویسید، سپس 🌐 را بزنید');
+      const m = document.getElementById('modalBox');
+      m.innerHTML = '<div class="box" style="width:100%;max-width:340px;margin:auto;text-align:center">' +
+        '<div class="row" style="margin-bottom:10px"><b style="color:var(--cyan)">🌐 ترجمه پیام قبل از ارسال به:</b>' +
+        '<button class="btn-g" onclick="document.getElementById(\'modalBox\').style.display=\'none\'">✕</button></div>' +
+        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">' +
+        LANGS_10.map(l=>'<button type="button" class="btn-g" style="font-size:12px" data-lc10="'+l.code+'">'+l.label+'</button>').join('') +
+        '</div></div>';
+      m.style.display = 'flex';
+      m.querySelectorAll('button[data-lc10]').forEach(btn=>{
+        btn.onclick = async function(){
+          const code = this.getAttribute('data-lc10');
+          m.style.display = 'none';
+          showNavaToast('⏳ در حال ترجمه...');
+          try{
+            mInp.value = await trText10(rawTxt, code);
+            mInp.focus();
+            showNavaToast('✅ ترجمه آماده ارسال است');
+          }catch(e){ showNavaToast('خطا در ترجمه'); }
+        };
+      });
+    };
+    crInp.insertBefore(trSendBtn, mInp);
+  }
+})();
+</script>
+<script>
+/* ارتقای جامع مترجم و دستیار صوتی نوا به بیش از ۴۰ زبان معتبر دنیا */
+(function(){
+  const WORLD_LANGS = [
+    {code:'fa', label:'دری / فارسی', speech:'fa-IR'},
+    {code:'ps', label:'پښتو (پشتو)', speech:'ps-AF'},
+    {code:'tr', label:'Türkçe (ترکی)', speech:'tr-TR'},
+    {code:'en', label:'English (انگلیسی)', speech:'en-US'},
+    {code:'ar', label:'العربية (عربی)', speech:'ar-SA'},
+    {code:'uz', label:'Oʻzbekcha (ازبکی)', speech:'uz-UZ'},
+    {code:'tk', label:'Türkmençe (ترکمنی)', speech:'tk-TM'},
+    {code:'tg', label:'Тоҷикӣ (تاجیکی)', speech:'tg-TJ'},
+    {code:'ur', label:'اردو (Urdu)', speech:'ur-PK'},
+    {code:'hi', label:'हिन्दी (هندی)', speech:'hi-IN'},
+    {code:'de', label:'Deutsch (آلمانی)', speech:'de-DE'},
+    {code:'fr', label:'Français (فرانسوی)', speech:'fr-FR'},
+    {code:'es', label:'Español (اسپانیایی)', speech:'es-ES'},
+    {code:'ru', label:'Русский (روسی)', speech:'ru-RU'},
+    {code:'it', label:'Italiano (ایتالیایی)', speech:'it-IT'},
+    {code:'pt', label:'Português (پرتغالی)', speech:'pt-PT'},
+    {code:'nl', label:'Nederlands (هلندی)', speech:'nl-NL'},
+    {code:'sv', label:'Svenska (سوئدی)', speech:'sv-SE'},
+    {code:'no', label:'Norsk (نروژی)', speech:'no-NO'},
+    {code:'da', label:'Dansk (دانمارکی)', speech:'da-DK'},
+    {code:'fi', label:'Suomi (فنلاندی)', speech:'fi-FI'},
+    {code:'pl', label:'Polski (لهستانی)', speech:'pl-PL'},
+    {code:'uk', label:'Українська (اوکراینی)', speech:'uk-UA'},
+    {code:'ro', label:'Română (رومانیایی)', speech:'ro-RO'},
+    {code:'el', label:'Ελληνικά (یونانی)', speech:'el-GR'},
+    {code:'bg', label:'Български (بلغاری)', speech:'bg-BG'},
+    {code:'cs', label:'Čeština (چکی)', speech:'cs-CZ'},
+    {code:'hu', label:'Magyar (مجاری)', speech:'hu-HU'},
+    {code:'sr', label:'Српски (صربی)', speech:'sr-RS'},
+    {code:'hr', label:'Hrvatski (کرواتی)', speech:'hr-HR'},
+    {code:'zh-CN', label:'中文 (چینی)', speech:'zh-CN'},
+    {code:'ja', label:'日本語 (ژاپنی)', speech:'ja-JP'},
+    {code:'ko', label:'한국어 (کره‌ای)', speech:'ko-KR'},
+    {code:'id', label:'Bahasa Indonesia (اندونزیایی)', speech:'id-ID'},
+    {code:'ms', label:'Bahasa Melayu (مالایی)', speech:'ms-MY'},
+    {code:'th', label:'ไทย (تایلندی)', speech:'th-TH'},
+    {code:'vi', label:'Tiếng Việt (ویتنامی)', speech:'vi-VN'},
+    {code:'bn', label:'বাংলা (بنگالی)', speech:'bn-BD'},
+    {code:'ku', label:'Kurdî (کُردی)', speech:'ku-TR'},
+    {code:'az', label:'Azərbaycan (آذربایجانی)', speech:'az-AZ'},
+    {code:'sw', label:'Kiswahili (سواحیلی)', speech:'sw-KE'}
+  ];
+
+  let wIdx = parseInt(localStorage.getItem('nava_world_lang_idx')||'0', 10) || 0;
+  if(wIdx >= WORLD_LANGS.length) wIdx = 0;
+  let wTrTarget = localStorage.getItem('nava_chat_trans') || 'fa';
+
+  async function trWorldText(txt, code){
+    const q = encodeURIComponent(txt);
+    const u = 'https://translate.googleapis.'+'com/translate_a/single?client=gtx&sl=auto&tl=' + code + '&dt=t&q=' + q;
+    const r = await (await fetch(u)).json();
+    return r[0].map(x=>x[0]).join('');
+  }
+
+  function openWorldLangPicker(titleText, onPick){
+    const m = document.getElementById('modalBox');
+    m.innerHTML = '<div class="box" style="width:100%;max-width:360px;margin:auto;text-align:center">' +
+      '<div class="row" style="margin-bottom:10px"><b style="color:var(--cyan)">🌐 ' + titleText + '</b>' +
+      '<button class="btn-g" onclick="document.getElementById(\'modalBox\').style.display=\'none\'">✕</button></div>' +
+      '<input id="wLangSearch" placeholder="🔍 جستجوی نام زبان (مثلاً: ترکی، انگلیسی، چینی...)" style="margin-bottom:10px;font-size:13px">' +
+      '<div id="wLangGrid" style="display:grid;grid-template-columns:1fr 1fr;gap:7px;max-height:55vh;overflow-y:auto"></div></div>';
+    m.style.display = 'flex';
+    const grid = document.getElementById('wLangGrid');
+    const renderL = (q)=>{
+      const f = WORLD_LANGS.filter(l => !q || l.label.toLowerCase().includes(q) || l.code.toLowerCase().includes(q));
+      grid.innerHTML = f.map(l => '<button type="button" class="btn-g" style="font-size:12px;padding:9px 6px" data-wcode="'+l.code+'">'+l.label+'</button>').join('');
+      grid.querySelectorAll('button').forEach(b=>{
+        b.onclick = ()=>{
+          const c = b.getAttribute('data-wcode');
+          const foundIdx = WORLD_LANGS.findIndex(x=>x.code===c);
+          m.style.display = 'none';
+          onPick(WORLD_LANGS[foundIdx], foundIdx);
+        };
+      });
+    };
+    renderL('');
+    document.getElementById('wLangSearch').oninput = function(){ renderL(this.value.trim().toLowerCase()); };
+  }
+
+  // ۱. دکمه انتخاب زبان روی گوی صوتی نوا (باز کردن لیست ۴۱ زبان دنیا)
+  const pill = document.getElementById('navaAiLangPill');
+  if(pill){
+    pill.textContent = '🌐 ' + WORLD_LANGS[wIdx].label.split(' ')[0];
+    pill.onclick = function(e){
+      e.stopPropagation();
+      openWorldLangPicker('انتخاب زبان دستیار صوتی نوا', (langObj, idx)=>{
+        wIdx = idx;
+        localStorage.setItem('nava_world_lang_idx', wIdx);
+        pill.textContent = '🌐 ' + langObj.label.split(' ')[0];
+        showNavaToast('🌐 زبان دستیار نوا: ' + langObj.label);
+      });
+    };
+  }
+
+  // ۲. صدای هوشمند و گوش دادن نوا به زبان انتخاب‌شده
+  navaSpeak = function(text){
+    try{
+      if('speechSynthesis' in window){
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = WORLD_LANGS[wIdx].speech;
+        u.rate = 1.0;
+        window.speechSynthesis.speak(u);
+      }
+    }catch(e){}
+  };
+
+  startNavaVoiceAI = function(){
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const dockEl = document.getElementById('navaAiDock');
+    const tit = document.getElementById('navaAiTitle');
+    if(!SR){
+      const cmd = prompt('فرمان خود را بنویسید:');
+      if(cmd) processNavaCommand(cmd);
+      return;
+    }
+    const rec = new SR();
+    rec.lang = WORLD_LANGS[wIdx].speech;
+    rec.interimResults = false;
+    dockEl.classList.add('listening');
+    tit.textContent = '🎙️ (' + WORLD_LANGS[wIdx].label.split(' ')[0] + ') در حال گوش دادن...';
+    rec.onresult = (e)=>{
+      const said = e.results[0][0].transcript;
+      tit.textContent = '«' + said + '»';
+      processNavaCommand(said);
+    };
+    rec.onerror = ()=>{ dockEl.classList.remove('listening'); tit.textContent = 'نوا گوش می‌دهد...'; };
+    rec.onend = ()=>{ dockEl.classList.remove('listening'); setTimeout(()=>{ tit.textContent = 'نوا گوش می‌دهد...'; }, 3500); };
+    try{ rec.start(); }catch(e){}
+  };
+
+  // ۳. ترجمه پیام‌های دریافتی به ۴۱ زبان دنیا
+  const rBar = document.getElementById('navaReactBar');
+  if(rBar && rBar.lastElementChild){
+    rBar.lastElementChild.onclick = async function(){
+      rBar.style.display = 'none';
+      if(!selectedMsgData || !selectedMsgData.txt) return showNavaToast('این پیام متن قابل ترجمه ندارد');
+      showNavaToast('⏳ در حال ترجمه...');
+      try{
+        const out = await trWorldText(selectedMsgData.txt, wTrTarget);
+        const m = document.getElementById('modalBox');
+        m.innerHTML = '<div class="box" style="width:100%;max-width:360px;margin:auto;text-align:right">' +
+          '<div class="row" style="margin-bottom:10px"><b style="color:var(--cyan)">🌐 مترجم جهانی نوا</b>' +
+          '<select id="navaWorldTrSel" style="width:auto;max-width:165px;padding:5px 8px;font-size:12px">' +
+          WORLD_LANGS.map(l=>'<option value="'+l.code+'" '+(l.code===wTrTarget?'selected':'')+'>'+l.label+'</option>').join('') +
+          '</select><button class="btn-g" onclick="document.getElementById(\'modalBox\').style.display=\'none\'">✕</button></div>' +
+          '<div style="background:var(--elev);padding:12px;border-radius:14px;font-size:14px;line-height:1.7;color:#f0fdfa" id="navaWorldTrOut">' + out + '</div></div>';
+        m.style.display = 'flex';
+        document.getElementById('navaWorldTrSel').onchange = async function(){
+          wTrTarget = this.value;
+          localStorage.setItem('nava_chat_trans', wTrTarget);
+          document.getElementById('navaWorldTrOut').textContent = await trWorldText(selectedMsgData.txt, wTrTarget);
+        };
+      }catch(e){ showNavaToast('خطا در اتصال به مترجم'); }
+    };
+  }
+
+  // ۴. دکمه ترجمه متن قبل از ارسال به ۴۱ زبان دنیا
+  const crInp = document.querySelector('.cr-inp');
+  const mInp = document.getElementById('mInp');
+  if(crInp && mInp){
+    let preBtn = document.getElementById('navaPreSendTrBtn');
+    if(!preBtn){
+      preBtn = document.createElement('button');
+      preBtn.id = 'navaPreSendTrBtn';
+      preBtn.type = 'button';
+      preBtn.className = 'c-icon-btn';
+      preBtn.textContent = '🌐';
+      crInp.insertBefore(preBtn, mInp);
+    }
+    preBtn.onclick = function(){
+      const rawTxt = mInp.value.trim();
+      if(!rawTxt) return showNavaToast('ابتدا پیام خود را بنویسید، سپس 🌐 را بزنید');
+      openWorldLangPicker('ترجمه پیام به زبان:', async (langObj)=>{
+        showNavaToast('⏳ در حال ترجمه به ' + langObj.label + '...');
+        try{
+          mInp.value = await trWorldText(rawTxt, langObj.code);
+          mInp.focus();
+          showNavaToast('✅ ترجمه آماده ارسال است');
+        }catch(e){ showNavaToast('خطا در ترجمه'); }
+      });
+    };
+  }
+})();
+</script>
+
 </body>
 </html>
 
