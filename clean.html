@@ -2501,6 +2501,215 @@ setInterval(async () => {
   };
 })();
 </script>
+<script>
+// ۱. یکسان‌سازی هوشمند شماره‌ها (تشخیص کد کشور +93/+90/+98 و تبدیل اعداد فارسی/عربی به انگلیسی) برای جلوگیری از تکرار
+window.normId = function(raw){
+  let s = String(raw || '').trim()
+    .replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d))
+    .replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))
+    .toLowerCase();
+  if(!s) return '';
+  if(s.startsWith('grp_') || s === 'nava_bot') return s;
+  if(/[a-z]/.test(s) && !s.startsWith('+')) return s.replace(/[^a-z0-9_]/g, '');
+  let d = s.replace(/\D/g, '');
+  if(d.startsWith('00')) d = d.slice(2);
+  // حذف کدهای کشور رایج (+93 افغانستان، +90 ترکیه، +98 ایران، +1 آمریکا/کانادا، +49 آلمان، +44 انگلیس) و صفر اول
+  d = d.replace(/^(93|90|98|49|44|971|966|92)/, '');
+  d = d.replace(/^0+/, '');
+  return d;
+};
+
+// ذخیره هوشمند مخاطب بدون تکرار (اگر شماره قبلاً ثبت شده باشد، نامش را به‌روز می‌کند)
+window.saveUniqueContact = function(name, rawNum){
+  const num = window.normId(rawNum);
+  if(!num || !name) return false;
+  let list = []; try{ list = JSON.parse(localStorage.getItem('n_cnts') || '[]'); }catch(e){}
+  const idx = list.findIndex(x => window.normId(x.num) === num);
+  if(idx > -1) list[idx].name = name.trim();
+  else list.unshift({name: name.trim(), num});
+  localStorage.setItem('n_cnts', JSON.stringify(list));
+  if(typeof window.renderContacts === 'function') window.renderContacts();
+  return true;
+};
+
+// ۲. ارتقای منوی سریع (+) با «افزودن از دفترچه تلفن گوشی» و «ساخت گروه چت»
+window.openPlusMenu = function(){
+  const m = document.getElementById('modalBox');
+  m.innerHTML = `<div class="card" style="width:100%;max-width:340px;display:flex;flex-direction:column;gap:9px;border:1.5px solid var(--cy)">
+    <b style="color:var(--cy);font-size:15px">✨ منوی سریع ابزارهای نوا</b>
+    <button class="btn-cy" onclick="window.importPhoneContacts()">📇 افزودن از دفترچه تلفن گوشی</button>
+    <button class="btn-g" onclick="window.addNewContact()">👤 افزودن دستی مخاطب (بدون تکرار)</button>
+    <button class="btn-g" onclick="window.openCreateGroupModal()">👥 ایجاد گروه جدید</button>
+    <button class="btn-g" onclick="window.openCardMaker()">🎁 کارت‌ساز مناسبت‌ها</button>
+    <button class="btn-g" onclick="window.openReceiptTool()">🧾 صدور رسید دیجیتال معامله</button>
+    <button class="btn-g" onclick="window.openImeiTool()">🛡️ استعلام اصالت گوشی (IMEI)</button>
+    <button class="btn-r" onclick="document.getElementById('modalBox').style.display='none'">بستن</button>
+  </div>`;
+  m.style.display = 'flex';
+};
+
+window.importPhoneContacts = async function(){
+  document.getElementById('modalBox').style.display = 'none';
+  if('contacts' in navigator && 'ContactsManager' in window){
+    try{
+      const picked = await navigator.contacts.select(['name', 'tel'], {multiple: true});
+      let added = 0;
+      picked.forEach(p => {
+        const nm = (p.name && p.name[0]) || 'مخاطب';
+        const tl = (p.tel && p.tel[0]) || '';
+        if(window.saveUniqueContact(nm, tl)) added++;
+      });
+      alert('✅ ' + added + ' مخاطب بدون تکرار از دفترچه تلفن اضافه شد.');
+    }catch(e){}
+  } else {
+    alert('مرورگر شما اجازه دسترسی مستقیم به دفترچه تلفن را نداد؛ از گزینه «افزودن دستی مخاطب» استفاده کنید (شماره‌های تکراری خودکار ادغام می‌شوند).');
+  }
+};
+
+window.addNewContact = function(){
+  const m = document.getElementById('modalBox');
+  m.innerHTML = `<div class="card" style="width:100%;max-width:340px;border:1.5px solid var(--cy)">
+    <b style="color:var(--cy);font-size:15px">👤 افزودن مخاطب جدید</b>
+    <input class="inp" id="newCntName" placeholder="نام مخاطب" style="margin:10px 0">
+    <input class="inp" id="newCntNum" placeholder="+93 / +90 / 07... (فارسی یا انگلیسی)" style="direction:ltr;text-align:center;margin-bottom:10px">
+    <div class="row">
+      <button class="btn-gr" style="flex:1" onclick="const n=document.getElementById('newCntName').value,t=document.getElementById('newCntNum').value;if(window.saveUniqueContact(n,t))document.getElementById('modalBox').style.display='none'">ذخیره مخاطب</button>
+      <button class="btn-r" onclick="document.getElementById('modalBox').style.display='none'">بستن</button>
+    </div>
+  </div>`;
+};
+</script>
+<script>
+// ۱. پنجره ساخت گروه چت جدید با انتخاب اعضا از لیست مخاطبین
+window.openCreateGroupModal = function(){
+  const m = document.getElementById('modalBox');
+  let list = []; try{ list = JSON.parse(localStorage.getItem('n_cnts') || '[]'); }catch(e){}
+  const members = list.filter(c => c.num && !String(c.num).startsWith('grp_'));
+
+  m.innerHTML = `<div class="card" style="width:100%;max-width:345px;max-height:85vh;overflow-y:auto;border:1.5px solid var(--cy)">
+    <b style="color:var(--cy);font-size:15px">👥 ایجاد گروه جدید در نوا</b>
+    <input class="inp" id="grpTitleInp" placeholder="نام گروه (مثلاً: خانواده / همکاران)" style="margin:10px 0">
+    <div style="font-size:12px;color:var(--mt);margin-bottom:6px">اعضای گروه را انتخاب کنید:</div>
+    <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:12px">
+      ${members.length ? members.map(c => `<label class="row" style="padding:8px;background:rgba(255,255,255,0.05);border-radius:10px;cursor:pointer"><span>${c.name}</span><input type="checkbox" class="grp-chk" value="${c.num}"></label>`).join('') : '<div style="font-size:12px;color:var(--mt)">ابتدا چند مخاطب اضافه کنید</div>'}
+    </div>
+    <div class="row">
+      <button class="btn-gr" style="flex:1" onclick="window.createNewGroupNow()">ساخت گروه</button>
+      <button class="btn-r" onclick="document.getElementById('modalBox').style.display='none'">انصراف</button>
+    </div>
+  </div>`;
+};
+
+window.createNewGroupNow = async function(){
+  const title = (document.getElementById('grpTitleInp')?.value || '').trim();
+  if(!title) return alert('نام گروه را بنویسید');
+  const picked = Array.from(document.querySelectorAll('.grp-chk:checked')).map(x => x.value);
+  const me = window.normId(localStorage.getItem('nava_id') || '');
+  const grpId = 'grp_' + Date.now();
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+
+  await fetch(DB + '/groups/' + grpId + '.json', {
+    method: 'PUT',
+    body: JSON.stringify({title, admin: me, members: [me, ...picked], t: Date.now()})
+  }).catch(()=>{});
+
+  window.saveUniqueContact('👥 ' + title, grpId);
+  document.getElementById('modalBox').style.display = 'none';
+  if(typeof window.openGlassChatRoom === 'function') window.openGlassChatRoom(grpId, '👥 ' + title);
+};
+
+// ۲. دکمه افزودن نفر جدید در حین تماس صوتی یا تصویری
+(function(){
+  const callUI = document.getElementById('callUI');
+  const btnRow = callUI?.querySelector('div[style*="bottom:34px"]');
+  if(btnRow && !document.getElementById('addPersonCallBtn')){
+    const addBtn = document.createElement('button');
+    addBtn.id = 'addPersonCallBtn';
+    addBtn.className = 'btn-g';
+    addBtn.style.cssText = 'border-radius:50%;width:52px;height:52px;display:flex;align-items:center;justify-content:center;border-color:var(--cy);color:var(--cy)';
+    addBtn.innerHTML = '<svg width="21" height="21" viewBox="0 0 24 24" fill="currentColor"><path d="M15 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm-9-2V7H4v3H1v2h3v3h2v-3h3v-2H6zm9 4c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>';
+    addBtn.onclick = window.inviteThirdPersonToCall;
+    btnRow.insertBefore(addBtn, btnRow.firstChild);
+  }
+})();
+
+window.inviteThirdPersonToCall = function(){
+  const m = document.getElementById('modalBox');
+  let list = []; try{ list = JSON.parse(localStorage.getItem('n_cnts') || '[]'); }catch(e){}
+  const friends = list.filter(c => c.num && !String(c.num).startsWith('grp_'));
+  m.innerHTML = `<div class="card" style="width:100%;max-width:330px;border:1.5px solid var(--cy)">
+    <b style="color:var(--cy);font-size:15px">➕ دعوت نفر دیگر به تماس فعلی</b>
+    <div style="display:flex;flex-direction:column;gap:8px;margin:12px 0">
+      ${friends.map(f => `<button class="btn-g" onclick="window.sendCallInviteTo('${f.num}','${f.name}')">📞 دعوت از ${f.name}</button>`).join('')}
+    </div>
+    <button class="btn-r" style="width:100%" onclick="document.getElementById('modalBox').style.display='none'">بستن</button>
+  </div>`;
+  m.style.display = 'flex';
+};
+
+window.sendCallInviteTo = async function(num, name){
+  document.getElementById('modalBox').style.display = 'none';
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  const me = window.normId(localStorage.getItem('nava_id') || '');
+  const myName = localStorage.getItem('nava_name') || 'کاربر نوا';
+  const rk = [me, window.normId(num)].sort().join('_');
+  await fetch(DB + '/chats/' + rk + '.json', {
+    method: 'POST',
+    body: JSON.stringify({from: me, fromName: myName, to: num, txt: '📞 دعوت فوری به تماس گروهی نوا! هم‌اکنون تماس بگیرید.', t: Date.now(), seen: false})
+  }).catch(()=>{});
+  alert('✅ دعوت‌نامه پیوستن به تماس برای ' + name + ' ارسال شد.');
+};
+</script>
+<script>
+// ۱. صدای بوق زنگ قوی، طولانی و استاندارد (هم برای تماس‌گیرنده و هم تماس ورودی)
+window.navaRing = function(inc){
+  if(window.navaCallState && window.navaCallState.ring){
+    clearInterval(window.navaCallState.ring);
+    window.navaCallState.ring = null;
+  }
+  if(inc === 'stop') return;
+  try{
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const playTone = () => {
+      const o1 = ctx.createOscillator(), o2 = ctx.createOscillator(), g = ctx.createGain();
+      o1.type = 'sine'; o2.type = 'sine';
+      o1.frequency.value = inc ? 587.33 : 440;
+      o2.frequency.value = inc ? 783.99 : 480;
+      g.gain.setValueAtTime(0.38, ctx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 1.35);
+      o1.connect(g); o2.connect(g); g.connect(ctx.destination);
+      o1.start(); o2.start();
+      o1.stop(ctx.currentTime + 1.4); o2.stop(ctx.currentTime + 1.4);
+      if(inc && navigator.vibrate) navigator.vibrate([600, 300, 600]);
+    };
+    playTone();
+    window.navaCallState.ring = setInterval(playTone, inc ? 2200 : 3200);
+  }catch(e){}
+};
+
+// ۲. افزودن دکمه ایموجی (😊) در نوار پایین چت بدون شلوغ کردن صفحه
+(function(){
+  const inp = document.getElementById('mInp');
+  const room = document.getElementById('chatRoom');
+  if(!inp || !room || document.getElementById('navaEmojiToggle')) return;
+
+  const emBtn = document.createElement('button');
+  emBtn.id = 'navaEmojiToggle';
+  emBtn.className = 'btn-g';
+  emBtn.style.cssText = 'padding:9px 10px;font-size:18px;flex-shrink:0';
+  emBtn.textContent = '😊';
+
+  const panel = document.createElement('div');
+  panel.id = 'navaEmojiDrawer';
+  panel.style.cssText = 'display:none;padding:10px;background:rgba(4,16,22,0.97);border-top:1px solid var(--bdr);grid-template-columns:repeat(8,1fr);gap:8px;font-size:22px;text-align:center';
+  const list = ['😀','😂','😍','🥰','😘','😊','🙏','❤️','🌹','🌸','👍','👏','🎉','🎂','🌙','🤲','🔥','✨','😢','😭','🤝','💯','📞','🏛️'];
+  panel.innerHTML = list.map(e => `<span style="cursor:pointer" onclick="document.getElementById('mInp').value+='${e}';document.getElementById('mInp').focus()">${e}</span>`).join('');
+
+  emBtn.onclick = () => { panel.style.display = panel.style.display === 'none' ? 'grid' : 'none'; };
+  inp.parentNode.insertBefore(emBtn, inp);
+  room.insertBefore(panel, inp.parentNode);
+})();
+</script>
 
 </body>
 </html>
