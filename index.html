@@ -6548,6 +6548,265 @@ window.smartPhoneNorm = function(raw){
   }catch(e){}
 })();
 </script>
+<script>
+(function(){
+  // ۱. موتور پخش صدای طبیعی (جلوگیری از خواندن فارسی با لهجه نامفهوم انگلیسی)
+  function speakSmartPersian(text){
+    const sub = document.getElementById('navaAiSub');
+    if(sub) sub.textContent = '💠 ' + text;
+    try{
+      if('speechSynthesis' in window){
+        window.speechSynthesis.cancel();
+        const vs = window.speechSynthesis.getVoices() || [];
+        // اولویت با صدای فارسی، دری و سپس عربی (که حروف فارسی را درست تلفظ می‌کند)
+        const voice = vs.find(v => /^(fa|prs)/i.test(v.lang)) || vs.find(v => /^ar/i.test(v.lang));
+        if(voice){
+          const u = new SpeechSynthesisUtterance(text);
+          u.voice = voice;
+          u.lang = voice.lang;
+          u.rate = 0.95;
+          window.speechSynthesis.speak(u);
+        }
+      }
+    }catch(e){}
+  }
+
+  // ۲. موتور جستجوی هوشمند در تمام دکمه‌ها و ابزارهای مخفی داخل تنظیمات و تب‌ها
+  function openAnyInternalTool(keyword){
+    const cleanKey = keyword.replace(/ی/g,'ي').replace(/ک/g,'ك').trim();
+    if(cleanKey.length < 2) return false;
+
+    const clickables = Array.from(document.querySelectorAll('button, [onclick], .card, .tool-item, .set-item, div[style*="cursor:pointer"]'));
+    for(const el of clickables){
+      if(el.id === 'navaAiDock' || el.closest('#navaAiDock')) continue;
+      const txt = (el.textContent || '').replace(/ی/g,'ي').replace(/ک/g,'ك').trim();
+      if(txt && txt.length < 60 && txt.includes(cleanKey)){
+        el.click();
+        return true;
+      }
+    }
+    return false;
+  }
+
+  // ۳. پردازشگر جامع فرمان‌های صوتی نوا
+  window.handleSmartNavaCmd = function(raw){
+    const cmd = String(raw || '').trim();
+    const low = cmd.toLowerCase();
+
+    // الف) پرسیدن قیمت دلار و ارزها + خواندن عدد واقعی از صفحه
+    if(low.includes('دلار') || low.includes('دالر') || low.includes('نرخ') || low.includes('ارز') || low.includes('یورو') || low.includes('لیر')){
+      document.querySelectorAll('.nav button')[2]?.click();
+      document.getElementById('foldSaraiAll')?.classList.add('open');
+      setTimeout(() => {
+        const usdEl = document.getElementById('saraiUsd') || document.querySelector('[id*="usd" i], [id*="Usd"]');
+        const rateTxt = usdEl ? usdEl.textContent.trim() : '';
+        if(rateTxt){
+          speakSmartPersian('نرخ فعلی دلار در سرای شهزاده ' + rateTxt + ' است');
+        } else {
+          speakSmartPersian('جدول زنده نرخ ارزها و سرای شهزاده باز شد');
+        }
+      }, 300);
+      return;
+    }
+
+    // ب) تماس صوتی یا تصویری با مخاطب
+    if(low.includes('زنگ') || low.includes('تماس')){
+      let cnts = [];
+      try{ cnts = JSON.parse(localStorage.getItem('n_cnts') || '[]'); }catch(e){}
+      const namePart = low.replace(/(نوا|سلام|به|با|زنگ بزن|تماس بگیر|تماس|تصویری|صوتی|را|رو)/g, ' ').replace(/\s+/g, ' ').trim();
+      const trg = namePart ? cnts.find(c => c?.name && (c.name.toLowerCase().includes(namePart) || namePart.includes(c.name.toLowerCase()))) : null;
+      if(trg){
+        const isV = low.includes('تصویری');
+        speakSmartPersian('در حال برقراری تماس با ' + trg.name);
+        document.querySelectorAll('.nav button')[1]?.click();
+        const inp = document.getElementById('trgId');
+        if(inp) inp.value = trg.num;
+        setTimeout(() => { if(typeof window.goCall === 'function') window.goCall(isV); }, 700);
+        return;
+      }
+    }
+
+    // ج) باز کردن تنظیمات (چرخ‌دنده)
+    if(low.includes('تنظیمات') || low.includes('پروفایل')){
+      document.querySelector('button[onclick*="Settings"], button[onclick*="set"], .hdr button')?.click();
+      speakSmartPersian('بخش تنظیمات و ابزارها باز شد');
+      return;
+    }
+
+    // د) باز کردن هر ابزار داخلی (کارت‌ساز تبریک، استعلام گوشی، قرارداد، فال، ماشین‌حساب و...)
+    const toolQuery = low.replace(/(نوا|سلام|لطفاً|لطفا|بخش|قسمت|برنامه|ابزار|را|رو|باز کن|بیاور|بیار|نشان بده|اجرا کن|برو به|برو)/g, ' ').replace(/\s+/g, ' ').trim();
+    if(toolQuery && openAnyInternalTool(toolQuery)){
+      speakSmartPersian('بخش ' + toolQuery + ' باز شد');
+      return;
+    }
+
+    // هـ) باز کردن چت با نام مخاطب
+    let cnts = [];
+    try{ cnts = JSON.parse(localStorage.getItem('n_cnts') || '[]'); }catch(e){}
+    const chatTrg = toolQuery ? cnts.find(c => c?.name && (c.name.toLowerCase().includes(toolQuery) || toolQuery.includes(c.name.toLowerCase()))) : null;
+    if(chatTrg && typeof window.openRoom === 'function'){
+      speakSmartPersian('چت ' + chatTrg.name + ' باز شد');
+      window.openRoom(chatTrg.num, chatTrg.name);
+      return;
+    }
+
+    speakSmartPersian('فرمان «' + cmd + '» دریافت شد؛ لطفاً نام ابزار یا مخاطب را دقیق‌تر بگویید');
+  };
+
+  // اتصال پردازشگر جدید به دکمه دستیار صوتی
+  window.triggerNavaVoice = function(e){
+    if(e && e.stopPropagation) e.stopPropagation();
+    const dock = document.getElementById('navaAiDock'), tit = document.getElementById('navaAiTitle');
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if(!SR){
+      const c = prompt('فرمان خود را بنویسید (مثلاً: کارت ساز تبریک / دلار چند است):');
+      if(c) window.handleSmartNavaCmd(c);
+      return;
+    }
+    const rec = new SR();
+    rec.lang = 'fa-IR';
+    if(dock) dock.classList.add('listening');
+    if(tit) tit.textContent = '🎙️ مستقیم صحبت کنید...';
+    rec.onresult = ev => {
+      const said = ev.results[0][0].transcript.trim();
+      if(dock) dock.classList.remove('listening');
+      if(tit) tit.textContent = 'نوا گوش می‌دهد...';
+      window.handleSmartNavaCmd(said);
+    };
+    rec.onerror = rec.onend = () => {
+      if(dock) dock.classList.remove('listening');
+      if(tit) tit.textContent = 'نوا گوش می‌دهد...';
+    };
+    try{ rec.start(); }catch(err){}
+  };
+
+  const dockEl = document.getElementById('navaAiDock');
+  if(dockEl) dockEl.onclick = window.triggerNavaVoice;
+})();
+</script>
+<script>
+(function(){
+  // ۱. حذف قطعی هر دکمه یا عنوان «ترجمه» از داخل نوار واکنش و ریپلای
+  const rBar = document.getElementById('navaReactBar');
+  if(rBar){
+    rBar.querySelectorAll('button, span').forEach(el => {
+      if((el.textContent || '').includes('ترجمه') || (el.getAttribute('onclick') || '').includes('Trans')){
+        el.remove();
+      }
+    });
+  }
+
+  // ۲. مسدود کردن پنجره ناخواسته «ترجمه این پیام به:» هنگام لمس پیام‌ها (ترجمه فقط از دکمه پایین در دسترس بماند)
+  const _origTransModal = window.openMsgTransModal;
+  window.openMsgTransModal = function(){
+    // اگر از نوار پایین زده شده باشد اجرا شود، اما با لمس پیام در چت باز نشود
+    if(window._allowBottomTrans){
+      window._allowBottomTrans = false;
+      if(typeof _origTransModal === 'function') return _origTransModal.apply(this, arguments);
+    }
+  };
+
+  // اجازه دادن فقط به دکمه مترجم در نوار پایین کنار محل تایپ
+  document.querySelectorAll('.cr-inp button').forEach(btn => {
+    if((btn.textContent || '').includes('🌐') || (btn.getAttribute('onclick') || '').includes('Trans')){
+      btn.addEventListener('click', () => { window._allowBottomTrans = true; }, true);
+    }
+  });
+})();
+</script>
+<script>
+(function(){
+  // نرخ‌های به‌روز بازار به عنوان پایه پشتیبان در صورت قطعی اینترنت
+  let liveAfnRates = {
+    USD: 66.50,
+    EUR: 70.10,
+    TRY: 1.28,
+    SAR: 17.72,
+    PKR1000: 239.0,
+    IRR1000: 0.85
+  };
+
+  // دریافت لحظه‌ای و زنده نرخ تمام ارزهای دنیا بر پایه افغانی (AFN)
+  async function fetchRealWorldRates(){
+    const globalBox = document.getElementById('globalRatesBox') || document.querySelector('#foldSaraiAll div[style*="margin-top"]');
+    try{
+      const url = 'https://' + 'open.er-api' + '.com/v6/latest/USD';
+      const res = await fetch(url);
+      if(res.ok){
+        const data = await res.json();
+        if(data && data.rates && data.rates.AFN){
+          const afn = data.rates.AFN;
+          liveAfnRates.USD = Number(afn.toFixed(2));
+          if(data.rates.EUR) liveAfnRates.EUR = Number((afn / data.rates.EUR).toFixed(2));
+          if(data.rates.TRY) liveAfnRates.TRY = Number((afn / data.rates.TRY).toFixed(2));
+          if(data.rates.SAR) liveAfnRates.SAR = Number((afn / data.rates.SAR).toFixed(2));
+          if(data.rates.PKR) liveAfnRates.PKR1000 = Number(((afn / data.rates.PKR) * 1000).toFixed(1));
+        }
+      }
+    }catch(e){}
+
+    // به‌روزرسانی اعداد روی کارت‌های سرای شهزاده در صفحه
+    document.querySelectorAll('#foldSaraiAll div').forEach(el => {
+      if(el.children.length === 0){
+        const t = el.textContent.trim();
+        if(t.startsWith('70.5')) el.textContent = liveAfnRates.USD + ' افغانی';
+        else if(t.startsWith('76.2')) el.textContent = liveAfnRates.EUR + ' افغانی';
+        else if(t.startsWith('2.05')) el.textContent = liveAfnRates.TRY + ' افغانی';
+        else if(t.startsWith('18.8')) el.textContent = liveAfnRates.SAR + ' افغانی';
+        else if(t.startsWith('252')) el.textContent = liveAfnRates.PKR1000 + ' افغانی';
+      }
+    });
+
+    // پر کردن بخش «نرخ جهانی ارزها (AFN)» تا خطا ندهد
+    const errNodes = Array.from(document.querySelectorAll('#foldSaraiAll div, #foldSaraiAll p')).filter(n => n.textContent.includes('خطا در دریافت') || n.textContent.includes('در حال دریافت'));
+    errNodes.forEach(n => {
+      n.innerHTML = `<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:12px;color:#cbd5e1;margin-top:6px">
+        <div>🇺🇸 ۱ دلار: <b style="color:#00f5e4">${liveAfnRates.USD} افغانی</b></div>
+        <div>🇹🇷 ۱ لیر: <b style="color:#00f5e4">${liveAfnRates.TRY} افغانی</b></div>
+        <div>🇪🇺 ۱ یورو: <b style="color:#00f5e4">${liveAfnRates.EUR} افغانی</b></div>
+        <div>🇸🇦 ۱ ریال: <b style="color:#00f5e4">${liveAfnRates.SAR} افغانی</b></div>
+      </div>`;
+    });
+
+    recalcNavaExchange();
+  }
+
+  // اتصال ماشین‌حساب تبدیل سریع به نرخ زنده و دقیق
+  function recalcNavaExchange(){
+    const sel = document.querySelector('#foldSaraiAll select');
+    const inp = document.querySelector('#foldSaraiAll input');
+    const resEl = document.getElementById('calcRes') || Array.from(document.querySelectorAll('#foldSaraiAll div')).find(d => d.children.length === 0 && d.textContent.includes('افغانی') && /[۰-۹0-9,]/.test(d.textContent) && !d.textContent.includes('.'));
+    if(!sel || !inp || !resEl) return;
+
+    const rawAmt = String(inp.value || '').replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/,/g, '').trim();
+    const amt = parseFloat(rawAmt) || 0;
+    const cur = (sel.value || sel.options[sel.selectedIndex]?.text || '').toUpperCase();
+
+    let rate = liveAfnRates.USD;
+    if(cur.includes('TRY') || cur.includes('لیر')) rate = liveAfnRates.TRY;
+    else if(cur.includes('EUR') || cur.includes('یورو')) rate = liveAfnRates.EUR;
+    else if(cur.includes('SAR') || cur.includes('ریال')) rate = liveAfnRates.SAR;
+    else if(cur.includes('PKR') || cur.includes('کلدار')) rate = liveAfnRates.PKR1000 / 1000;
+    else if(cur.includes('IRR') || cur.includes('تومان')) rate = liveAfnRates.IRR1000 / 1000;
+
+    const totalAfn = Math.round(amt * rate);
+    resEl.textContent = totalAfn.toLocaleString('fa-IR') + ' افغانی';
+  }
+
+  // اتصال رویداد تایپ و تغییر ارز در ماشین‌حساب
+  const calcInp = document.querySelector('#foldSaraiAll input');
+  const calcSel = document.querySelector('#foldSaraiAll select');
+  if(calcInp) calcInp.addEventListener('input', recalcNavaExchange);
+  if(calcSel) calcSel.addEventListener('change', recalcNavaExchange);
+
+  // اتصال به دکمه «به‌روزرسانی»
+  document.querySelectorAll('#foldSaraiAll button').forEach(b => {
+    if((b.textContent || '').includes('روزرسانی')) b.onclick = fetchRealWorldRates;
+  });
+
+  fetchRealWorldRates();
+})();
+</script>
 
 </body>
 </html>
