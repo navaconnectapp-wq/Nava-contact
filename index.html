@@ -2180,7 +2180,117 @@ body.in-prof-tab{padding-bottom:75px !important}
   if(adBtn) adBtn.textContent = 'ثبت تبلیغ شما 🚀';
 })();
 </script>
+<script>
+(function(){
+  // ۱. آزاد کردن فوری تمام دکمه‌های پایین صفحه (شماره‌گیر و پروفایل و صرافی)
+  document.querySelectorAll('.nav button').forEach(function(btn, idx){
+    btn.onclick = function(){
+      const targets = ['t-chats', 't-call', 't-prof'];
+      document.querySelectorAll('.tab-p').forEach(p => p.classList.remove('act'));
+      document.getElementById(targets[idx]).classList.add('act');
+      document.querySelectorAll('.nav button').forEach(b => b.classList.remove('act'));
+      btn.classList.add('act');
+      document.getElementById('stBar').style.display = (idx === 0) ? 'flex' : 'none';
+      document.getElementById('adBan').style.display = (idx === 0) ? 'flex' : 'none';
+      document.body.classList.toggle('in-prof-tab', idx === 2);
+      if(idx === 1 && typeof renderQuickCalls === 'function') renderQuickCalls();
+    };
+  });
 
+  // ۲. جلوگیری از حرف زدن به زبان ترکی (فقط دری/فارسی یا زنگ پاسخگو)
+  function playNavaTone(){
+    try{
+      ensureAudio();
+      const n = audioCtx.currentTime;
+      [587.33, 880.00].forEach(function(f, i){
+        const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+        o.type = 'sine'; o.frequency.setValueAtTime(f, n + i*0.1);
+        g.gain.setValueAtTime(0.01, n + i*0.1);
+        g.gain.linearRampToValueAtTime(0.35, n + i*0.1 + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.001, n + i*0.1 + 0.25);
+        o.connect(g); g.connect(audioCtx.destination);
+        o.start(n + i*0.1); o.stop(n + i*0.1 + 0.28);
+      });
+    }catch(e){}
+  }
+
+  navaSpeak = function(text){
+    playNavaTone();
+    try{
+      if('speechSynthesis' in window){
+        window.speechSynthesis.cancel();
+        const voices = window.speechSynthesis.getVoices();
+        // فقط صدای فارسی/دری را انتخاب کن و هرگز صدای ترکی را انتخاب نکن
+        const faVoice = voices.find(v => v.lang.toLowerCase().includes('fa') || v.lang.toLowerCase().includes('prs'));
+        if(faVoice){
+          const u = new SpeechSynthesisUtterance(text);
+          u.voice = faVoice;
+          u.lang = faVoice.lang;
+          u.rate = 0.98;
+          window.speechSynthesis.speak(u);
+        }
+      }
+    }catch(e){}
+  };
+
+  // ۳. پیدا کردن هوشمند مخاطب (چه با فاصله مثل «بابا حاجی» چه بی‌فاصله مثل «باباحاجی»)
+  function smartMatchContact(spoken){
+    const norm = toEnDigits(spoken).toLowerCase()
+      .replace(/(نوا|نوار|به|با|زنگ بزن|تماس بگیر|تماس|تصویری|صوتی|چت|پیام بده|باز کن|صفحه|را|رو)/g, ' ')
+      .trim();
+    if(!norm) return null;
+    const noSpaceSpoken = norm.replace(/\s+/g, '');
+    return cnts.find(function(c){
+      if(!c || !c.name) return false;
+      const cName = c.name.toLowerCase();
+      const noSpaceName = cName.replace(/\s+/g, '');
+      if(noSpaceName.includes(noSpaceSpoken) || noSpaceSpoken.includes(noSpaceName)) return true;
+      return norm.split(/\s+/).some(w => w.length > 1 && cName.includes(w));
+    });
+  }
+
+  processNavaCommand = function(raw){
+    const cmd = toEnDigits(raw).trim().toLowerCase();
+    const sub = document.getElementById('navaAiSub');
+    const trg = smartMatchContact(cmd);
+
+    if(cmd.includes('تصویری') && trg){
+      if(sub) sub.textContent = 'اجرا: تماس تصویری با ' + trg.name;
+      navaSpeak('اجرا می‌کنم، تماس تصویری با ' + trg.name);
+      qCall(trg.num, true);
+      return;
+    }
+    if((cmd.includes('زنگ') || cmd.includes('تماس')) && trg){
+      if(sub) sub.textContent = 'اجرا: تماس صوتی با ' + trg.name;
+      navaSpeak('اجرا می‌کنم، در حال تماس با ' + trg.name);
+      qCall(trg.num, false);
+      return;
+    }
+    if((cmd.includes('چت') || cmd.includes('پیام') || cmd.includes('باز')) && trg){
+      if(sub) sub.textContent = 'اجرا: باز کردن چت ' + trg.name;
+      navaSpeak('اجرا می‌کنم');
+      openRoom(trg.num, trg.name);
+      return;
+    }
+    if(cmd.includes('دلار') || cmd.includes('نرخ') || cmd.includes('ارز') || cmd.includes('صرافی')){
+      const usd = saraiCur?.usd?.v || '70.5';
+      if(sub) sub.textContent = 'نرخ دلار سرای شهزاده: ' + usd + ' افغانی';
+      navaSpeak('نرخ دلار سرای شهزاده ' + usd + ' افغانی است');
+      document.querySelectorAll('.nav button')[2].click();
+      return;
+    }
+    if(trg){
+      if(sub) sub.textContent = 'اجرا: باز کردن ' + trg.name;
+      navaSpeak('اجرا می‌کنم');
+      openRoom(trg.num, trg.name);
+      return;
+    }
+    if(sub) sub.textContent = 'متوجه نشدم: «' + raw + '»';
+    playNavaTone();
+  };
+})();
+</script>
+  
 </body>
 </html>
 
