@@ -8278,6 +8278,156 @@ window.smartPhoneNorm = function(raw){
   }
 })();
 </script>
+<script>
+// ۱. صدای زن فارسی ایرانی واضح و آرام
+window.speakIranianFemale = function(text){
+  const sub = document.getElementById('navaAiSub');
+  if(sub) sub.textContent = '💠 ' + text;
+  let player = document.getElementById('navaVoicePlayer');
+  if(!player){
+    player = document.createElement('audio');
+    player.id = 'navaVoicePlayer';
+    document.body.appendChild(player);
+  }
+  try{
+    player.src = 'https://' + 'translate.googleapis' + '.com/translate_tts?ie=UTF-8&client=gtx&tl=fa&q=' + encodeURIComponent(text);
+    player.playbackRate = 0.92;
+    player.play().catch(() => {
+      if('speechSynthesis' in window){
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        const vs = window.speechSynthesis.getVoices() || [];
+        const fv = vs.find(v => /^(fa|prs|ar)/i.test(v.lang));
+        if(fv){ u.voice = fv; u.lang = fv.lang; }
+        u.pitch = 1.18; u.rate = 0.88;
+        window.speechSynthesis.speak(u);
+      }
+    });
+  }catch(e){}
+};
+
+// ۲. جستجو و اجرای هر دکمه یا ابزار در کل تب‌ها و بخش‌های مخفی برنامه
+window.executeAnywhereInApp = function(keyword){
+  const clean = keyword.replace(/[\s‌]+/g, '').toLowerCase();
+  if(clean.length < 2) return false;
+  function scan(){
+    const nodes = Array.from(document.querySelectorAll('button, [onclick], a, .card, .tool-item, .set-item, div, span'));
+    const match = nodes.find(el => {
+      if(el.id === 'navaAiDock' || el.closest('#navaAiDock') || el.children.length > 3) return false;
+      const t = (el.textContent || '').replace(/[\s‌]+/g, '').toLowerCase();
+      return t && t.length < 65 && t.includes(clean);
+    });
+    if(match){
+      (match.closest('button, [onclick], a, .cnt-item, .set-item') || match).click();
+      return true;
+    }
+    return false;
+  }
+  if(scan()) return true;
+  const tabs = document.querySelectorAll('.nav button');
+  if(tabs[2]){ tabs[2].click(); if(scan()) return true; }
+  document.querySelectorAll('.fold').forEach(f => f.classList.add('open'));
+  if(scan()) return true;
+  if(tabs[1]){ tabs[1].click(); if(scan()) return true; }
+  if(tabs[0]){ tabs[0].click(); if(scan()) return true; }
+  return false;
+};
+</script>
+<script>
+window.navaMasterBrain = function(raw){
+  let cmd = String(raw || '').trim()
+    .replace(/با\s*باجی|بابا\s*جی/g, 'باباحاجی')
+    .replace(/کار\s*ساز/g, 'کارت‌ساز')
+    .replace(/سودی/g, 'سعودی');
+  const compact = cmd.replace(/[\s‌]+/g, '').toLowerCase();
+  const rates = window.navaLiveRates || { USD: 66.6, EUR: 70.41, TRY: 1.28, SAR: 17.76, AED: 18.13, GBP: 84.5, PKR: 0.241, IRR: 0.00085 };
+
+  const curMap = [
+    {k: ['ریال','سعودی'], msg: 'نرخ هر ریال سعودی ' + rates.SAR + ' افغانی است'},
+    {k: ['لیر'], msg: 'نرخ هر لیر ترکیه ' + rates.TRY + ' افغانی است'},
+    {k: ['یورو'], msg: 'نرخ هر یورو ' + rates.EUR + ' افغانی است'},
+    {k: ['درهم'], msg: 'نرخ هر درهم امارات ' + rates.AED + ' افغانی است'},
+    {k: ['کلدار'], msg: 'نرخ هزار کلدار پاکستان ' + Math.round(rates.PKR * 1000) + ' افغانی است'},
+    {k: ['تومان'], msg: 'نرخ هزار تومان ایران ' + (rates.IRR * 1000).toFixed(2) + ' افغانی است'},
+    {k: ['دلار','دالر'], msg: 'نرخ هر دلار آمریکا ' + rates.USD + ' افغانی است'}
+  ];
+  for(const item of curMap){
+    if(item.k.some(w => compact.includes(w))){
+      document.querySelectorAll('.nav button')[2]?.click();
+      document.getElementById('foldSaraiAll')?.classList.add('open');
+      window.speakIranianFemale(item.msg);
+      return;
+    }
+  }
+
+  const topic = cmd.replace(/(نوا|سلام|لطفاً|لطفا|بخش|قسمت|ابزار|برنامه|چت|صفحه|منوی|را|رو|بکش|بکش بیرون|باز کن|بیاور|بیار|نشان بده|اجرا کن|روشن کن|فعال کن|برو به|برو|زنگ بزن|تماس بگیر|تصویری|صوتی|چند است|به افغانی)/g, ' ').replace(/\s+/g, ' ').trim();
+  const topicCompact = topic.replace(/[\s‌]+/g, '').toLowerCase();
+
+  if(topicCompact.length >= 2){
+    let cnts = [];
+    try{ cnts = JSON.parse(localStorage.getItem('n_cnts') || '[]'); }catch(e){}
+    const peer = cnts.find(c => {
+      const nm = String(c?.name || '').replace(/[\s‌]+/g, '').toLowerCase();
+      return nm && (nm.includes(topicCompact) || topicCompact.includes(nm));
+    });
+    if(peer){
+      if(compact.includes('زنگ') || compact.includes('تماس')){
+        const isV = compact.includes('تصویری');
+        window.speakIranianFemale('در حال تماس با ' + peer.name);
+        document.querySelectorAll('.nav button')[1]?.click();
+        const inp = document.getElementById('trgId');
+        if(inp) inp.value = peer.num;
+        setTimeout(() => { if(typeof window.goCall === 'function') window.goCall(isV); }, 600);
+      } else if(typeof window.openRoom === 'function'){
+        window.speakIranianFemale('چت ' + peer.name + ' باز شد');
+        window.openRoom(peer.num, peer.name);
+      }
+      return;
+    }
+    if(window.executeAnywhereInApp(topicCompact)){
+      window.speakIranianFemale('بخش ' + topic + ' اجرا شد');
+      return;
+    }
+  }
+  window.speakIranianFemale('بفرمایید، گوش می‌دهم');
+};
+</script>
+<script>
+(function(){
+  const oldDock = document.getElementById('navaAiDock');
+  if(!oldDock) return;
+  const dock = oldDock.cloneNode(true);
+  oldDock.parentNode.replaceChild(dock, oldDock);
+
+  dock.onclick = function(){
+    const p = document.getElementById('navaVoicePlayer');
+    if(p) try{ p.play().catch(()=>{}); }catch(e){}
+
+    const tit = document.getElementById('navaAiTitle');
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if(!SR){
+      const c = prompt('فرمان خود را بنویسید:');
+      if(c) window.navaMasterBrain(c);
+      return;
+    }
+    const rec = new SR();
+    rec.lang = 'fa-IR';
+    dock.classList.add('listening');
+    if(tit) tit.textContent = '🎙️ مستقیم صحبت کنید...';
+
+    rec.onresult = ev => {
+      dock.classList.remove('listening');
+      if(tit) tit.textContent = 'نوا گوش می‌دهد...';
+      window.navaMasterBrain(ev.results[0][0].transcript);
+    };
+    rec.onerror = rec.onend = () => {
+      dock.classList.remove('listening');
+      if(tit) tit.textContent = 'نوا گوش می‌دهد...';
+    };
+    try{ rec.start(); }catch(err){}
+  };
+})();
+</script>
 
 </body>
 </html>
