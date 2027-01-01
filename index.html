@@ -5949,6 +5949,89 @@ window.smartPhoneNorm = function(raw){
   };
 })();
 </script>
+<script>
+(function(){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  const norm = window.smartPhoneNorm || (r => String(r||'').trim().toLowerCase().replace(/^0/,''));
+  const me = norm(localStorage.getItem('nava_id') || '');
+  let currentPeer = '';
+
+  // ۱. ذخیره دقیق طرف مقابل هنگام شروع تماس یا پاسخ دادن
+  const _g = window.goCall;
+  window.goCall = async function(v){
+    currentPeer = norm(document.getElementById('trgId')?.value || '');
+    if(me) fetch(DB + '/calls/' + me + '/hangup.json', {method:'DELETE'}).catch(()=>{});
+    if(currentPeer) fetch(DB + '/calls/' + currentPeer + '/hangup.json', {method:'DELETE'}).catch(()=>{});
+    if(typeof _g === 'function') return _g.apply(this, arguments);
+  };
+
+  const _a = window.ansCall;
+  window.ansCall = async function(){
+    try{
+      const r = await fetch(DB + '/calls/' + me + '/offer.json');
+      const off = await r.json();
+      if(off && off.from) currentPeer = norm(off.from);
+    }catch(e){}
+    if(me) fetch(DB + '/calls/' + me + '/hangup.json', {method:'DELETE'}).catch(()=>{});
+    if(typeof _a === 'function') return _a.apply(this, arguments);
+  };
+
+  // ۲. تابع قطع کامل تماس، بستن صدا و دوربین و ارسال سیگنال قطع به گوشی مقابل
+  window.forceCloseCallNow = function(sendHangupToPeer){
+    if(sendHangupToPeer && currentPeer){
+      fetch(DB + '/calls/' + currentPeer + '/hangup.json', {method:'PUT', body:'true'}).catch(()=>{});
+      fetch(DB + '/calls/' + currentPeer + '/offer.json', {method:'DELETE'}).catch(()=>{});
+    }
+    if(me){
+      fetch(DB + '/calls/' + me + '/offer.json', {method:'DELETE'}).catch(()=>{});
+      fetch(DB + '/calls/' + me + '/answer.json', {method:'DELETE'}).catch(()=>{});
+    }
+    // خاموش کردن قطعی میکروفون و دوربین و بستن WebRTC تا صدا ادامه پیدا نکند
+    try{
+      if(window.lStream){ window.lStream.getTracks().forEach(t => t.stop()); window.lStream = null; }
+      if(window.pc){ window.pc.close(); window.pc = null; }
+      const rv = document.getElementById('remV');
+      const lv = document.getElementById('locV');
+      if(rv){ rv.pause(); rv.srcObject = null; }
+      if(lv){ lv.pause(); lv.srcObject = null; }
+    }catch(e){}
+
+    if(typeof window.stopRing === 'function') window.stopRing();
+    if(typeof window.stopDialTone === 'function') window.stopDialTone();
+    const callUI = document.getElementById('callUI');
+    const incUI = document.getElementById('incUI');
+    if(callUI) callUI.style.display = 'none';
+    if(incUI) incUI.style.display = 'none';
+    currentPeer = '';
+  };
+
+  // اتصال مستقیم دکمه قرمز پایان به قطع همزمان
+  const endBtn = document.querySelector('#callUI .btn-r');
+  if(endBtn){
+    endBtn.onclick = function(e){
+      if(e) e.stopPropagation();
+      window.forceCloseCallNow(true);
+    };
+  }
+  window.endC = function(){ window.forceCloseCallNow(true); };
+
+  // ۳. گوش دادن هر ۱ ثانیه برای دریافت سیگنال قطع از گوشی مقابل
+  if(me){
+    setInterval(async () => {
+      const inCall = document.getElementById('callUI')?.style.display === 'block';
+      const inRing = document.getElementById('incUI')?.style.display === 'flex';
+      if(!inCall && !inRing) return;
+      try{
+        const r = await fetch(DB + '/calls/' + me + '/hangup.json');
+        if(await r.json() === true){
+          fetch(DB + '/calls/' + me + '/hangup.json', {method:'DELETE'}).catch(()=>{});
+          window.forceCloseCallNow(false);
+        }
+      }catch(e){}
+    }, 1000);
+  }
+})();
+</script>
 
 </body>
 </html>
