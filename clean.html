@@ -768,6 +768,104 @@ window.triggerVoice = function(){
 window.renderContacts();
 window.fetchRates();
 </script>
+<style>
+/* ۱. دکمه‌های شماره‌گیر مربع سه‌بعدی (3D) با خط باریک فیروزه‌ای و ترتیب استاندارد چپ به راست */
+.kp-grid {
+  direction: ltr !important;
+  grid-template-columns: repeat(3, 1fr) !important;
+  gap: 14px !important;
+  max-width: 310px;
+  margin: 14px auto !important;
+}
+.kp-btn {
+  aspect-ratio: 1 / 1 !important;
+  padding: 0 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  font-size: 25px !important;
+  border-radius: 18px !important;
+  border: 1.5px solid #00f5e4 !important;
+  background: linear-gradient(145deg, #0d3b4e, #041822) !important;
+  box-shadow: 0 7px 14px rgba(0,0,0,0.6), inset 0 2px 4px rgba(0,245,228,0.4) !important;
+}
+.kp-btn:active {
+  transform: translateY(3px) scale(0.96) !important;
+  box-shadow: 0 2px 6px rgba(0,245,228,0.5) !important;
+}
+
+/* ۲. رادار و موج صوتی سه‌بعدی داخل صفحه شماره‌گیر (مطابق طرح مفهومی) */
+.nava-radar-box {
+  position: relative;
+  height: 195px;
+  margin: 10px 0 14px;
+  border-radius: 22px;
+  background: radial-gradient(circle, rgba(0,245,228,0.18) 0%, rgba(4,16,22,0.95) 72%);
+  border: 1px solid rgba(0,245,228,0.35);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  cursor: pointer;
+}
+.nava-radar-ring {
+  width: 115px;
+  height: 115px;
+  border-radius: 50%;
+  border: 2px dashed rgba(0,245,228,0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0 28px rgba(0,245,228,0.28), inset 0 0 18px rgba(0,245,228,0.22);
+  animation: spinRadar 14s linear infinite;
+}
+@keyframes spinRadar { 100% { transform: rotate(360deg); } }
+</style>
+
+<script>
+(function(){
+  // ۱. حذف دکمه تکراری «کارت‌ساز تبریک» از تب پروفایل (فقط در منوی سریع ابزارها بماند)
+  document.querySelectorAll('#scrProf button').forEach(btn => {
+    if((btn.textContent || '').includes('کارت‌ساز تبریک')) btn.remove();
+  });
+
+  // ۲. افزودن موج صوتی سه‌بعدی و دکمه باز/بسته کردن صفحه‌کلید اعداد (۰ تا ۹) در تب شماره‌گیر
+  const dialCard = document.querySelector('#scrDial .card');
+  const kpGrid = document.querySelector('#scrDial .kp-grid');
+  if(dialCard && kpGrid && !document.getElementById('navaRadarZone')){
+    // پنهان کردن اولیه صفحه‌کلید اعداد
+    kpGrid.style.display = 'none';
+
+    // ساخت ویجت موج صوتی سه‌بعدی وسط شماره‌گیر
+    const radar = document.createElement('div');
+    radar.id = 'navaRadarZone';
+    radar.className = 'nava-radar-box';
+    radar.onclick = () => { if(typeof window.triggerVoice === 'function') window.triggerVoice(); };
+    radar.innerHTML = `
+      <div class="nava-radar-ring">
+        <div style="width:66px;height:66px;border-radius:50%;background:radial-gradient(circle,#00f5e4,#0284c7);display:flex;align-items:center;justify-content:center;font-size:26px;color:#03151e;animation:none">🎙️</div>
+      </div>
+      <div style="font-size:12px;color:#00f5e4;margin-top:12px;font-weight:bold">نوا گوش می‌دهد — نام مخاطب یا شماره را بگویید...</div>
+    `;
+
+    // ساخت دکمه کشویی نمایش صفحه‌کلید اعداد (۰ تا ۹)
+    const toggleKpBtn = document.createElement('button');
+    toggleKpBtn.className = 'btn-g';
+    toggleKpBtn.style.cssText = 'width:100%;margin-top:6px;border:1px solid rgba(0,245,228,0.4);color:#00f5e4';
+    toggleKpBtn.innerHTML = '🔢 نمایش صفحه‌کلید اعداد (۰ تا ۹)';
+    toggleKpBtn.onclick = function(){
+      const isHidden = kpGrid.style.display === 'none';
+      kpGrid.style.display = isHidden ? 'grid' : 'none';
+      radar.style.display = isHidden ? 'none' : 'flex';
+      toggleKpBtn.innerHTML = isHidden ? '🎙️ بازگشت به موج صوتی هوشمند' : '🔢 نمایش صفحه‌کلید اعداد (۰ تا ۹)';
+    };
+
+    kpGrid.parentNode.insertBefore(radar, kpGrid);
+    kpGrid.parentNode.insertBefore(toggleKpBtn, kpGrid);
+  }
+})();
+</script>
 
 </body>
 </html>
