@@ -1993,6 +1993,44 @@ setInterval(async()=>{
   if(pc&&c&&c.ice){const a=Object.values(c.ice);while(iceIdx<a.length){try{await pc.addIceCandidate(new RTCIceCandidate(a[iceIdx]));}catch(e){}iceIdx++;}}
 },2500);
 </script>
+<script>
+// ۱. زنده کردن فوری نرخ صرافی سرای شهزاده و ماشین‌حساب
+(function(){
+  const rates = [
+    {k:'usd', n:'🇺🇸 دلار آمریکا', v:70.5},
+    {k:'eur', n:'🇪🇺 یورو اروپا', v:76.2},
+    {k:'try', n:'🇹🇷 لیر ترکیه', v:2.05},
+    {k:'irr', n:'🇮🇷 هزار تومان', v:1.15},
+    {k:'pkr', n:'🇵🇰 هزار کلدار', v:252},
+    {k:'sar', n:'🇸🇦 ریال سعودی', v:18.8}
+  ];
+  const g = document.getElementById('saraiGrid');
+  if(g) g.innerHTML = rates.map(r => '<div class="sarai-item"><div style="font-size:11px;color:#94a3b8">'+r.n+'</div><b style="color:#00f5e4;font-size:14px">'+r.v+' افغانی</b></div>').join('');
+  
+  const sel = document.getElementById('calcCur');
+  if(sel) sel.innerHTML = rates.map(r => '<option value="'+r.v+'">'+r.n+'</option>').join('');
+  
+  const amt = document.getElementById('calcAmt');
+  const res = document.getElementById('calcRes');
+  if(amt && sel && res){
+    const calc = () => { res.textContent = (Number(amt.value||0) * Number(sel.value||0)).toLocaleString('fa-IR') + ' افغانی'; };
+    amt.oninput = calc; sel.onchange = calc;
+  }
+
+  // ۲. نمایش نام و آیدی پروفایل + مخاطبین ذخیره‌شده
+  const myId = localStorage.getItem('nava_id') || '';
+  const myName = localStorage.getItem('nava_name') || 'کاربر نوا';
+  const nmEl = document.getElementById('myNameTxt'); if(nmEl) nmEl.textContent = myName;
+  const idEl = document.getElementById('myId'); if(idEl) idEl.textContent = 'آیدی من: ' + myId;
+
+  let cnts = [];
+  try{ cnts = JSON.parse(localStorage.getItem('n_cnts') || '[]'); }catch(e){}
+  const cList = document.getElementById('chatList');
+  if(cList){
+    cList.innerHTML = cnts.length ? cnts.map(c => '<div class="cnt-item"><div style="display:flex;align-items:center"><div class="wa-av">'+(c.name||'ن')[0]+'</div><div><b>'+c.name+'</b><div style="font-size:11px;color:#94a3b8">'+(c.raw||c.num)+'</div></div></div></div>').join('') : '<div style="text-align:center;color:#94a3b8;padding:20px">مخاطبی ثبت نشده است</div>';
+  }
+})();
+</script>
 
 </body>
 </html>
