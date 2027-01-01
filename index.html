@@ -5390,6 +5390,75 @@ window.smartPhoneNorm = function(raw){
   };
 })();
 </script>
+<script>
+(function(){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  const me = window.smartPhoneNorm ? window.smartPhoneNorm(localStorage.getItem('nava_id') || '') : String(localStorage.getItem('nava_id') || '').trim().toLowerCase().replace(/^0/, '');
+
+  window.ansCall = async function(){
+    const incUI = document.getElementById('incUI');
+    const callUI = document.getElementById('callUI');
+    const stTxt = document.getElementById('callStTxt');
+    const locV = document.getElementById('locV');
+    const remV = document.getElementById('remV');
+
+    if(typeof window.stopRing === 'function') window.stopRing();
+    if(incUI) incUI.style.display = 'none';
+    if(callUI) callUI.style.display = 'block';
+    if(stTxt) stTxt.textContent = 'در حال اتصال تصویر و صدا...';
+
+    const off = window.incData;
+    if(!off || !off.sdp) return;
+
+    try{
+      let stream = null;
+      try{
+        stream = await navigator.mediaDevices.getUserMedia({audio: true, video: !!off.vid});
+      }catch(e){
+        stream = await navigator.mediaDevices.getUserMedia({audio: true, video: false});
+      }
+      window.lStream = stream;
+      if(locV) locV.srcObject = stream;
+
+      const s1 = 'stun:' + 'stun.l.google' + '.com:19302';
+      const s2 = 'stun:' + 'stun1.l.google' + '.com:19302';
+      const pc = new RTCPeerConnection({ iceServers: [{urls: s1}, {urls: s2}] });
+      window.pc = pc;
+      stream.getTracks().forEach(t => pc.addTrack(t, stream));
+
+      pc.ontrack = ev => {
+        if(remV && ev.streams[0]){
+          remV.srcObject = ev.streams[0];
+          remV.muted = false;
+          remV.play().catch(()=>{});
+        }
+        if(stTxt) stTxt.textContent = 'در حال مکالمه ⏱️';
+      };
+
+      await pc.setRemoteDescription(new RTCSessionDescription({type: off.type, sdp: off.sdp}));
+      const ans = await pc.createAnswer();
+      await pc.setLocalDescription(ans);
+
+      // صبر کوتاه برای جمع شدن مسیرهای شبکه (ICE) قبل از ارسال پاسخ
+      await new Promise(res => setTimeout(res, 700));
+
+      await fetch(DB + '/calls/' + me + '/answer.json', {
+        method: 'PUT',
+        body: JSON.stringify({
+          sdp: pc.localDescription.sdp,
+          type: pc.localDescription.type,
+          t: Date.now()
+        })
+      });
+
+      if(stTxt) stTxt.textContent = 'در حال مکالمه ⏱️';
+    }catch(err){
+      alert('خطا در اتصال پاسخ تماس: ' + (err.message || ''));
+      if(typeof window.endC === 'function') window.endC(true);
+    }
+  };
+})();
+</script>
 
 </body>
 </html>
