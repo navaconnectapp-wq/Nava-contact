@@ -4161,6 +4161,138 @@ window.endC = function(){
   };
 })();
 </script>
+<script>
+(function(){
+  // ۱. افزودن کادر نمایش نام و شماره مخاطب در بالای صفحه تماس
+  const callUI = document.getElementById('callUI');
+  if(callUI && !document.getElementById('navaCallPeerInfo')){
+    const peerBox = document.createElement('div');
+    peerBox.id = 'navaCallPeerInfo';
+    peerBox.style.cssText = 'position:fixed;top:64px;left:16px;right:16px;text-align:center;z-index:87;pointer-events:none;background:rgba(6,22,30,0.75);backdrop-filter:blur(10px);padding:10px 14px;border-radius:18px;border:1px solid rgba(0,245,228,0.3)';
+    peerBox.innerHTML = '<div id="navaCallPeerName" style="font-size:18px;font-weight:bold;color:#00f5e4"></div><div id="navaCallPeerNum" style="font-size:12px;color:#cbd5e1;margin-top:3px;direction:ltr"></div>';
+    callUI.appendChild(peerBox);
+  }
+
+  function fillCallPeerInfo(rawId, fallbackName){
+    const clean = String(rawId || '').trim().toLowerCase().replace(/^0/, '');
+    let cnts = [];
+    try{ cnts = JSON.parse(localStorage.getItem('n_cnts') || '[]'); }catch(e){}
+    const found = cnts.find(c => String(c.num||'').replace(/^0/,'') === clean || String(c.raw||'') === rawId);
+    const nmEl = document.getElementById('navaCallPeerName');
+    const numEl = document.getElementById('navaCallPeerNum');
+    if(nmEl) nmEl.textContent = found ? found.name : (fallbackName || rawId || 'مخاطب نوا');
+    if(numEl) numEl.textContent = found ? (found.raw || found.num) : (rawId || '');
+  }
+
+  // اتصال به تماس خروجی و تماس ورودی
+  const _origGoCall = window.goCall;
+  if(typeof _origGoCall === 'function'){
+    window.goCall = async function(v){
+      const trg = (document.getElementById('trgId')?.value || '').trim();
+      fillCallPeerInfo(trg, '');
+      return _origGoCall.apply(this, arguments);
+    };
+  }
+  const _origAnsCall = window.ansCall;
+  if(typeof _origAnsCall === 'function'){
+    window.ansCall = async function(){
+      const incTxt = (document.getElementById('incFrom')?.textContent || '').replace(/\(.*\)/, '').trim();
+      fillCallPeerInfo(incTxt, incTxt);
+      return _origAnsCall.apply(this, arguments);
+    };
+  }
+
+  // ۲. افزودن دکمه بلندگو (🔊) در نوار پایین تماس صوتی و تصویری
+  const cBar = document.querySelector('#callUI .c-bar');
+  if(cBar && !document.getElementById('navaSpeakerBtn')){
+    const spkBtn = document.createElement('button');
+    spkBtn.id = 'navaSpeakerBtn';
+    spkBtn.type = 'button';
+    spkBtn.className = 'btn-g';
+    spkBtn.style.cssText = 'border-radius:50%;width:44px;height:44px;padding:0;font-size:18px;background:#00a884;color:#fff';
+    spkBtn.textContent = '🔊';
+    let isLoud = true;
+    spkBtn.onclick = async function(){
+      isLoud = !isLoud;
+      spkBtn.textContent = isLoud ? '🔊' : '🔈';
+      spkBtn.style.background = isLoud ? '#00a884' : '';
+      const rv = document.getElementById('remV');
+      if(rv){
+        rv.muted = false;
+        rv.volume = isLoud ? 1.0 : 0.25;
+        if(rv.setSinkId && navigator.mediaDevices?.enumerateDevices){
+          try{
+            const devs = await navigator.mediaDevices.enumerateDevices();
+            const out = devs.find(d => d.kind === 'audiooutput' && (isLoud ? d.label.toLowerCase().includes('speaker') : d.label.toLowerCase().includes('earpiece')));
+            if(out) await rv.setSinkId(out.deviceId);
+          }catch(e){}
+        }
+      }
+      alert(isLoud ? '🔊 بلندگو فعال شد' : '🔈 صدای معمولی فعال شد');
+    };
+    cBar.insertBefore(spkBtn, cBar.lastElementChild);
+  }
+})();
+</script>
+<script>
+(function(){
+  let bgKeepAudio = null;
+  let wakeSentinel = null;
+
+  // نگهداری اتصال در پس‌زمینه با پخش یک جریان صوتی نامحسوس و قفل صفحه
+  async function keepCallAliveInBackground(){
+    try{
+      if('wakeLock' in navigator && !wakeSentinel){
+        wakeSentinel = await navigator.wakeLock.request('screen');
+      }
+    }catch(e){}
+
+    try{
+      if(!bgKeepAudio){
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        gain.gain.value = 0.0001; // صدای کاملاً نامحسوس برای بیدار نگه داشتن موتور صوتی مرورگر
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        bgKeepAudio = {ctx, osc};
+      }
+      if(bgKeepAudio.ctx.state === 'suspended') await bgKeepAudio.ctx.resume();
+    }catch(e){}
+
+    if('mediaSession' in navigator){
+      try{
+        const peer = document.getElementById('navaCallPeerName')?.textContent || 'مخاطب نوا';
+        navigator.mediaSession.metadata = new MediaMetadata({
+          title: 'مکالمه زنده با ' + peer,
+          artist: 'پیام‌رسان نوا (Nava)',
+          album: 'تماس صوتی فعال'
+        });
+        navigator.mediaSession.playbackState = 'playing';
+      }catch(e){}
+    }
+  }
+
+  // فعال‌سازی خودکار هنگام شروع تماس و هنگام تغییر تب یا پس‌زمینه
+  document.addEventListener('visibilitychange', () => {
+    const inCall = document.getElementById('callUI')?.style.display === 'block';
+    if(inCall) keepCallAliveInBackground();
+  });
+
+  setInterval(() => {
+    const inCall = document.getElementById('callUI')?.style.display === 'block';
+    if(inCall){
+      keepCallAliveInBackground();
+      const rv = document.getElementById('remV');
+      if(rv && rv.paused && rv.srcObject) rv.play().catch(()=>{});
+    } else if(wakeSentinel){
+      try{ wakeSentinel.release(); }catch(e){}
+      wakeSentinel = null;
+    }
+  }, 2000);
+})();
+</script>
 
 </body>
 </html>
