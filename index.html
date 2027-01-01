@@ -4508,6 +4508,232 @@ window.endC = function(){
   };
 })();
 </script>
+<script>
+(function(){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  function cleanId(r){
+    let s = String(r||'').trim().toLowerCase();
+    if(!s) return '';
+    if(s.startsWith('grp_') || s==='nava_bot') return s;
+    if(/[a-z]/.test(s)) return s.replace(/[^a-z0-9_]/g,'');
+    let d = s.replace(/\D/g,'');
+    if(d.startsWith('00')) d = d.slice(2);
+    if((d.startsWith('90')||d.startsWith('98')) && d.length===12) return d.slice(2);
+    if(d.startsWith('93') && d.length===11) return d.slice(2);
+    if(d.startsWith('0') && d.length>=10) d = d.slice(1);
+    return d;
+  }
+  function roomKey(a,b){ return [cleanId(a), cleanId(b)].sort().join('_'); }
+  const me = cleanId(localStorage.getItem('nava_id') || '');
+  const myName = localStorage.getItem('nava_name') || 'کاربر نوا';
+  let activeRemote = '', wasConnected = false, cut30 = null;
+
+  // ۱. حذف کادر دراز وسط تصویر
+  setInterval(() => { document.getElementById('navaCallPeerInfo')?.remove(); }, 400);
+
+  // ۲. تماس مستقیم از داخل صفحه چت (حتی وقتی زیر اسم نوشته «● آنلاین»)
+  const crHdr = document.querySelector('.cr-hdr');
+  if(crHdr){
+    function callFromChat(isVid){
+      const subEl = document.getElementById('crSub');
+      const titleTxt = (document.getElementById('crTitle')?.textContent || '').trim();
+      let target = subEl?.dataset.peer || '';
+      if(!target){
+        const rawSub = (subEl?.textContent || '').trim();
+        if(rawSub && !rawSub.includes('آنلاین') && !rawSub.includes('بازدید')) target = cleanId(rawSub);
+      }
+      if(!target && titleTxt){
+        try{
+          const cnts = JSON.parse(localStorage.getItem('n_cnts') || '[]');
+          const f = cnts.find(c => (c.name||'').trim() === titleTxt);
+          if(f) target = cleanId(f.num || f.raw);
+        }catch(e){}
+      }
+      if(!target) return alert('شماره مخاطب یافت نشد');
+      const inp = document.getElementById('trgId');
+      if(inp) inp.value = target;
+      if(typeof window.goCall === 'function') window.goCall(isVid);
+    }
+    const aBtn = crHdr.querySelector('.hdr-call-a'), vBtn = crHdr.querySelector('.hdr-call-v');
+    if(aBtn) aBtn.onclick = e => { e.stopPropagation(); callFromChat(false); };
+    if(vBtn) vBtn.onclick = e => { e.stopPropagation(); callFromChat(true); };
+  }
+
+  // ۳. ثبت تماس بی‌پاسخ در چت و لیست تاریخچه تماس‌ها
+  async function saveMissedCall(peerId, isIncoming){
+    const pid = cleanId(peerId);
+    if(!me || !pid) return;
+    const tm = new Date().toLocaleTimeString('fa-IR', {hour:'2-digit', minute:'2-digit'});
+    const txt = isIncoming ? ('📵 تماس بی‌پاسخ ورودی (' + tm + ')') : ('📵 تماس بی‌پاسخ (' + tm + ')');
+    await fetch(DB + '/chats/' + roomKey(me, pid) + '.json', {
+      method: 'POST',
+      body: JSON.stringify({from: isIncoming ? pid : me, to: isIncoming ? me : pid, txt, t: Date.now(), seen: false})
+    }).catch(()=>{});
+    let logs = [];
+    try{ logs = JSON.parse(localStorage.getItem('nava_call_records') || '[]'); }catch(e){}
+    logs.unshift({num: pid, raw: pid, name: '', type: '📵 بی‌پاسخ', time: tm, ts: Date.now()});
+    localStorage.setItem('nava_call_records', JSON.stringify(logs.slice(0, 25)));
+    if(typeof window.renderQuickCalls === 'function') window.renderQuickCalls();
+  }
+
+  const prevGo = window.goCall;
+  window.goCall = async function(v){
+    activeRemote = cleanId(document.getElementById('trgId')?.value || '');
+    wasConnected = false;
+    clearTimeout(cut30);
+    if(typeof prevGo === 'function') await prevGo.apply(this, arguments);
+    cut30 = setTimeout(async () => {
+      if(document.getElementById('callUI')?.style.display === 'block' && !wasConnected){
+        await saveMissedCall(activeRemote, false);
+        alert('📵 مخاطب پاسخ نداد');
+        window.endC();
+      }
+    }, 30000);
+  };
+
+  const prevAns = window.ansCall;
+  window.ansCall = async function(){
+    wasConnected = true;
+    clearTimeout(cut30);
+    if(window.incData?.from) activeRemote = cleanId(window.incData.from);
+    if(typeof prevAns === 'function') return prevAns.apply(this, arguments);
+  };
+
+  const prevEnd = window.endC;
+  window.endC = async function(){
+    clearTimeout(cut30);
+    if(!wasConnected && activeRemote) await saveMissedCall(activeRemote, false);
+    if(me) fetch(DB + '/calls/' + me + '.json', {method:'DELETE'}).catch(()=>{});
+    if(activeRemote) fetch(DB + '/calls/' + activeRemote + '.json', {method:'DELETE'}).catch(()=>{});
+    activeRemote = ''; wasConnected = false;
+    if(typeof prevEnd === 'function') prevEnd.apply(this, arguments);
+  };
+
+  // پایش قطع همزمان دو گوشی + تشخیص وصل شدن مکالمه
+  setInterval(async () => {
+    const inCall = document.getElementById('callUI')?.style.display === 'block';
+    const inRing = document.getElementById('incUI')?.style.display === 'flex';
+    const stTxt = document.getElementById('callStTxt')?.textContent || '';
+    if(stTxt.includes('مکالمه')) wasConnected = true;
+    if(!me || (!inCall && !inRing)) return;
+    try{
+      const r1 = await fetch(DB + '/calls/' + me + '.json');
+      const d1 = await r1.json();
+      if(inRing && !d1){
+        const fromId = window.incData?.from || '';
+        if(fromId) await saveMissedCall(fromId, true);
+        if(typeof window.rejCall === 'function') window.rejCall();
+      }
+      if(inCall && activeRemote){
+        const r2 = await fetch(DB + '/calls/' + activeRemote + '.json');
+        const d2 = await r2.json();
+        if(!d1 && !d2){
+          wasConnected = true; activeRemote = '';
+          if(typeof prevEnd === 'function') prevEnd.apply(this, arguments);
+          alert('📵 تماس پایان یافت');
+        }
+      }
+    }catch(e){}
+  }, 1500);
+})();
+</script>
+<script>
+(function(){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  const me = String(localStorage.getItem('nava_id') || '').trim().toLowerCase().replace(/^0/, '');
+  let lastSeenMsgTimes = {}, lastNotifiedOffer = 0;
+
+  // درخواست مجوز اعلان گوشی برای زنگ خوردن در پس‌زمینه
+  if('Notification' in window && Notification.permission === 'default'){
+    document.addEventListener('click', () => { Notification.requestPermission().catch(()=>{}); }, {once: true});
+  }
+
+  function pushSystemAlert(title, body, isCall){
+    try{
+      if(navigator.vibrate) navigator.vibrate(isCall ? [800, 400, 800, 400, 800] : [250, 150, 250]);
+      if('Notification' in window && Notification.permission === 'granted'){
+        const n = new Notification(title, {
+          body: body,
+          tag: isCall ? 'nava_call' : 'nava_msg',
+          renotify: true,
+          requireInteraction: isCall
+        });
+        n.onclick = () => { window.focus(); n.close(); };
+      }
+    }catch(e){}
+  }
+
+  // شنودگر زنده پیام‌های دریافتی و تماس‌های ورودی در پس‌زمینه
+  if(me){
+    setInterval(async () => {
+      try{
+        // ۱. بررسی تماس ورودی در پس‌زمینه
+        const cRes = await fetch(DB + '/calls/' + me + '/offer.json');
+        const off = await cRes.json();
+        if(off && off.sdp && (Date.now() - (off.t || 0) < 30000) && off.t !== lastNotifiedOffer){
+          lastNotifiedOffer = off.t;
+          if(document.hidden){
+            pushSystemAlert('📞 تماس ورودی نوا', (off.fromName || off.from) + ' در حال تماس است...', true);
+          }
+          if(typeof window.startRing === 'function') window.startRing();
+        }
+
+        // ۲. بررسی پیام‌های دریافتی جدید از تمام چت‌ها
+        const roomsRes = await fetch(DB + '/chats.json?shallow=true');
+        const rooms = (await roomsRes.json()) || {};
+        let cnts = [];
+        try{ cnts = JSON.parse(localStorage.getItem('n_cnts') || '[]'); }catch(e){}
+        let listChanged = false;
+
+        for(const rk of Object.keys(rooms)){
+          if(!rk.includes(me) && !rk.startsWith('grp_')) continue;
+          const mRes = await fetch(DB + '/chats/' + rk + '.json?orderBy="$key"&limitToLast=1');
+          const obj = await mRes.json();
+          if(!obj) continue;
+          const msg = Object.values(obj)[0];
+          if(!msg || !msg.t) continue;
+
+          const sender = String(msg.from || '').trim().toLowerCase().replace(/^0/, '');
+          if(sender === me) continue;
+
+          // اگر پیام جدیدی رسیده که قبلاً ندیده بودیم
+          if((msg.t > (lastSeenMsgTimes[rk] || 0)) && msg.seen === false){
+            lastSeenMsgTimes[rk] = msg.t;
+            const peerId = rk.startsWith('grp_') ? rk : sender;
+
+            // آوردن فرستنده به بالاترین ردیف لیست چت‌ها
+            const idx = cnts.findIndex(c => String(c.num||'').replace(/^0/,'') === peerId);
+            if(idx !== -1){
+              const item = cnts.splice(idx, 1)[0];
+              item.lastT = msg.t;
+              cnts.unshift(item);
+            } else {
+              cnts.unshift({
+                name: msg.fromName || ('ناشناس (' + peerId + ')'),
+                num: peerId,
+                raw: peerId,
+                lastT: msg.t
+              });
+            }
+            listChanged = true;
+
+            // پخش اعلان و صدای پیام
+            if(typeof window.playNavaTone === 'function') window.playNavaTone(880, 1046);
+            if(document.hidden){
+              pushSystemAlert('💬 پیام جدید از ' + (msg.fromName || peerId), msg.txt || '📎 فایل رسانه‌ای', false);
+            }
+          }
+        }
+
+        if(listChanged){
+          localStorage.setItem('n_cnts', JSON.stringify(cnts));
+          if(typeof window.rndC === 'function') window.rndC();
+        }
+      }catch(e){}
+    }, 3000);
+  }
+})();
+</script>
 
 </body>
 </html>
