@@ -4777,6 +4777,177 @@ window.endC = function(){
   }
 })();
 </script>
+<script>
+(function(){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  function cleanId(r){
+    let s = String(r||'').trim().toLowerCase();
+    if(!s) return '';
+    if(/[a-z]/.test(s)) return s.replace(/[^a-z0-9_]/g,'');
+    let d = s.replace(/\D/g,'');
+    if(d.startsWith('00')) d = d.slice(2);
+    if((d.startsWith('90')||d.startsWith('98')) && d.length===12) d = d.slice(2);
+    if(d.startsWith('93') && d.length===11) d = d.slice(2);
+    if(d.startsWith('0') && d.length>=10) d = d.slice(1);
+    return d;
+  }
+  const me = cleanId(localStorage.getItem('nava_id') || '');
+  let peerInCall = '';
+
+  const oldGo = window.goCall;
+  window.goCall = async function(v){
+    peerInCall = cleanId(document.getElementById('trgId')?.value || '');
+    if(peerInCall) fetch(DB + '/calls/' + peerInCall + '/hangup.json', {method:'DELETE'}).catch(()=>{});
+    if(me) fetch(DB + '/calls/' + me + '/hangup.json', {method:'DELETE'}).catch(()=>{});
+    if(typeof oldGo === 'function') return oldGo.apply(this, arguments);
+  };
+
+  const oldAns = window.ansCall;
+  window.ansCall = async function(){
+    if(window.incData?.from) peerInCall = cleanId(window.incData.from);
+    if(me) fetch(DB + '/calls/' + me + '/hangup.json', {method:'DELETE'}).catch(()=>{});
+    if(typeof oldAns === 'function') return oldAns.apply(this, arguments);
+  };
+
+  const oldEnd = window.endC;
+  window.endC = function(force){
+    if(peerInCall){
+      fetch(DB + '/calls/' + peerInCall + '/hangup.json', {method:'PUT', body:'true'}).catch(()=>{});
+      fetch(DB + '/calls/' + peerInCall + '/offer.json', {method:'DELETE'}).catch(()=>{});
+    }
+    if(me){
+      fetch(DB + '/calls/' + me + '/hangup.json', {method:'PUT', body:'true'}).catch(()=>{});
+      fetch(DB + '/calls/' + me + '/offer.json', {method:'DELETE'}).catch(()=>{});
+    }
+    peerInCall = '';
+    if(typeof oldEnd === 'function') return oldEnd.call(this, true);
+  };
+
+  setInterval(async () => {
+    const inCall = document.getElementById('callUI')?.style.display === 'block';
+    const inRing = document.getElementById('incUI')?.style.display === 'flex';
+    if(!me || (!inCall && !inRing)) return;
+    try{
+      const r = await fetch(DB + '/calls/' + me + '/hangup.json');
+      if(await r.json() === true){
+        fetch(DB + '/calls/' + me + '/hangup.json', {method:'DELETE'}).catch(()=>{});
+        peerInCall = '';
+        if(inRing && typeof window.rejCall === 'function') window.rejCall();
+        if(inCall && typeof oldEnd === 'function') oldEnd.call(window, true);
+      }
+    }catch(e){}
+  }, 1000);
+})();
+</script>
+<script>
+(function(){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  function cleanId(r){
+    let s = String(r||'').trim().toLowerCase();
+    if(!s) return '';
+    if(s.startsWith('grp_') || s==='nava_bot') return s;
+    if(/[a-z]/.test(s)) return s.replace(/[^a-z0-9_]/g,'');
+    let d = s.replace(/\D/g,'');
+    if(d.startsWith('00')) d = d.slice(2);
+    if((d.startsWith('90')||d.startsWith('98')) && d.length===12) d = d.slice(2);
+    if(d.startsWith('93') && d.length===11) d = d.slice(2);
+    if(d.startsWith('0') && d.length>=10) d = d.slice(1);
+    return d;
+  }
+  function roomKey(a,b){ return [cleanId(a), cleanId(b)].sort().join('_'); }
+  const me = cleanId(localStorage.getItem('nava_id') || '');
+
+  async function markChatSeen(peerId){
+    const pid = cleanId(peerId);
+    if(!me || !pid || pid.startsWith('grp_') || pid === 'nava_bot') return;
+    try{
+      const rk = roomKey(me, pid);
+      const r = await fetch(DB + '/chats/' + rk + '.json');
+      const data = await r.json();
+      if(!data) return;
+      const updates = {};
+      let needPatch = false;
+      Object.entries(data).forEach(([k, m]) => {
+        if(m && cleanId(m.from) !== me && m.seen !== true){
+          updates[k + '/seen'] = true;
+          needPatch = true;
+        }
+      });
+      if(needPatch){
+        await fetch(DB + '/chats/' + rk + '.json', {method:'PATCH', body: JSON.stringify(updates)});
+        if(typeof window.loadChat === 'function') window.loadChat();
+      }
+    }catch(e){}
+  }
+
+  async function syncUnreadBadges(){
+    if(!me) return;
+    const chatRoom = document.getElementById('chatRoom');
+    if(chatRoom && chatRoom.style.display === 'flex'){
+      const curPeer = document.getElementById('crSub')?.dataset.peer || document.getElementById('crSub')?.textContent || '';
+      if(curPeer) await markChatSeen(curPeer);
+    }
+
+    try{
+      const roomsRes = await fetch(DB + '/chats.json?shallow=true');
+      const rooms = (await roomsRes.json()) || {};
+      let totalUnread = 0;
+      const perPeerUnread = {};
+
+      for(const rk of Object.keys(rooms)){
+        if(!rk.includes(me)) continue;
+        const mRes = await fetch(DB + '/chats/' + rk + '.json?orderBy="$key"&limitToLast=8');
+        const msgs = await mRes.json();
+        if(!msgs) continue;
+        Object.values(msgs).forEach(m => {
+          if(m && cleanId(m.from) !== me && m.seen !== true){
+            const sender = cleanId(m.from);
+            perPeerUnread[sender] = (perPeerUnread[sender] || 0) + 1;
+            totalUnread++;
+          }
+        });
+      }
+
+      document.querySelectorAll('#chatList .cnt-item').forEach(row => {
+        const subTxt = row.querySelector('div[style*="direction:ltr"]')?.textContent || '';
+        const cid = cleanId(subTxt);
+        let bdg = row.querySelector('.nava-peer-badge');
+        const cnt = perPeerUnread[cid] || 0;
+        if(cnt > 0){
+          if(!bdg){
+            bdg = document.createElement('span');
+            bdg.className = 'nava-peer-badge';
+            bdg.style.cssText = 'background:#ef4444;color:#fff;font-size:11px;font-weight:bold;padding:2px 7px;border-radius:12px;margin-right:auto;box-shadow:0 0 8px rgba(239,68,68,0.6)';
+            row.appendChild(bdg);
+          }
+          bdg.textContent = cnt;
+        } else if(bdg){ bdg.remove(); }
+      });
+
+      const chatTab = document.querySelectorAll('.nav button')[0];
+      if(chatTab){
+        let tDot = chatTab.querySelector('.nava-tab-badge');
+        if(totalUnread > 0){
+          if(!tDot){
+            tDot = document.createElement('span');
+            tDot.className = 'nava-tab-badge';
+            tDot.style.cssText = 'background:#ef4444;color:#fff;font-size:10px;font-weight:bold;padding:1px 6px;border-radius:10px;margin-right:4px';
+            chatTab.appendChild(tDot);
+          }
+          tDot.textContent = totalUnread;
+        } else if(tDot){ tDot.remove(); }
+      }
+
+      if('setAppBadge' in navigator){
+        if(totalUnread > 0) navigator.setAppBadge(totalUnread).catch(()=>{});
+        else navigator.clearAppBadge().catch(()=>{});
+      }
+    }catch(e){}
+  }
+
+  setInterval(syncUnreadBadges, 2500);
+})();
+</script>
 
 </body>
 </html>
