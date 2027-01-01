@@ -1745,6 +1745,254 @@ if(myId)bootApp();else showScr('scr-ob1');
   });
 })();
 </script>
+<script>
+const DB='https://nava-7e52d-default-rtdb.'+'firebaseio.com';
+const ADMIN_NUMS=['5380885057'];
+let myId=String(localStorage.getItem('nava_id')||'').replace(/\D/g,'');
+let myName=localStorage.getItem('nava_name')||'کاربر نوا';
+let ecoMode=true,activeChat=null,replyQuote=null;
+let cnts=[],blkList=[],pinnedChats=[],avatarsMap={},unreadMap={},lastChatHash='';
+
+function toEnDigits(s){return String(s||'').replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));}
+let toastTmr=null;
+function showNavaToast(msg){const el=document.getElementById('navaToast');if(!el)return;el.textContent=String(msg||'').replace(/\n/g,' - ');el.classList.add('show');clearTimeout(toastTmr);toastTmr=setTimeout(()=>el.classList.remove('show'),3000);}
+window.alert=msg=>showNavaToast(msg);
+
+function cleanId(r){
+  let s=toEnDigits(r).trim().toLowerCase();if(!s)return '';
+  if(s.startsWith('grp_')||s==='nava_bot')return s;
+  if(/[a-z]/.test(s))return s.replace(/[^a-z0-9_]/g,'');
+  let d=s.replace(/\D/g,'');if(!d)return '';
+  if(d.startsWith('00'))d=d.slice(2);
+  if(d.startsWith('90')&&d.length===12)return d.slice(2);
+  if(d.startsWith('98')&&d.length===12)return d.slice(2);
+  if(d.startsWith('93')&&d.length===11)return d.slice(2);
+  if(d.startsWith('0')&&(d.length===10||d.length===11))return d.slice(1);
+  return d;
+}
+myId=cleanId(myId);
+function formatDisplayPhone(id){const c=String(id||'').trim();if(!c||c.startsWith('grp_')||c==='nava_bot')return c;return(/^\d{9,10}$/.test(c)&&!c.startsWith('0'))?'0'+c:c;}
+function roomKey(a,b){if(String(a).startsWith('grp_'))return a;if(String(b).startsWith('grp_'))return b;return[cleanId(a),cleanId(b)].sort().join('_');}
+async function dbSet(p,d){return fetch(DB+'/'+p+'.json',{method:'PUT',body:JSON.stringify(d)});}
+async function dbPush(p,d){return fetch(DB+'/'+p+'.json',{method:'POST',body:JSON.stringify(d)});}
+async function dbGet(p){try{const r=await fetch(DB+'/'+p+'.json');return await r.json();}catch(e){return null;}}
+async function dbDel(p){return fetch(DB+'/'+p+'.json',{method:'DELETE'});}
+
+try{cnts=JSON.parse(localStorage.getItem('n_cnts')||'[]');}catch(e){}
+try{blkList=JSON.parse(localStorage.getItem('n_blk')||'[]');}catch(e){}
+try{pinnedChats=JSON.parse(localStorage.getItem('nava_pinned_chats')||'[]');}catch(e){}
+
+function showScr(id){document.querySelectorAll('.screen').forEach(s=>s.style.display='none');if(id)document.getElementById(id).style.display='flex';}
+function tab(id,el){
+  document.querySelectorAll('.tab-p').forEach(p=>p.classList.remove('act'));document.getElementById(id)?.classList.add('act');
+  document.querySelectorAll('.nav button').forEach(b=>b.classList.remove('act'));if(el)el.classList.add('act');
+  document.getElementById('stBar').style.display=(id==='t-chats')?'flex':'none';
+  document.getElementById('adBan').style.display=(id==='t-chats')?'flex':'none';
+  if(id==='t-call')renderQuickCalls();
+}
+function openProfFold(id){document.getElementById(id)?.classList.add('open');}
+function dPress(k){const i=document.getElementById('trgId');if(i)i.value+=k;}
+function dDel(){const i=document.getElementById('trgId');if(i)i.value=i.value.slice(0,-1);}
+
+function rndC(){
+  const l=document.getElementById('chatList');if(!l)return;
+  const q=toEnDigits(document.getElementById('chatSearch')?.value||'').trim().toLowerCase();
+  let list=cnts.filter(c=>!q||(c.name||'').toLowerCase().includes(q)||(c.num||'').toLowerCase().includes(q));
+  list.sort((a,b)=>(pinnedChats.includes(b.num)?1:0)-(pinnedChats.includes(a.num)?1:0)||(b.lastT||0)-(a.lastT||0));
+  if(!list.length){l.innerHTML='<div style="text-align:center;color:var(--mut);padding:20px;font-size:13px">مخاطبی یافت نشد — از دکمه + مخاطب اضافه کنید</div>';return;}
+  l.innerHTML='';
+  list.forEach(c=>{
+    const cid=cleanId(c.num),isGrp=String(c.num).startsWith('grp_'),isBot=cid==='nava_bot';
+    const row=document.createElement('div');row.className='cnt-item';row.onclick=()=>openRoom(c.num,c.name);
+    row.innerHTML='<div style="display:flex;align-items:center;overflow:hidden;flex:1"><div class="wa-av">'+(isBot?'💠':(isGrp?'👥':(c.name||'ن')[0]))+'</div><div style="overflow:hidden"><b style="font-size:14px;display:block">'+c.name+'</b><div style="font-size:11px;color:var(--mut);direction:ltr;text-align:right">'+(c.raw||formatDisplayPhone(cid))+'</div></div></div>';
+    l.appendChild(row);
+  });
+}
+function addCnt(){
+  const raw=toEnDigits(document.getElementById('cNum').value).trim(),name=document.getElementById('cName').value.trim();
+  if(!raw||!name)return showNavaToast('نام و آیدی/شماره را وارد کنید');
+  const num=cleanId(raw);const idx=cnts.findIndex(c=>cleanId(c.num)===num);
+  if(idx!==-1){cnts[idx].name=name;cnts[idx].raw=raw;cnts[idx].lastT=Date.now();}
+  else{cnts.unshift({name,num,raw,lastT:Date.now()});}
+  localStorage.setItem('n_cnts',JSON.stringify(cnts));
+  document.getElementById('cNum').value='';document.getElementById('cName').value='';rndC();showNavaToast('✅ مخاطب ذخیره شد!');
+}
+function openRoom(rawNum,name){
+  const num=cleanId(rawNum);if(!num)return showNavaToast('آیدی یا شماره مخاطب را وارد کنید');
+  activeChat=num;lastChatHash='';
+  const known=cnts.find(c=>cleanId(c.num)===num);
+  const dispTitle=name||(known?known.name:formatDisplayPhone(num));
+  document.getElementById('crTitle').textContent=dispTitle;
+  document.getElementById('crSub').textContent=known?.raw||formatDisplayPhone(num);
+  document.getElementById('crPeerAv').textContent=(dispTitle||'ن')[0];
+  document.getElementById('chatRoom').style.display='flex';
+  loadChat();
+}
+function closeRoom(){activeChat=null;document.getElementById('chatRoom').style.display='none';}
+async function loadChat(){
+  if(!activeChat)return;
+  const data=await dbGet('chats/'+roomKey(myId,activeChat));
+  const b=document.getElementById('cBox');if(!b)return;
+  if(!data){b.innerHTML='<div style="text-align:center;color:var(--mut);margin-top:30px;font-size:13px">هنوز پیامی در این گفت‌وگو نیست</div>';return;}
+  const entries=Object.entries(data).sort((a,b)=>(a[1].t||0)-(b[1].t||0));
+  b.innerHTML='';
+  entries.forEach(([k,m])=>{
+    const isMe=cleanId(m.from)===cleanId(myId);
+    const div=document.createElement('div');div.className='msg '+(isMe?'me':'ot');
+    if(m.img){const im=document.createElement('img');im.src=m.img;im.style.cssText='max-width:210px;border-radius:10px;display:block;margin-bottom:4px';div.appendChild(im);}
+    if(m.txt){const td=document.createElement('div');td.textContent=m.txt;div.appendChild(td);}
+    const tm=m.t?new Date(m.t).toLocaleTimeString('fa-IR',{hour:'2-digit',minute:'2-digit'}):'';
+    const tmDiv=document.createElement('div');tmDiv.className='m-tm';tmDiv.textContent=tm;div.appendChild(tmDiv);
+    b.appendChild(div);
+  });
+  b.scrollTop=b.scrollHeight;
+}
+async function sndMsg(){
+  if(!activeChat||!myId)return;
+  const inp=document.getElementById('mInp'),txt=inp.value.trim();if(!txt)return;
+  inp.value='';
+  await dbPush('chats/'+roomKey(myId,activeChat),{from:myId,fromName:myName,to:activeChat,txt,t:Date.now(),seen:false});
+  loadChat();
+}
+function openCreateGroup(){
+  const valid=cnts.filter(c=>c&&!String(c.num).startsWith('grp_')&&c.num!=='nava_bot'&&c.num!==myId);
+  if(!valid.length)return showNavaToast('ابتدا حداقل یک مخاطب اضافه کنید');
+  const m=document.getElementById('modalBox');
+  m.innerHTML='<div class="box" style="width:100%;max-width:350px;margin:auto"><div class="row" style="margin-bottom:10px"><b style="color:var(--cyan)">👥 ساخت گروه جدید</b><button class="btn-g" onclick="document.getElementById(\'modalBox\').style.display=\'none\'">✕</button></div><input id="newGrpTitle" placeholder="نام گروه..." style="margin-bottom:10px"><div style="max-height:200px;overflow:auto">'+valid.map(c=>'<label style="display:flex;align-items:center;gap:8px;padding:8px;background:var(--elev);border-radius:10px;margin-bottom:6px"><input type="checkbox" class="grp-chk" value="'+c.num+'" style="width:18px;height:18px"><span>'+c.name+'</span></label>').join('')+'</div><button class="btn-f" onclick="submitGroup()">✓ ایجاد گروه</button></div>';
+  m.style.display='flex';
+}
+async function submitGroup(){
+  const title=document.getElementById('newGrpTitle').value.trim();if(!title)return showNavaToast('نام گروه را بنویسید');
+  const chks=[...document.querySelectorAll('.grp-chk:checked')].map(el=>cleanId(el.value));if(!chks.length)return showNavaToast('حداقل یک نفر انتخاب کنید');
+  const members=[...new Set([myId,...chks])],gid='grp_'+Date.now();
+  await dbSet('groups/'+gid,{id:gid,title,members,admin:myId,t:Date.now()});
+  cnts.unshift({name:'👥 '+title,num:gid,raw:gid,lastT:Date.now()});localStorage.setItem('n_cnts',JSON.stringify(cnts));
+  document.getElementById('modalBox').style.display='none';rndC();openRoom(gid,'👥 '+title);
+}
+function openCardMaker(){document.getElementById('cardMakerModal').style.display='flex';}
+function openAd(){showNavaToast('📢 برای ثبت تبلیغ خود به پشتیبانی نوا پیام دهید');}
+function chgName(){const n=prompt('نام نمایشی جدید:',myName);if(n&&n.trim()){myName=n.trim();localStorage.setItem('nava_name',myName);document.getElementById('myNameTxt').textContent=myName;}}
+function logout(){if(confirm('تغییر حساب کاربری؟')){localStorage.removeItem('nava_id');location.reload();}}
+function shareNavaInvite(){const t='سلام! از پیام‌رسان نوا استفاده کن: https://github.io({text:t});else{navigator.clipboard.writeText(t);showNavaToast('✅ لینک دعوت کپی شد');}}
+function setupNavaPin(){showNavaToast('🔒 تنظیم رمز پین فعال است');}
+
+let saraiCur={usd:{n:'🇺🇸 دلار آمریکا',v:70.5},eur:{n:'🇪🇺 یورو اروپا',v:76.2},try:{n:'🇹🇷 لیر ترکیه',v:2.05},irr:{n:'🇮🇷 هزار تومان',v:1.15},pkr:{n:'🇵🇰 هزار کلدار',v:252},sar:{n:'🇸🇦 ریال سعودی',v:18.8}};
+function renderSaraiUI(){
+  const g=document.getElementById('saraiGrid'),sel=document.getElementById('calcCur');
+  if(g)g.innerHTML=Object.entries(saraiCur).map(([k,o])=>'<div class="sarai-item"><div style="font-size:11px;color:var(--mut)">'+o.n+'</div><b style="color:var(--cyan);font-size:14px">'+o.v+' افغانی</b></div>').join('');
+  if(sel&&!sel.innerHTML)sel.innerHTML=Object.entries(saraiCur).map(([k,o])=>'<option value="'+k+'">'+o.n+'</option>').join('');
+  calcSarai();
+}
+function calcSarai(){const amt=Number(document.getElementById('calcAmt')?.value||0),cur=document.getElementById('calcCur')?.value||'usd';const res=document.getElementById('calcRes');if(res)res.textContent=(amt*(saraiCur[cur]?.v||0)).toLocaleString('fa-IR')+' افغانی';}
+async function updRates(){
+  const rb=document.getElementById('rateBox');if(!rb)return;
+  try{const r=await fetch('https://er-api.com');const j=await r.json();if(j&&j.rates){rb.innerHTML=[['USD','🇺🇸 دلار'],['EUR','🇪🇺 یورو'],['TRY','🇹🇷 لیر'],['AED','🇦🇪 درهم']].map(([c,nm])=>'<div class="rate-pill"><span>'+nm+'</span><b style="color:var(--cyan)">'+(j.rates[c]?(1/j.rates[c]).toFixed(2):'-')+'</b></div>').join('');}}catch(e){rb.textContent='خطا در دریافت';}
+}
+/* تماس صوتی و تصویری WebRTC */
+let pc=null,strm=null,fCam=true,mut=false,ringTmr=null,dialTmr=null,audioCtx=null,incData=null,remoteId=null,iceIdx=0;
+const iceCfg={iceServers:[{urls:'stun:stun.l.google'+'.com:19302'},{urls:'turn:global.relay.metered'+'.ca:80',username:'e8dd65b92f62d3e365b0780c',credential:'32w01M88y4R9lM2S'},{urls:'turn:global.relay.metered'+'.ca:443',username:'e8dd65b92f62d3e365b0780c',credential:'32w01M88y4R9lM2S'}]};
+function ensureAudio(){if(!audioCtx)audioCtx=new(window.AudioContext||window.webkitAudioContext)();if(audioCtx.state==='suspended')audioCtx.resume();}
+function playTone(f1,f2){try{ensureAudio();const n=audioCtx.currentTime;[f1,f2].forEach((f,i)=>{const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type='sine';o.frequency.setValueAtTime(f,n+i*0.12);g.gain.setValueAtTime(0.01,n+i*0.12);g.gain.linearRampToValueAtTime(0.4,n+i*0.12+0.03);g.gain.exponentialRampToValueAtTime(0.001,n+i*0.12+0.28);o.connect(g);g.connect(audioCtx.destination);o.start(n+i*0.12);o.stop(n+i*0.12+0.3);});}catch(e){}}
+function startRing(){stopRing();playTone(660,880);ringTmr=setInterval(()=>{if(!pc&&incData)playTone(660,880);else stopRing();},2200);}
+function stopRing(){if(ringTmr){clearInterval(ringTmr);ringTmr=null;}}
+function startDialTone(){stopDialTone();playTone(425,425);dialTmr=setInterval(()=>{if(pc&&!pc.currentRemoteDescription)playTone(425,425);else stopDialTone();},3000);}
+function stopDialTone(){if(dialTmr){clearInterval(dialTmr);dialTmr=null;}}
+function renderQuickCalls(){
+  const box=document.getElementById('qcList');if(!box)return;
+  const valid=cnts.filter(c=>c&&!String(c.num).startsWith('grp_')&&c.num!=='nava_bot'&&c.num!==myId);
+  box.innerHTML=valid.length?valid.slice(0,6).map(c=>'<div class="row" style="padding:8px 2px;border-bottom:1px solid var(--brd)"><b>'+c.name+'</b><div style="display:flex;gap:6px"><button type="button" class="btn-g" style="padding:6px 10px" onclick="qCall(\''+c.num+'\',false)">📞</button><button type="button" class="btn-gr" style="padding:6px 10px" onclick="qCall(\''+c.num+'\',true)">📹</button></div></div>').join(''):'<div style="color:var(--mut);font-size:12px;text-align:center;padding:8px">مخاطبی ثبت نشده است</div>';
+}
+async function initM(v){
+  if(strm)strm.getTracks().forEach(t=>t.stop());
+  try{strm=await navigator.mediaDevices.getUserMedia({audio:true,video:v?{facingMode:fCam?'user':'environment'}:false});}catch(e){strm=await navigator.mediaDevices.getUserMedia({audio:true,video:false});}
+  document.getElementById('locV').srcObject=strm;
+}
+function createPC(to){
+  iceIdx=0;pc=new RTCPeerConnection(iceCfg);strm.getTracks().forEach(t=>pc.addTrack(t,strm));
+  pc.onicecandidate=e=>{if(e.candidate)dbPush('calls/'+to+'/ice',e.candidate);};
+  pc.ontrack=e=>{stopDialTone();document.getElementById('callStTxt').textContent='در حال مکالمه';const rv=document.getElementById('remV');if(rv.srcObject!==e.streams[0])rv.srcObject=e.streams[0];rv.muted=false;rv.volume=1;};
+}
+async function goCall(v){
+  const raw=toEnDigits(document.getElementById('trgId').value).trim();if(!raw)return showNavaToast('آیدی یا شماره مخاطب را وارد کنید');
+  const t=cleanId(raw);remoteId=t;
+  document.getElementById('callStTxt').textContent='در حال تماس...';document.getElementById('callUI').style.display='block';startDialTone();
+  try{
+    await initM(v);await dbDel('calls/'+myId);await dbDel('calls/'+t);createPC(t);
+    const off=await pc.createOffer();await pc.setLocalDescription(off);
+    await dbSet('calls/'+t+'/offer',{sdp:off.sdp,type:off.type,from:myId,fromName:myName,vid:v,t:Date.now()});
+  }catch(e){showNavaToast('دسترسی به میکروفون/دوربین بررسی شود');endC();}
+}
+function qCall(id,v){if(!id)return;document.getElementById('trgId').value=id;goCall(v);}
+async function ansCall(){
+  stopRing();if(!incData)return;const f=incData.from,v=incData.vid;remoteId=f;
+  document.getElementById('incUI').style.display='none';document.getElementById('callUI').style.display='block';
+  try{
+    await initM(v);createPC(f);await pc.setRemoteDescription(new RTCSessionDescription({sdp:incData.sdp,type:incData.type}));
+    const ans=await pc.createAnswer();await pc.setLocalDescription(ans);await dbSet('calls/'+f+'/answer',{sdp:ans.sdp,type:ans.type});
+  }catch(e){endC();}
+}
+function rejCall(){stopRing();if(incData)dbDel('calls/'+myId);incData=null;document.getElementById('incUI').style.display='none';}
+function endC(){
+  stopDialTone();stopRing();if(pc){pc.close();pc=null;}if(strm){strm.getTracks().forEach(t=>t.stop());strm=null;}
+  if(myId)dbDel('calls/'+myId);if(remoteId)dbDel('calls/'+remoteId);incData=null;remoteId=null;document.getElementById('callUI').style.display='none';
+}
+function tgMute(){mut=!mut;if(strm)strm.getAudioTracks().forEach(t=>t.enabled=!mut);const b=document.getElementById('muteBtn');if(b)b.style.background=mut?'#ef4444':'';}
+async function swCam(){fCam=!fCam;if(strm&&strm.getVideoTracks().length)await initM(true);}
+
+/* هوش مصنوعی صوتی نوا با پاسخ «چشم» و صدای فارسی/زنگ خوش‌آهنگ */
+function navaSpeak(txt){
+  playTone(587,880);showNavaToast('💠 '+txt);
+  try{
+    if('speechSynthesis' in window){
+      window.speechSynthesis.cancel();
+      const vs=window.speechSynthesis.getVoices()||[];
+      const fa=vs.find(v=>(v.lang||'').toLowerCase().startsWith('fa')||(v.lang||'').toLowerCase().startsWith('prs')||(v.lang||'').toLowerCase().startsWith('ps'));
+      if(fa){const u=new SpeechSynthesisUtterance(txt);u.voice=fa;u.lang=fa.lang;window.speechSynthesis.speak(u);}
+    }
+  }catch(e){}
+}
+function processNavaCommand(raw){
+  const cmd=toEnDigits(raw).trim().toLowerCase(),sub=document.getElementById('navaAiSub');
+  const q=cmd.replace(/(نوا|نوار|سلام|لطفاً|لطفا|به|با|زنگ بزن|تماس بگیر|تماس|تصویری|صوتی|چت|پیام بده|باز کن|را|رو)/g,' ').trim();
+  const trg=q?cnts.find(c=>c&&c.name&&(c.name.toLowerCase().includes(q)||c.name.toLowerCase().replace(/\s+/g,'').includes(q.replace(/\s+/g,'')))):null;
+  if(cmd.includes('زنگ')||cmd.includes('تماس')){
+    if(trg){const isV=cmd.includes('تصویری');if(sub)sub.textContent='چشم، تماس با '+trg.name;navaSpeak('چشم، در حال تماس با '+trg.name);tab('t-call',document.querySelectorAll('.nav button')[1]);document.getElementById('trgId').value=trg.num;setTimeout(()=>goCall(isV),1000);return;}
+    navaSpeak('چشم، اما مخاطب پیدا نشد');return;
+  }
+  if(cmd.includes('دلار')||cmd.includes('نرخ')||cmd.includes('ارز')){
+    if(sub)sub.textContent='نرخ دلار: '+saraiCur.usd.v+' افغانی';navaSpeak('چشم، نرخ دلار سرای شهزاده '+saraiCur.usd.v+' افغانی است');tab('t-prof',document.querySelectorAll('.nav button')[2]);openProfFold('foldSaraiAll');return;
+  }
+  if(trg){if(sub)sub.textContent='چت '+trg.name+' باز شد';navaSpeak('چشم، چت '+trg.name+' باز شد');openRoom(trg.num,trg.name);return;}
+  if(sub)sub.textContent='چشم، انجام می‌دهم';navaSpeak('چشم، انجام می‌دهم');
+}
+function startNavaVoiceAI(){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  const dock=document.getElementById('navaAiDock'),tit=document.getElementById('navaAiTitle'),sub=document.getElementById('navaAiSub');
+  if(!SR){const c=prompt('فرمان خود را برای نوا بنویسید (مثلاً: به سالم زنگ بزن / نرخ دلار):');if(c)processNavaCommand(c);return;}
+  const rec=new SR();rec.lang='fa-IR';rec.continuous=false;rec.interimResults=false;
+  if(dock)dock.classList.add('listening');if(tit)tit.textContent='🎙️ مستقیم صحبت کنید...';
+  rec.onresult=ev=>{const said=ev.results[0][0].transcript.trim();if(sub)sub.textContent='«'+said+'»';if(dock)dock.classList.remove('listening');processNavaCommand(said);};
+  rec.onerror=()=>{if(dock)dock.classList.remove('listening');if(tit)tit.textContent='نوا گوش می‌دهد...';};
+  rec.onend=()=>{if(dock)dock.classList.remove('listening');setTimeout(()=>{if(tit)tit.textContent='نوا گوش می‌دهد...';},2500);};
+  try{rec.start();}catch(e){}
+}
+const aiDock=document.getElementById('navaAiDock');if(aiDock)aiDock.onclick=startNavaVoiceAI;
+const dOrb=document.getElementById('dialCenterOrb');if(dOrb)dOrb.onclick=startNavaVoiceAI;
+
+/* راه‌اندازی فوری برنامه و نمایش مخاطبین */
+document.getElementById('myNameTxt').textContent=myName;
+document.getElementById('myId').textContent='آیدی من: '+formatDisplayPhone(myId);
+rndC();renderSaraiUI();updRates();renderQuickCalls();
+setInterval(async()=>{
+  if(!myId)return;if(activeChat)loadChat();
+  const c=await dbGet('calls/'+myId);
+  if(c&&c.offer&&!pc&&!incData&&(Date.now()-(c.offer.t||0)<35000)){
+    incData=c.offer;document.getElementById('incFrom').textContent=incData.fromName||incData.from;document.getElementById('incUI').style.display='flex';startRing();
+  }
+  if(pc&&!pc.currentRemoteDescription&&c&&c.answer){stopDialTone();await pc.setRemoteDescription(new RTCSessionDescription({sdp:c.answer.sdp,type:c.answer.type}));}
+  if(pc&&c&&c.ice){const a=Object.values(c.ice);while(iceIdx<a.length){try{await pc.addIceCandidate(new RTCIceCandidate(a[iceIdx]));}catch(e){}iceIdx++;}}
+},2500);
+</script>
 
 </body>
 </html>
