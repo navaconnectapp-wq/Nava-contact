@@ -6924,6 +6924,131 @@ window.smartPhoneNorm = function(raw){
   };
 })();
 </script>
+<script>
+(function(){
+  // ۱. نشاندن دقیق نتیجه ماشین‌حساب (۱,۲۸۰ افغانی) در جای سبز رنگِ پایین و بازگرداندن عنوان بالای کادر
+  const allDivs = Array.from(document.querySelectorAll('#foldSaraiAll div'));
+  allDivs.forEach(d => {
+    if(d.children.length === 0 && d.textContent.includes('۱,۲۸۰ افغانی') && d.style.color !== 'rgb(0, 245, 228)'){
+      d.textContent = '🧮 ماشین‌حساب تبدیل سریع به افغانی:';
+    }
+  });
+  const greenResult = allDivs.find(d => d.children.length === 0 && (d.textContent.includes('۶۶,۶۰۰') || d.id === 'fxOut' || d.style.fontWeight === 'bold'));
+  if(greenResult){
+    greenResult.id = 'navaRealFxOut';
+    window.calcFx = function(){
+      const sel = document.querySelector('#foldSaraiAll select');
+      const inp = document.querySelector('#foldSaraiAll input');
+      const out = document.getElementById('navaRealFxOut');
+      if(!sel || !inp || !out) return;
+      const val = parseFloat(String(inp.value || '').replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/,/g, '')) || 0;
+      const opt = (sel.value + ' ' + (sel.options[sel.selectedIndex]?.text || '')).toUpperCase();
+      const rates = window.navaLiveRates || { USD: 66.6, EUR: 70.41, TRY: 1.28, SAR: 17.76, AED: 18.13, GBP: 84.5, PKR: 0.241, IRR: 0.00085 };
+      let r = rates.USD;
+      if(opt.includes('TRY') || opt.includes('لیر')) r = rates.TRY;
+      else if(opt.includes('EUR') || opt.includes('یورو')) r = rates.EUR;
+      else if(opt.includes('SAR') || opt.includes('ریال')) r = rates.SAR;
+      else if(opt.includes('AED') || opt.includes('درهم')) r = rates.AED;
+      else if(opt.includes('GBP') || opt.includes('پوند')) r = rates.GBP;
+      else if(opt.includes('PKR') || opt.includes('کلدار')) r = rates.PKR;
+      else if(opt.includes('IRR') || opt.includes('تومان')) r = rates.IRR;
+      out.textContent = Math.round(val * r).toLocaleString('fa-IR') + ' افغانی';
+    };
+    window.calcFx();
+  }
+
+  // ۲. حذف قطعی دکمه «ترجمه» از نوار ریپلای روی پیام‌ها (هر تگی که باشد)
+  const rBar = document.getElementById('navaReactBar');
+  if(rBar){
+    Array.from(rBar.children).forEach(el => {
+      if((el.textContent || '').includes('ترجمه') || (el.outerHTML || '').includes('Trans')){
+        el.style.setProperty('display', 'none', 'important');
+      }
+    });
+  }
+
+  // ۳. اتصال مستقیم دستیار صوتی به باز کردن تمام ابزارهای مخفی تنظیمات + خواندن نرخ دقیق لیر و دلار
+  window.triggerNavaVoice = function(e){
+    if(e && e.stopPropagation) e.stopPropagation();
+    const dock = document.getElementById('navaAiDock'), tit = document.getElementById('navaAiTitle'), sub = document.getElementById('navaAiSub');
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+    function runVoiceQuery(raw){
+      const cmd = String(raw || '').trim();
+      const low = cmd.toLowerCase();
+      const rates = window.navaLiveRates || { USD: 66.6, TRY: 1.28 };
+      const reply = txt => {
+        if(sub) sub.textContent = '💠 ' + txt;
+        try{
+          if('speechSynthesis' in window){
+            window.speechSynthesis.cancel();
+            const vs = window.speechSynthesis.getVoices() || [];
+            const v = vs.find(x => /^(fa|prs|ar)/i.test(x.lang));
+            if(v){ const u = new SpeechSynthesisUtterance(txt); u.voice = v; u.lang = v.lang; window.speechSynthesis.speak(u); }
+          }
+        }catch(err){}
+      };
+
+      if(low.includes('لیر')){
+        document.querySelectorAll('.nav button')[2]?.click();
+        document.getElementById('foldSaraiAll')?.classList.add('open');
+        reply('نرخ فعلی هر لیر ترکیه ' + rates.TRY + ' افغانی است');
+        return;
+      }
+      if(low.includes('دلار') || low.includes('دالر') || low.includes('نرخ')){
+        document.querySelectorAll('.nav button')[2]?.click();
+        document.getElementById('foldSaraiAll')?.classList.add('open');
+        reply('نرخ فعلی دلار آمریکا ' + rates.USD + ' افغانی است');
+        return;
+      }
+
+      // پاک کردن افعال اضافی برای پیدا کردن نام دقیق ابزار (مثل: کارت ساز تبریک)
+      const toolName = low.replace(/(نوا|سلام|لطفاً|لطفا|بخش|قسمت|ابزار|برنامه|را|رو|باز کن|بیاور|بیار|نشان بده|اجرا کن)/g, ' ').replace(/\s+/g, ' ').trim();
+      if(toolName.length >= 2){
+        // باز کردن منوی چرخ‌دنده تنظیمات تا همه ابزارهای مخفی در صفحه ظاهر شوند
+        const gearBtn = document.querySelector('.hdr button');
+        if(gearBtn) gearBtn.click();
+
+        setTimeout(() => {
+          const items = Array.from(document.querySelectorAll('button, [onclick], .tool-item, .set-item, div'));
+          const found = items.find(el => el.children.length <= 2 && el.id !== 'navaAiDock' && !el.closest('#navaAiDock') && (el.textContent || '').trim().includes(toolName));
+          if(found){
+            found.click();
+            reply('بخش ' + toolName + ' باز شد');
+          } else {
+            reply('ابزار «' + toolName + '» در منو پیدا نشد');
+          }
+        }, 250);
+        return;
+      }
+      reply('فرمان «' + cmd + '» دریافت شد');
+    }
+
+    if(!SR){
+      const c = prompt('فرمان برای نوا (مثلاً: کارت ساز تبریک / لیر چند است):');
+      if(c) runVoiceQuery(c);
+      return;
+    }
+    const rec = new SR();
+    rec.lang = 'fa-IR';
+    if(dock) dock.classList.add('listening');
+    if(tit) tit.textContent = '🎙️ مستقیم صحبت کنید...';
+    rec.onresult = ev => {
+      if(dock) dock.classList.remove('listening');
+      if(tit) tit.textContent = 'نوا گوش می‌دهد...';
+      runVoiceQuery(ev.results[0][0].transcript);
+    };
+    rec.onerror = rec.onend = () => {
+      if(dock) dock.classList.remove('listening');
+      if(tit) tit.textContent = 'نوا گوش می‌دهد...';
+    };
+    try{ rec.start(); }catch(err){}
+  };
+
+  const dock = document.getElementById('navaAiDock');
+  if(dock) dock.onclick = window.triggerNavaVoice;
+})();
+</script>
 
 </body>
 </html>
