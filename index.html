@@ -5849,6 +5849,106 @@ window.smartPhoneNorm = function(raw){
   };
 })();
 </script>
+<script>
+(function(){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  const norm = window.smartPhoneNorm || (r => String(r||'').trim().toLowerCase().replace(/^0/,''));
+  const me = norm(localStorage.getItem('nava_id') || '');
+
+  function rtcCfg(){
+    return {
+      iceServers: [
+        {urls: 'stun:' + 'stun.l.google' + '.com:19302'},
+        {urls: 'turn:' + 'openrelay.metered' + '.ca:80', username: 'openrelayproject', credential: 'openrelayproject'},
+        {urls: 'turn:' + 'openrelay.metered' + '.ca:443', username: 'openrelayproject', credential: 'openrelayproject'}
+      ]
+    };
+  }
+
+  window.ansCall = async function(){
+    const incUI = document.getElementById('incUI');
+    const callUI = document.getElementById('callUI');
+    const stTxt = document.getElementById('callStTxt');
+    const locV = document.getElementById('locV');
+    const remV = document.getElementById('remV');
+
+    if(typeof window.stopRing === 'function') window.stopRing();
+    if(incUI) incUI.style.display = 'none';
+    if(callUI) callUI.style.display = 'block';
+    if(stTxt) stTxt.textContent = 'در حال دریافت اطلاعات تماس...';
+
+    try{
+      // خواندن مستقیم اطلاعات تماس از فایربیس (تا هیچ‌وقت خطای «اطلاعات نرسید» ندهد)
+      let off = window.incData;
+      if(!off || !off.sdp){
+        const rOff = await fetch(DB + '/calls/' + me + '/offer.json');
+        off = await rOff.json();
+      }
+      if(!off || !off.sdp){
+        if(stTxt) stTxt.textContent = 'تماس منقضی شده یا قطع شد';
+        return;
+      }
+
+      let stream = null;
+      try{
+        stream = await navigator.mediaDevices.getUserMedia({audio: true, video: !!off.vid});
+      }catch(e1){
+        try{ stream = await navigator.mediaDevices.getUserMedia({audio: true, video: false}); }catch(e2){}
+      }
+
+      window.lStream = stream;
+      if(locV && stream){
+        locV.srcObject = stream;
+        locV.muted = true;
+        locV.play().catch(()=>{});
+      }
+
+      const pc = new RTCPeerConnection(rtcCfg());
+      window.pc = pc;
+
+      if(stream){
+        stream.getTracks().forEach(t => pc.addTrack(t, stream));
+      } else {
+        pc.addTransceiver('audio', {direction: 'recvonly'});
+        if(off.vid) pc.addTransceiver('video', {direction: 'recvonly'});
+      }
+
+      pc.ontrack = ev => {
+        if(remV && ev.streams[0]){
+          remV.srcObject = ev.streams[0];
+          remV.muted = false;
+          remV.play().catch(()=>{});
+        }
+        if(stTxt) stTxt.textContent = 'در حال مکالمه ⏱️';
+      };
+
+      await pc.setRemoteDescription(new RTCSessionDescription({type: off.type, sdp: off.sdp}));
+      const ans = await pc.createAnswer();
+      await pc.setLocalDescription(ans);
+
+      await new Promise(res => {
+        if(pc.iceGatheringState === 'complete') return res();
+        const chk = () => { if(pc.iceGatheringState === 'complete'){ pc.removeEventListener('icegatheringstatechange', chk); res(); } };
+        pc.addEventListener('icegatheringstatechange', chk);
+        setTimeout(res, 1500);
+      });
+
+      await fetch(DB + '/calls/' + me + '/answer.json', {
+        method: 'PUT',
+        body: JSON.stringify({
+          sdp: pc.localDescription.sdp,
+          type: pc.localDescription.type,
+          t: Date.now()
+        })
+      });
+
+      if(stTxt) stTxt.textContent = 'در حال مکالمه ⏱️';
+    }catch(err){
+      if(stTxt) stTxt.textContent = 'خطا: ' + (err.message || '');
+    }
+  };
+})();
+</script>
 
 </body>
 </html>
