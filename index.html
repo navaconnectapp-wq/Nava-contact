@@ -8041,6 +8041,243 @@ window.smartPhoneNorm = function(raw){
   }
 })();
 </script>
+<script>
+(function(){
+  // ۱. موتور پخش صدای زن فارسی ایرانی (واضح، آرام و بدون لهجه شکسته)
+  window.navaFemaleSpeak = function(text){
+    const sub = document.getElementById('navaAiSub');
+    if(sub) sub.textContent = '💠 ' + text;
+
+    try{
+      if('speechSynthesis' in window){
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        const vs = window.speechSynthesis.getVoices() || [];
+        // اولویت با صدای زن فارسی / دری / عربی
+        const femVoice = vs.find(v => /^(fa|prs)/i.test(v.lang) && /female|woman|girl|maryam|daria|zahra|sara/i.test(v.name))
+                      || vs.find(v => /^(fa|prs)/i.test(v.lang))
+                      || vs.find(v => /^ar/i.test(v.lang) && /female|laila|mariam|hoda|zeina/i.test(v.name));
+        if(femVoice){
+          u.voice = femVoice;
+          u.lang = femVoice.lang;
+          u.pitch = 1.16; // تنظیم فرکانس صدای زنانه و دلنشین
+          u.rate = 0.88;  // سرعت آرام و شمرده فارسی ایرانی
+          u.volume = 1.0;
+          window.speechSynthesis.speak(u);
+          return;
+        }
+      }
+    }catch(e){}
+
+    // پشتیبان آنلاین صدای فارسی استاندارد (در صورتی که گوشی بسته صدای فارسی نداشته باشد)
+    try{
+      const aud = new Audio('https://' + 'translate.googleapis' + '.com/translate_tts?ie=UTF-8&client=gtx&tl=fa&q=' + encodeURIComponent(text));
+      aud.playbackRate = 0.92;
+      aud.play().catch(()=>{});
+    }catch(e){}
+  };
+
+  // ۲. موتور کاوشگر عمیق کل برنامه (باز کردن تمام تب‌ها، منوها و ابزارهای مخفی با یک فرمان)
+  window.navaDeepOpen = function(rawPhrase){
+    const clean = String(rawPhrase || '')
+      .replace(/(نوا|سلام|لطفاً|لطفا|بخش|قسمت|ابزار|برنامه|چت|صفحه|منوی|منو|را|رو|بکش|بکش بیرون|باز کن|بیاور|بیار|نشان بده|اجرا کن|روشن کن|فعال کن|برو به|برو)/g, ' ')
+      .replace(/[\s‌]+/g, ' ').trim();
+    const compact = clean.replace(/\s+/g, '').toLowerCase();
+    if(compact.length < 2) return false;
+
+    // الف) بررسی دستورات اصلی تب‌ها و حالت شب
+    if(compact.includes('شب') || compact.includes('تاریک') || compact.includes('دارک')){
+      document.body.classList.toggle('dark');
+      window.navaFemaleSpeak('حالت شب تغییر کرد');
+      return true;
+    }
+    if(compact.includes('شماره') || compact.includes('کیبورد')){
+      document.querySelectorAll('.nav button')[1]?.click();
+      window.navaFemaleSpeak('صفحه شماره‌گیر باز شد');
+      return true;
+    }
+    if(compact.includes('پروفایل') || compact.includes('صرافی') || compact.includes('حساب')){
+      document.querySelectorAll('.nav button')[2]?.click();
+      window.navaFemaleSpeak('بخش پروفایل و صرافی باز شد');
+      return true;
+    }
+    if(compact === 'چت' || compact === 'چتها' || compact.includes('لیستچت') || compact.includes('خانه')){
+      document.querySelectorAll('.nav button')[0]?.click();
+      window.navaFemaleSpeak('لیست چت‌ها باز شد');
+      return true;
+    }
+
+    // ب) جستجو در بین تمام مخاطبین و گروه‌ها
+    let cnts = [];
+    try{ cnts = JSON.parse(localStorage.getItem('n_cnts') || '[]'); }catch(e){}
+    const peer = cnts.find(c => {
+      const nm = String(c?.name || '').replace(/[\s‌]+/g, '').toLowerCase();
+      return nm && (nm.includes(compact) || compact.includes(nm));
+    });
+    if(peer && typeof window.openRoom === 'function'){
+      window.openRoom(peer.num, peer.name);
+      window.navaFemaleSpeak('چت ' + peer.name + ' باز شد');
+      return true;
+    }
+
+    // ج) جستجوی عمیق در تمام ابزارهای کل صفحه (حتی بخش‌های مخفی و کشویی)
+    const searchKey = compact.includes('کارساز') ? 'تبریک' : compact;
+    function findInDOM(){
+      const nodes = Array.from(document.querySelectorAll('button, [onclick], div, span, a'));
+      return nodes.find(el => {
+        if(el.id === 'navaAiDock' || el.closest('#navaAiDock') || el.children.length > 3) return false;
+        const t = (el.textContent || '').replace(/[\s‌]+/g, '').toLowerCase();
+        return t && t.length < 70 && t.includes(searchKey);
+      });
+    }
+
+    // ابتدا در صفحه فعلی بگرد
+    let found = findInDOM();
+    if(found){
+      // اگر داخل یک بخش کشویی مخفی بود، والدش را هم باز کن
+      const hiddenParent = found.closest('[style*="display:none"], [style*="display: none"], .fold');
+      if(hiddenParent){ hiddenParent.style.display = 'block'; hiddenParent.classList.add('open'); }
+      found.click();
+      window.navaFemaleSpeak('بخش ' + clean + ' باز شد');
+      return true;
+    }
+
+    // اگر پیدا نشد، تب پروفایل و ابزارها و منوهای کشویی را باز کن و دوباره بگرد
+    document.querySelectorAll('.nav button')[2]?.click();
+    setTimeout(() => {
+      found = findInDOM();
+      if(found){
+        found.click();
+        window.navaFemaleSpeak('بخش ' + clean + ' باز شد');
+      } else {
+        // باز کردن منوهای کشویی بالا (چپ و راست)
+        document.querySelectorAll('.hdr button, .hdr div[onclick]').forEach(b => b.click());
+        setTimeout(() => {
+          const found2 = findInDOM();
+          if(found2){
+            found2.click();
+            window.navaFemaleSpeak('بخش ' + clean + ' باز شد');
+          } else {
+            window.navaFemaleSpeak('بخش ' + clean + ' در برنامه پیدا نشد');
+          }
+        }, 250);
+      }
+    }, 200);
+    return true;
+  };
+})();
+</script>
+<script>
+(function(){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  const norm = window.smartPhoneNorm || (r => String(r||'').trim().toLowerCase().replace(/^0/,''));
+  const me = norm(localStorage.getItem('nava_id') || '');
+
+  // ۱. اتصال دکمه دستیار نوا با پاکسازی کامل تداخل‌های قبلی
+  const oldDock = document.getElementById('navaAiDock');
+  if(oldDock){
+    const dock = oldDock.cloneNode(true);
+    oldDock.parentNode.replaceChild(dock, oldDock);
+
+    dock.onclick = function(){
+      const tit = document.getElementById('navaAiTitle');
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if(!SR){
+        const c = prompt('فرمان خود را برای نوا بنویسید:');
+        if(c) handleAll(c);
+        return;
+      }
+
+      const rec = new SR();
+      rec.lang = 'fa-IR';
+      dock.classList.add('listening');
+      if(tit) tit.textContent = '🎙️ مستقیم صحبت کنید...';
+
+      function handleAll(raw){
+        const cmd = String(raw || '').trim();
+        const compact = cmd.replace(/[\s‌]+/g, '').toLowerCase();
+
+        if(compact.includes('لیر')){
+          document.querySelectorAll('.nav button')[2]?.click();
+          document.getElementById('foldSaraiAll')?.classList.add('open');
+          const r = (window.navaLiveRates && window.navaLiveRates.TRY) || '۱.۲۸';
+          window.navaFemaleSpeak('نرخ هر لیر ترکیه ' + r + ' افغانی است');
+          return;
+        }
+        if(compact.includes('دلار') || compact.includes('دالر') || compact.includes('نرخ')){
+          document.querySelectorAll('.nav button')[2]?.click();
+          document.getElementById('foldSaraiAll')?.classList.add('open');
+          const r = (window.navaLiveRates && window.navaLiveRates.USD) || '۶۶.۶';
+          window.navaFemaleSpeak('نرخ دلار آمریکا ' + r + ' افغانی است');
+          return;
+        }
+        if(compact.includes('زنگ') || compact.includes('تماس')){
+          const nameKey = cmd.replace(/(نوا|سلام|به|با|زنگ بزن|تماس بگیر|تماس|تصویری|صوتی|را|رو)/g, ' ').replace(/[\s‌]+/g, '').toLowerCase();
+          let cnts = [];
+          try{ cnts = JSON.parse(localStorage.getItem('n_cnts') || '[]'); }catch(e){}
+          const trg = cnts.find(c => String(c?.name||'').replace(/[\s‌]+/g, '').toLowerCase().includes(nameKey));
+          if(trg){
+            const isV = compact.includes('تصویری');
+            window.navaFemaleSpeak('در حال تماس با ' + trg.name);
+            document.querySelectorAll('.nav button')[1]?.click();
+            const inp = document.getElementById('trgId');
+            if(inp) inp.value = trg.num;
+            setTimeout(() => { if(typeof window.goCall === 'function') window.goCall(isV); }, 600);
+            return;
+          }
+        }
+
+        if(!window.navaDeepOpen(cmd)){
+          window.navaFemaleSpeak('بفرمایید، گوش می‌دهم');
+        }
+      }
+
+      rec.onresult = ev => {
+        dock.classList.remove('listening');
+        if(tit) tit.textContent = 'نوا گوش می‌دهد...';
+        handleAll(ev.results[0][0].transcript);
+      };
+      rec.onerror = rec.onend = () => {
+        dock.classList.remove('listening');
+        if(tit) tit.textContent = 'نوا گوش می‌دهد...';
+      };
+      try{ rec.start(); }catch(err){}
+    };
+  }
+
+  // ۲. فعال‌سازی قطعی ایموجی‌ها و دکمه ریپلای روی پیام انتخاب‌شده
+  let clickedMsgEl = null;
+  document.getElementById('cBox')?.addEventListener('click', e => {
+    const m = e.target.closest('.msg');
+    if(m) clickedMsgEl = m;
+  }, true);
+
+  const rBar = document.getElementById('navaReactBar');
+  if(rBar){
+    Array.from(rBar.querySelectorAll('button')).forEach(btn => {
+      const em = (btn.textContent || '').trim();
+      if(em && !em.includes('پاسخ') && !em.includes('بزرگ') && em.length <= 4){
+        btn.onclick = function(ev){
+          ev.preventDefault();
+          ev.stopPropagation();
+          rBar.style.display = 'none';
+          const targetMsg = clickedMsgEl || Array.from(document.querySelectorAll('#cBox .msg')).pop();
+          if(targetMsg){
+            let rx = targetMsg.querySelector('.nava-msg-reactions');
+            if(!rx){
+              rx = document.createElement('div');
+              rx.className = 'nava-msg-reactions';
+              rx.style.cssText = 'font-size:15px;margin-top:4px;background:rgba(0,0,0,0.28);display:inline-block;padding:1px 8px;border-radius:10px';
+              targetMsg.appendChild(rx);
+            }
+            rx.textContent = em;
+          }
+        };
+      }
+    });
+  }
+})();
+</script>
 
 </body>
 </html>
