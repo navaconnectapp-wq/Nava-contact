@@ -7323,6 +7323,47 @@ window.smartPhoneNorm = function(raw){
   }
 })();
 </script>
+<script>
+(function(){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  const norm = window.smartPhoneNorm || (r => String(r||'').trim().toLowerCase().replace(/^0/,''));
+  const me = norm(localStorage.getItem('nava_id') || '');
+
+  // ۱. درخواست مجوز اعلان و بیدار نگه داشتن موتور صدا با اولین لمس کاربر
+  document.addEventListener('touchstart', () => {
+    try{
+      if('Notification' in window && Notification.permission === 'default') Notification.requestPermission();
+      if('wakeLock' in navigator) navigator.wakeLock.request('screen').catch(()=>{});
+    }catch(e){}
+  }, {once: true});
+
+  // ۲. شنودگر سبک زنگ تماس در پس‌زمینه (وقتی کاربر از برنامه بیرون رفته اما صفحه را نبسته است)
+  let lastBgCallTime = 0;
+  if(me){
+    setInterval(async () => {
+      if(!document.hidden) return; // وقتی برنامه روی صفحه باز است، موتور اصلی کار می‌کند
+      try{
+        const r = await fetch(DB + '/calls/' + me + '/offer.json');
+        const off = await r.json();
+        if(off && off.sdp && (Date.now() - (off.t || 0) < 30000) && off.t !== lastBgCallTime){
+          lastBgCallTime = off.t;
+          if(typeof window.startRing === 'function') window.startRing();
+          if(navigator.vibrate) navigator.vibrate([800, 300, 800, 300, 800]);
+          if('Notification' in window && Notification.permission === 'granted'){
+            const n = new Notification('📞 تماس ورودی نوا', {
+              body: (off.fromName || off.from) + ' در حال تماس با شماست...',
+              tag: 'nava_bg_call',
+              renotify: true,
+              requireInteraction: true
+            });
+            n.onclick = () => { window.focus(); n.close(); };
+          }
+        }
+      }catch(e){}
+    }, 2000);
+  }
+})();
+</script>
 
 </body>
 </html>
