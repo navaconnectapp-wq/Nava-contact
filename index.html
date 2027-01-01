@@ -1926,6 +1926,149 @@ body{padding-bottom:142px !important}
   }
 })();
 </script>
+<style>
+.nava-ai-dock{
+  background:radial-gradient(ellipse at center, rgba(0,229,212,0.22) 0%, rgba(6,17,23,0.0) 72%) !important;
+  backdrop-filter:none !important;-webkit-backdrop-filter:none !important;
+  border:none !important;box-shadow:none !important;
+  height:66px !important;bottom:62px !important;justify-content:center !important;gap:12px !important;
+}
+.nava-orb{
+  width:52px !important;height:52px !important;min-width:52px !important;
+  background:radial-gradient(circle, rgba(94,234,212,0.95) 0%, rgba(0,168,132,0.45) 55%, transparent 75%) !important;
+  box-shadow:0 0 28px rgba(0,229,212,0.8) !important;border:1.5px solid rgba(0,229,212,0.55) !important;
+}
+#navaPillDrawer.show{
+  display:flex !important;flex-direction:column !important;position:fixed !important;
+  top:205px !important;left:22px !important;right:22px !important;z-index:99 !important;
+  background:rgba(10,28,36,0.95) !important;backdrop-filter:blur(22px) !important;
+  border:1.5px solid rgba(0,229,212,0.45) !important;border-radius:22px !important;
+  padding:10px !important;gap:6px !important;box-shadow:0 16px 40px rgba(0,0,0,0.8) !important;
+}
+#navaPillDrawer .pill-btn{
+  width:100% !important;height:44px !important;border-radius:14px !important;
+  justify-content:flex-start !important;padding:0 14px !important;font-size:13px !important;
+  background:rgba(255,255,255,0.04) !important;border:none !important;border-bottom:1px solid rgba(0,229,212,0.12) !important;
+}
+#t-call .dial{display:none;gap:14px !important;max-width:270px !important;margin:12px auto !important}
+#t-call .dial.open{display:grid !important}
+#t-call .dial button{
+  width:68px !important;height:68px !important;border-radius:50% !important;font-size:22px !important;
+  background:rgba(14,38,48,0.78) !important;border:1.5px solid rgba(0,229,212,0.55) !important;
+  box-shadow:0 0 16px rgba(0,229,212,0.22) !important;
+}
+.nava-center-dial-orb{
+  width:136px;height:136px;margin:16px auto 10px;border-radius:50%;
+  background:radial-gradient(circle, rgba(0,229,212,0.38) 0%, rgba(0,168,132,0.14) 60%, transparent 75%);
+  border:1.5px solid rgba(0,229,212,0.5);box-shadow:0 0 38px rgba(0,229,212,0.38);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;text-align:center;
+}
+#t-call .btns button{
+  height:48px !important;border-radius:18px !important;font-size:13px !important;
+  background:rgba(14,38,48,0.88) !important;color:#00f5e4 !important;
+  border:1.5px solid rgba(0,229,212,0.45) !important;box-shadow:0 0 14px rgba(0,229,212,0.18) !important;
+}
+#callUI{background:radial-gradient(circle at 50% 35%, #0e3844 0%, #06141b 60%, #02080b 100%) !important}
+.vid-mini{
+  top:72px !important;left:16px !important;width:132px !important;height:184px !important;
+  border-radius:24px !important;border:2px solid #00f5e4 !important;
+  box-shadow:0 12px 32px rgba(0,0,0,0.7), 0 0 22px rgba(0,229,212,0.45) !important;
+}
+#callStTxt{
+  top:22px !important;right:16px !important;padding:8px 16px !important;border-radius:20px !important;
+  background:rgba(8,26,34,0.82) !important;border:1.5px solid rgba(0,229,212,0.45) !important;
+  font-size:13px !important;font-weight:bold !important;color:#00f5e4 !important;
+}
+.c-bar{
+  bottom:28px !important;padding:12px 18px !important;border-radius:36px !important;gap:14px !important;
+  background:rgba(8,24,32,0.85) !important;border:1.5px solid rgba(0,229,212,0.45) !important;
+  box-shadow:0 12px 35px rgba(0,0,0,0.75) !important;
+}
+.c-bar button{width:50px !important;height:50px !important;font-size:20px !important}
+.c-bar .btn-r{width:auto !important;padding:0 22px !important;font-size:14px !important}
+.nava-call-avatar-halo{
+  position:fixed;top:36%;left:50%;transform:translate(-50%,-50%);
+  width:150px;height:150px;border-radius:50%;
+  background:radial-gradient(circle, rgba(0,229,212,0.35) 0%, rgba(0,168,132,0.12) 65%, transparent 75%);
+  border:2px solid rgba(0,229,212,0.55);box-shadow:0 0 45px rgba(0,229,212,0.4);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:82;pointer-events:none;
+}
+</style>
+<script>
+(function(){
+  // ۱. قطع صدای ترنگ ترنگ خودکار و مخفی ماندن دکمه‌های اضافی هدر
+  document.addEventListener('click', (e)=>{ e.stopImmediatePropagation(); }, {capture:true, once:true});
+  const hdr = document.querySelector('.hdr');
+  if(hdr && hdr.children[1]) hdr.children[1].style.display = 'none';
+
+  // ۲. افزودن هاله بزرگ مرکزی در صفحه تماس و کمره
+  const callUI = document.getElementById('callUI');
+  if(callUI && !document.getElementById('navaCallCenterHalo')){
+    const halo = document.createElement('div');
+    halo.id = 'navaCallCenterHalo';
+    halo.className = 'nava-call-avatar-halo';
+    halo.innerHTML = '<div style="font-size:46px">💠</div><div id="navaCallPeerLabel" style="font-size:13px;color:#f0fdfa;font-weight:bold;margin-top:6px">تماس امن نوا</div>';
+    callUI.insertBefore(halo, document.getElementById('locV'));
+  }
+
+  // ۳. گوی مرکزی شماره‌گیر و دکمه نمایش صفحه‌کلید
+  const callBox = document.querySelector('#t-call > .box:last-child');
+  const dialGrid = document.querySelector('#t-call .dial');
+  if(callBox && dialGrid && !document.getElementById('navaBigCenterOrb')){
+    const centerOrb = document.createElement('div');
+    centerOrb.id = 'navaBigCenterOrb';
+    centerOrb.className = 'nava-center-dial-orb';
+    centerOrb.innerHTML = '<div style="font-size:34px;margin-bottom:4px">🎙️</div><div style="font-size:11px;color:#00f5e4;padding:0 10px">نام مخاطب یا شماره را بگویید...</div>';
+    centerOrb.onclick = ()=>{ const d = document.getElementById('navaAiDock'); if(d) d.click(); };
+
+    const kbdToggle = document.createElement('button');
+    kbdToggle.type = 'button';
+    kbdToggle.className = 'btn-g';
+    kbdToggle.style.cssText = 'width:auto;margin:6px auto 10px;display:flex;align-items:center;gap:6px;font-size:12px;border-radius:18px;padding:7px 16px;color:#cbd5e1';
+    kbdToggle.innerHTML = '⌨️ نمایش صفحه‌کلید';
+    kbdToggle.onclick = ()=>{
+      const op = dialGrid.classList.toggle('open');
+      centerOrb.style.display = op ? 'none' : 'flex';
+      kbdToggle.innerHTML = op ? '🎙️ بازگشت به گوی صوتی' : '⌨️ نمایش صفحه‌کلید';
+    };
+    callBox.insertBefore(centerOrb, dialGrid);
+    callBox.insertBefore(kbdToggle, dialGrid);
+  }
+
+  // ۴. فعال‌سازی دستی گوی صوتی نوا
+  const dock = document.getElementById('navaAiDock');
+  if(dock){
+    const cleanDock = dock.cloneNode(true);
+    dock.parentNode.replaceChild(cleanDock, dock);
+    const tEl = document.getElementById('navaAiTitle');
+    const sEl = document.getElementById('navaAiSub');
+    if(tEl) tEl.textContent = 'نوا گوش می‌دهد...';
+    if(sEl) sEl.textContent = 'برای فرمان صوتی گوی را لمس کنید';
+
+    cleanDock.onclick = function(){
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if(!SR){
+        const c = prompt('فرمان به نوا (مثلاً: به سالم زنگ بزن):');
+        if(c) processNavaCommand(c);
+        return;
+      }
+      const rec = new SR();
+      rec.lang = 'fa-IR';
+      rec.interimResults = false;
+      cleanDock.classList.add('listening');
+      if(tEl) tEl.textContent = '🎙️ صحبت کنید...';
+      rec.onresult = (e)=>{
+        const said = e.results[0][0].transcript.trim();
+        if(tEl) tEl.textContent = '«' + said + '»';
+        processNavaCommand(said);
+      };
+      rec.onerror = ()=>{ cleanDock.classList.remove('listening'); if(tEl) tEl.textContent = 'نوا گوش می‌دهد...'; };
+      rec.onend = ()=>{ cleanDock.classList.remove('listening'); setTimeout(()=>{ if(tEl) tEl.textContent = 'نوا گوش می‌دهد...'; }, 3000); };
+      try{ rec.start(); }catch(e){}
+    };
+  }
+})();
+</script>
 
 </body>
 </html>
