@@ -6246,6 +6246,101 @@ window.smartPhoneNorm = function(raw){
   }, 2500);
 })();
 </script>
+<script>
+(function(){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  const norm = window.smartPhoneNorm || (r => String(r||'').trim().toLowerCase().replace(/^0/,''));
+  const me = norm(localStorage.getItem('nava_id') || '');
+  let selMsgKey = null, selMsgData = null, selRoomKey = '';
+
+  // ۱. فعال‌سازی مجدد کلیک روی هر پیام برای باز شدن نوار قلب، ایموجی و دکمه ریپلای
+  const cBox = document.getElementById('cBox');
+  if(cBox){
+    cBox.addEventListener('click', function(e){
+      const msgDiv = e.target.closest('.msg');
+      if(!msgDiv) return;
+      e.stopPropagation();
+
+      const txt = msgDiv.querySelector('div:not(.m-tm)')?.textContent || '';
+      const hasImg = !!msgDiv.querySelector('img');
+      const hasAud = !!msgDiv.querySelector('audio');
+      selMsgData = {txt, img: hasImg ? msgDiv.querySelector('img').src : '', aud: hasAud ? '1' : ''};
+
+      const subEl = document.getElementById('crSub');
+      const peer = norm(subEl?.dataset.peer || subEl?.textContent || '');
+      selRoomKey = peer.startsWith('grp_') ? peer : [me, peer].sort().join('_');
+
+      const bar = document.getElementById('navaReactBar');
+      if(bar){
+        const zBtn = document.getElementById('navaZoomPicBtn');
+        if(zBtn) zBtn.style.display = hasImg ? 'inline-flex' : 'none';
+        bar.style.display = 'flex';
+        const rc = msgDiv.getBoundingClientRect();
+        bar.style.top = (rc.top > 65 ? rc.top - 54 : rc.bottom + 8) + 'px';
+        bar.style.left = '50%';
+        bar.style.transform = 'translateX(-50%)';
+      }
+    });
+  }
+
+  window.triggerBarReply = function(){
+    const bar = document.getElementById('navaReactBar');
+    if(bar) bar.style.display = 'none';
+    if(!selMsgData) return;
+    const q = selMsgData.txt || (selMsgData.img ? '📷 تصویر' : (selMsgData.aud ? '🎤 پیام صوتی' : 'پیام'));
+    if(typeof window.setReply === 'function') window.setReply(q);
+  };
+
+  // ۲. نشاندن قطعی برچسب سبز روی اسم فرستنده پیام جدید در لیست چت‌ها (مثل frotan)
+  setInterval(async () => {
+    if(!me) return;
+    try{
+      const r = await fetch(DB + '/chats.json?shallow=true');
+      const rooms = (await r.json()) || {};
+      const unreadMap = {};
+
+      for(const rk of Object.keys(rooms)){
+        const parts = rk.split('_').map(norm);
+        if(!parts.includes(me)) continue;
+        const mRes = await fetch(DB + '/chats/' + rk + '.json?orderBy="$key"&limitToLast=10');
+        const msgs = await mRes.json();
+        if(!msgs) continue;
+        Object.values(msgs).forEach(m => {
+          const sender = norm(m?.from);
+          if(m && sender && sender !== me && m.seen !== true){
+            unreadMap[sender] = (unreadMap[sender] || 0) + 1;
+          }
+        });
+      }
+
+      const chatList = document.getElementById('chatList');
+      if(chatList){
+        Array.from(chatList.querySelectorAll('.cnt-item')).forEach(row => {
+          // جستجوی کل متن ردیف برای پیدا کردن شماره یا ایمیل فرستنده بدون وابستگی به تگ خاص
+          const allRowText = row.textContent || '';
+          const numMatch = allRowText.match(/[\d+]{7,15}|[a-z0-9._-]+@[a-z0-9.-]+/i);
+          const cid = numMatch ? norm(numMatch[0]) : '';
+          const cnt = cid ? (unreadMap[cid] || 0) : 0;
+
+          let greenTag = row.querySelector('.nava-sender-green');
+          if(cnt > 0){
+            if(!greenTag){
+              greenTag = document.createElement('span');
+              greenTag.className = 'nava-sender-green';
+              greenTag.style.cssText = 'background:#10b981;color:#041216;font-size:11px;font-weight:bold;padding:3px 10px;border-radius:12px;margin-right:auto;box-shadow:0 0 10px rgba(16,185,129,0.8)';
+              row.appendChild(greenTag);
+            }
+            greenTag.textContent = cnt + ' جدید';
+            if(chatList.firstElementChild !== row) chatList.insertBefore(row, chatList.firstElementChild);
+          } else if(greenTag){
+            greenTag.remove();
+          }
+        });
+      }
+    }catch(e){}
+  }, 2500);
+})();
+</script>
 
 </body>
 </html>
