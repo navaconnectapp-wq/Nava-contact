@@ -3004,6 +3004,135 @@ window.alert = function(msg){
   m.style.display = 'flex';
 };
 </script>
+<script>
+(function(){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  const norm = window.normId || (r => String(r||'').trim().toLowerCase().replace(/^0/,''));
+  const me = norm(localStorage.getItem('nava_id') || '');
+  let unreadCounts = {}, lastDingId = '';
+
+  // صدای دینگ ملایم و واضح هنگام رسیدن پیام جدید
+  function playMsgDing(){
+    try{
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(660, ctx.currentTime);
+      o.frequency.exponentialRampToValueAtTime(990, ctx.currentTime + 0.14);
+      g.gain.setValueAtTime(0.32, ctx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.28);
+      o.connect(g); g.connect(ctx.destination);
+      o.start(); o.stop(ctx.currentTime + 0.3);
+      if(navigator.vibrate) navigator.vibrate(150);
+    }catch(e){}
+  }
+
+  // نمایش تعداد پیام‌های خوانده‌نشده (۱، ۲، ۳...) با دایره سبز در لیست چت‌ها
+  window.renderContacts = function(){
+    const q = (document.getElementById('searchInp')?.value || '').trim().toLowerCase();
+    const box = document.getElementById('chatList');
+    if(!box) return;
+    let list = []; try{ list = JSON.parse(localStorage.getItem('n_cnts') || '[]'); }catch(e){}
+    list = list.filter(c => !q || (c.name||'').toLowerCase().includes(q) || (c.num||'').includes(q));
+    box.innerHTML = list.length ? '' : '<div class="card" style="text-align:center;color:var(--mt)">مخاطبی ثبت نشده؛ روی دکمه <b>＋</b> بزنید.</div>';
+
+    list.forEach(c => {
+      const n = norm(c.num);
+      const cnt = unreadCounts[n] || 0;
+      const d = document.createElement('div');
+      d.className = 'cnt-item';
+      if(cnt > 0) d.style.borderColor = '#10b981';
+
+      const badge = cnt > 0
+        ? `<span style="background:#10b981;color:#03151e;min-width:24px;height:24px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:bold;padding:0 6px">${cnt}</span>`
+        : '<span style="color:var(--cy)">💬</span>';
+
+      d.innerHTML = `<div class="wa-av">${(c.name||'?')[0]}</div>
+        <div style="flex:1;overflow:hidden">
+          <b>${c.name}</b>
+          <div style="font-size:12px;color:${cnt>0?'#10b981':'var(--mt)'};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${c.lastTxt || c.num}</div>
+        </div>${badge}`;
+
+      let holdT = null, held = false;
+      const st = () => { held = false; holdT = setTimeout(() => { held = true; if(typeof window.openContactManageModal==='function') window.openContactManageModal(c); }, 850); };
+      const sp = () => clearTimeout(holdT);
+      d.addEventListener('touchstart', st, {passive:true}); d.addEventListener('touchend', sp); d.addEventListener('touchmove', sp);
+      d.onclick = () => {
+        if(held) return;
+        delete unreadCounts[n];
+        window.renderContacts();
+        if(typeof window.openGlassChatRoom === 'function') window.openGlassChatRoom(c.num, c.name);
+      };
+      box.appendChild(d);
+    });
+  };
+
+  // شمارش دقیق تمام پیام‌های خوانده‌نشده و پخش صدای دینگ
+  setInterval(async () => {
+    if(!me) return;
+    try{
+      const all = await (await fetch(DB + '/chats.json?shallow=true')).json() || {};
+      const myRooms = Object.keys(all).filter(k => k.split('_').includes(me));
+      for(const rk of myRooms){
+        const msgs = await (await fetch(DB + '/chats/' + rk + '.json?orderBy="$key"&limitToLast=10')).json();
+        if(!msgs) continue;
+        let unseenTotal = 0, lastMsg = null, lastKey = '';
+        Object.entries(msgs).forEach(([k, m]) => {
+          if(m && norm(m.from) !== me && m.seen !== true){
+            unseenTotal++; lastMsg = m; lastKey = k;
+          }
+        });
+        if(unseenTotal > 0 && lastMsg){
+          const sender = norm(lastMsg.from);
+          const isOpen = (document.getElementById('chatRoom')?.style.display === 'flex' && norm(window.curPeer) === sender);
+          if(!isOpen){
+            if(unreadCounts[sender] !== unseenTotal){
+              unreadCounts[sender] = unseenTotal;
+              if(typeof window.bumpContactToTop === 'function') window.bumpContactToTop(sender, lastMsg.fromName || sender, lastMsg.txt || '📎 پیام جدید');
+            }
+            if(lastKey !== lastDingId){ lastDingId = lastKey; playMsgDing(); }
+          }
+        }
+      }
+    }catch(e){}
+  }, 2500);
+
+  window.renderContacts();
+})();
+</script>
+<script>
+(function(){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  const norm = window.normId || (r => String(r||'').trim().toLowerCase().replace(/^0/,''));
+  const me = norm(localStorage.getItem('nava_id') || '');
+
+  // ۱. پاکسازی خودکار پیام‌های قدیمیِ حاوی کد HTML خام (<span...) از سرور فایربیس تا در هیچ گوشی دیگری ظاهر نشوند
+  async function purgeBrokenHtmlMessages(){
+    if(!me) return;
+    try{
+      const all = await (await fetch(DB + '/chats.json?shallow=true')).json() || {};
+      const myRooms = Object.keys(all).filter(k => k.split('_').includes(me));
+      for(const rk of myRooms){
+        const msgs = await (await fetch(DB + '/chats/' + rk + '.json')).json() || {};
+        for(const [k, m] of Object.entries(msgs)){
+          if(m && typeof m.txt === 'string' && m.txt.includes('<span style=')){
+            await fetch(DB + '/chats/' + rk + '/' + k + '.json', {method: 'DELETE'}).catch(()=>{});
+          }
+        }
+      }
+    }catch(e){}
+  }
+  purgeBrokenHtmlMessages();
+
+  // ۲. اطمینان از وجود «☁️ پیام‌های ذخیره‌شده» در لیست چت‌ها
+  if(me && typeof window.saveUniqueContact === 'function'){
+    let list = []; try{ list = JSON.parse(localStorage.getItem('n_cnts') || '[]'); }catch(e){}
+    if(!list.some(x => norm(x.num) === me)){
+      window.saveUniqueContact('☁️ پیام‌های ذخیره‌شده', me);
+    }
+  }
+})();
+</script>
 
 </body>
 </html>
