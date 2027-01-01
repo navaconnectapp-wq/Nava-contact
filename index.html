@@ -2564,6 +2564,130 @@ body{padding-bottom:72px !important}
   }
 })();
 </script>
+<style>
+/* کره سه‌بعدی شیشه‌ای واقعی با نورپردازی کروی */
+.nava-3d-hero{
+  width:166px !important;height:166px !important;
+  background:radial-gradient(circle at 30% 25%, rgba(255,255,255,0.28) 0%, rgba(0,245,228,0.18) 32%, rgba(6,24,36,0.92) 72%, #020a0f 100%) !important;
+  border:2px solid rgba(0,245,228,0.75) !important;
+  box-shadow:0 18px 40px rgba(0,0,0,0.8), 0 0 45px rgba(0,229,212,0.55), inset 0 -14px 28px rgba(0,168,132,0.45), inset 0 8px 18px rgba(255,255,255,0.35) !important;
+  overflow:hidden !important;
+}
+.nava-3d-canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;border-radius:50%}
+.nava-3d-hero .h-tit,.nava-3d-hero .h-sub{position:relative;z-index:3;text-shadow:0 2px 10px #000}
+.ad-3d-cone{
+  background:radial-gradient(circle at 30% 25%, rgba(255,255,255,0.35), rgba(0,245,228,0.28) 50%, rgba(4,18,26,0.95) 100%) !important;
+  box-shadow:0 12px 24px rgba(0,0,0,0.6), inset 0 2px 10px rgba(255,255,255,0.4), 0 0 20px rgba(0,245,228,0.4) !important;
+  padding:8px !important;
+}
+</style>
+
+<script>
+(function(){
+  // ۱. جایگزینی ایموجی تخت تبلیغات با گرافیک سه‌بعدی براق SVG
+  const cone = document.querySelector('.ad-3d-cone');
+  if(cone){
+    cone.innerHTML = '<svg viewBox="0 0 64 64" width="48" height="48"><defs><linearGradient id="g3d1" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#5eead4"/><stop offset="50%" stop-color="#00a884"/><stop offset="100%" stop-color="#042f2e"/></linearGradient><linearGradient id="g3d2" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fef08a"/><stop offset="100%" stop-color="#f59e0b"/></linearGradient></defs><path d="M14 26 L44 12 L44 52 L14 38 Z" fill="url(#g3d1)" stroke="#a7f3d0" stroke-width="1.5"/><ellipse cx="44" cy="32" rx="6" ry="20" fill="#02161b" stroke="#00f5e4" stroke-width="2"/><circle cx="44" cy="32" r="5" fill="url(#g3d2)"/><rect x="8" y="25" width="7" height="14" rx="3" fill="url(#g3d2)"/><path d="M18 39 L22 52 L28 50 L24 38 Z" fill="#0d9488"/></svg>';
+  }
+
+  // ۲. رسم کره ذرات نورانی سه‌بعدی متحرک (3D Particle Sphere) داخل گوی‌های نوا
+  function attach3dParticleSphere(orb){
+    if(orb.querySelector('canvas')) return;
+    const oldIco = orb.querySelector('div');
+    if(oldIco && oldIco.textContent.includes('🎙')) oldIco.style.display = 'none';
+    const cv = document.createElement('canvas');
+    cv.className = 'nava-3d-canvas';
+    cv.width = 180; cv.height = 180;
+    orb.insertBefore(cv, orb.firstChild);
+    const ctx = cv.getContext('2d');
+    const pts = [];
+    for(let i=0; i<95; i++){
+      const theta = Math.random() * Math.PI * 2;
+      const phi = Math.acos(2 * Math.random() - 1);
+      pts.push({theta, phi, c: i%3===0 ? '#00f5e4' : (i%3===1 ? '#38bdf8' : '#c084fc')});
+    }
+    let ang = 0;
+    function draw(){
+      ctx.clearRect(0, 0, 180, 180);
+      ang += orb.classList.contains('listening') ? 0.045 : 0.015;
+      const r = 64;
+      pts.forEach(p => {
+        const x = r * Math.sin(p.phi) * Math.cos(p.theta + ang);
+        const y = r * Math.cos(p.phi);
+        const z = r * Math.sin(p.phi) * Math.sin(p.theta + ang);
+        const scale = (z + 110) / 175;
+        ctx.beginPath();
+        ctx.arc(90 + x * scale, 90 + y * scale, 2.2 * scale, 0, Math.PI * 2);
+        ctx.fillStyle = p.c;
+        ctx.globalAlpha = Math.max(0.2, scale);
+        ctx.fill();
+      });
+      ctx.globalAlpha = 1;
+      requestAnimationFrame(draw);
+    }
+    draw();
+  }
+
+  // ۳. قطع صدای خودکار و اتصال کره سه‌بعدی ذرات به کلیک دستی
+  window._allowManualMic = false;
+  const OrigSR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if(OrigSR){
+    window.SpeechRecognition = window.webkitSpeechRecognition = function(){
+      const inst = new OrigSR();
+      const origStart = inst.start.bind(inst);
+      inst.start = function(){
+        if(!window._allowManualMic) return;
+        window._allowManualMic = false;
+        return origStart();
+      };
+      return inst;
+    };
+  }
+
+  document.querySelectorAll('.nava-3d-hero').forEach(function(orb){
+    const cleanOrb = orb.cloneNode(true);
+    orb.parentNode.replaceChild(cleanOrb, orb);
+    attach3dParticleSphere(cleanOrb);
+    cleanOrb.onclick = function(e){
+      e.stopPropagation();
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      const tEl = cleanOrb.querySelector('.h-tit');
+      if(!SR){
+        const c = prompt('فرمان خود را بنویسید (مثلاً: به باباحاجی زنگ بزن):');
+        if(c) processNavaCommand(c);
+        return;
+      }
+      window._allowManualMic = true;
+      const rec = new SR();
+      rec.lang = 'fa-IR';
+      rec.continuous = false;
+      rec.interimResults = false;
+      cleanOrb.classList.add('listening');
+      if(tEl) tEl.textContent = '🎙️ صحبت کنید...';
+      rec.onresult = function(ev){
+        const said = ev.results[0][0].transcript.trim();
+        if(tEl) tEl.textContent = '«' + said + '»';
+        processNavaCommand(said);
+      };
+      rec.onerror = function(){ cleanOrb.classList.remove('listening'); if(tEl) tEl.textContent = 'نوا گوش می‌دهد...'; };
+      rec.onend = function(){ cleanOrb.classList.remove('listening'); setTimeout(()=>{ if(tEl) tEl.textContent = 'نوا گوش می‌دهد...'; }, 3000); };
+      try{ rec.start(); }catch(err){}
+    };
+  });
+
+  // ۴. مخفی کردن بنر تبلیغات در تب شماره‌گیر و پروفایل
+  document.querySelectorAll('.nav button').forEach(function(btn, idx){
+    const prevClick = btn.onclick;
+    btn.onclick = function(){
+      if(prevClick) prevClick.call(this);
+      const adB = document.getElementById('adBan');
+      const stB = document.getElementById('stBar');
+      if(adB) adB.style.display = (idx === 0) ? 'flex' : 'none';
+      if(stB) stB.style.display = (idx === 0) ? 'flex' : 'none';
+    };
+  });
+})();
+</script>
 
 </body>
 </html>
