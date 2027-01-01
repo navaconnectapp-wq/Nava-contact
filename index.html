@@ -4948,6 +4948,100 @@ window.endC = function(){
   setInterval(syncUnreadBadges, 2500);
 })();
 </script>
+<script>
+(function(){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  const me = String(localStorage.getItem('nava_id') || '').trim().toLowerCase().replace(/^0/, '');
 
+  // ۱. ثبت سرویس‌ورکر و ارسال آیدی کاربر برای زنگ خوردن در زمان بسته بودن برنامه
+  if('serviceWorker' in navigator && me){
+    navigator.serviceWorker.register('sw.js').then(reg => {
+      if(reg.active) reg.active.postMessage({type: 'SET_NAVA_ID', id: me});
+      navigator.serviceWorker.ready.then(r => {
+        if(r.active) r.active.postMessage({type: 'SET_NAVA_ID', id: me});
+      });
+    }).catch(()=>{});
+  }
+
+  // ۲. موتور زنگ واحد (Single Ring Engine) - جلوگیری قطعی از پخش همزمان دو زنگ
+  let singleRingTimer = null;
+  let singleAudioCtx = null;
+
+  function playOneRingPulse(){
+    try{
+      if(!singleAudioCtx) singleAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if(singleAudioCtx.state === 'suspended') singleAudioCtx.resume();
+      const now = singleAudioCtx.currentTime;
+      const notes = [
+        {f: 659.25, t: 0.00, d: 0.16},
+        {f: 880.00, t: 0.18, d: 0.16},
+        {f: 1046.50, t: 0.36, d: 0.18},
+        {f: 1174.66, t: 0.56, d: 0.42}
+      ];
+      notes.forEach(n => {
+        const osc = singleAudioCtx.createOscillator();
+        const gain = singleAudioCtx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(n.f, now + n.t);
+        gain.gain.setValueAtTime(0.01, now + n.t);
+        gain.gain.linearRampToValueAtTime(0.95, now + n.t + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + n.t + n.d);
+        osc.connect(gain);
+        gain.connect(singleAudioCtx.destination);
+        osc.start(now + n.t);
+        osc.stop(now + n.t + n.d + 0.02);
+      });
+      if(navigator.vibrate) navigator.vibrate([800, 350, 800]);
+    }catch(e){}
+  }
+
+  // بازنویسی تمام توابع زنگ تا فقط همین یک زنگ واحد در کل برنامه کار کند
+  window.startRing = function(){
+    if(singleRingTimer) return; // اگر زنگ در حال پخش است، زنگ دوم ساخته نشود
+    playOneRingPulse();
+    singleRingTimer = setInterval(playOneRingPulse, 2200);
+  };
+
+  window.stopRing = function(){
+    if(singleRingTimer){
+      clearInterval(singleRingTimer);
+      singleRingTimer = null;
+    }
+    if(navigator.vibrate) navigator.vibrate(0);
+  };
+
+  // ۳. شنودگر پس‌زمینه برای نمایش اعلان روی صفحه قفل گوشی و پخش زنگ واحد
+  let lastRingOfferT = 0;
+  if(me){
+    setInterval(async () => {
+      try{
+        const r = await fetch(DB + '/calls/' + me + '/offer.json');
+        const off = await r.json();
+        const isFresh = off && off.sdp && (Date.now() - (off.t || 0) < 30000);
+        const inTalk = document.getElementById('callUI')?.style.display === 'block';
+
+        if(isFresh && !inTalk){
+          window.startRing();
+          if(off.t !== lastRingOfferT){
+            lastRingOfferT = off.t;
+            if('Notification' in window && Notification.permission === 'granted'){
+              const n = new Notification('📞 تماس ورودی نوا', {
+                body: (off.fromName || off.from) + ' در حال تماس است (برای پاسخ بزنید)',
+                tag: 'nava_single_ring',
+                renotify: true,
+                requireInteraction: true
+              });
+              n.onclick = () => { window.focus(); n.close(); };
+            }
+          }
+        } else {
+          window.stopRing();
+        }
+      }catch(e){}
+    }, 1500);
+  }
+})();
+</script>
+  
 </body>
 </html>
