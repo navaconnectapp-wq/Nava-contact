@@ -7828,6 +7828,32 @@ window.smartPhoneNorm = function(raw){
   }
 })();
 </script>
+<script>
+(function(){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  const norm = window.smartPhoneNorm || (r => String(r||'').trim().toLowerCase().replace(/^0/,''));
+  const me = norm(localStorage.getItem('nava_id') || '');
+
+  // پاکسازی خودکار تماس‌های منقضی‌شده و اطلاعات اضافی در فایربیس برای جلوگیری از سنگین شدن کنسول
+  async function autoCleanFirebase(){
+    if(!me) return;
+    try{
+      const r = await fetch(DB + '/calls/' + me + '.json');
+      const data = await r.json();
+      if(data){
+        const offerTime = data.offer?.t || 0;
+        // اگر تماس مربوط به بیش از ۱ دقیقه پیش است، کامل از فایربیس حذف شود تا صفحه کنسول سبک بماند
+        if(!offerTime || (Date.now() - offerTime > 60000)){
+          await fetch(DB + '/calls/' + me + '.json', {method: 'DELETE'});
+        }
+      }
+    }catch(e){}
+  }
+
+  autoCleanFirebase();
+  setInterval(autoCleanFirebase, 45000);
+})();
+</script>
 
 </body>
 </html>
