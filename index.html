@@ -2858,6 +2858,82 @@ body{padding-bottom:72px !important}
   };
 })();
 </script>
+<script>
+(function(){
+  // موتور صدای واقعی و بلند فارسی/دری (حتی روی گوشی‌هایی که صدای فارسی ندارند کار می‌کند)
+  navaSpeak = function(text){
+    try{
+      if(window._navaVoiceAudio){
+        window._navaVoiceAudio.pause();
+        window._navaVoiceAudio = null;
+      }
+      const q = encodeURIComponent(String(text || 'چشم'));
+      const url = 'https://translate.google.' + 'com/translate_tts?ie=UTF-8&tl=fa&client=tw-ob&q=' + q;
+      const aud = new Audio(url);
+      aud.volume = 1.0;
+      window._navaVoiceAudio = aud;
+      aud.play().catch(function(){
+        // پشتیبان اگر اینترنت ضعیف بود
+        if('speechSynthesis' in window){
+          window.speechSynthesis.cancel();
+          const u = new SpeechSynthesisUtterance(text);
+          u.lang = 'fa-IR';
+          window.speechSynthesis.speak(u);
+        }
+      });
+    }catch(e){}
+  };
+
+  // پاسخگویی «چشم» به تمام دستورات شما با صدای بلند و واقعی
+  processNavaCommand = function(raw){
+    const cmd = toEnDigits(raw).trim().toLowerCase();
+    const cleanName = cmd
+      .replace(/(نوا|نوار|نو|به|با|را|رو|زنگ بزن|زنگ|تماس بگیر|تماس|تصویری|صوتی|چت|پیام بده|پیام|باز کن|صفحه|لطفاً)/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+    const trg = cleanName ? cnts.find(function(c){
+      if(!c || !c.name) return false;
+      const nm = c.name.toLowerCase();
+      return nm.includes(cleanName) || nm.replace(/\s+/g,'').includes(cleanName.replace(/\s+/g,''));
+    }) : null;
+
+    // ۱. دستور زنگ زدن
+    if(cmd.includes('زنگ') || cmd.includes('تماس')){
+      if(trg){
+        const isVid = cmd.includes('تصویری');
+        navaSpeak(isVid ? ('چشم، تماس تصویری با ' + trg.name) : ('چشم، در حال تماس با ' + trg.name));
+        document.querySelectorAll('.nav button')[1].click();
+        const inp = document.getElementById('trgId');
+        if(inp) inp.value = trg.num;
+        setTimeout(function(){ goCall(isVid); }, 1400);
+        return;
+      }else{
+        navaSpeak('چشم، اما مخاطب پیدا نشد');
+        return;
+      }
+    }
+
+    // ۲. پرسیدن نرخ دلار و ارز
+    if(cmd.includes('دلار') || cmd.includes('دالر') || cmd.includes('نرخ') || cmd.includes('ارز') || cmd.includes('صرافی')){
+      const usd = saraiCur?.usd?.v || '70.5';
+      navaSpeak('چشم، نرخ دلار سرای شهزاده ' + usd + ' افغانی است');
+      document.querySelectorAll('.nav button')[2].click();
+      return;
+    }
+
+    // ۳. باز کردن چت
+    if(trg){
+      navaSpeak('چشم، چت ' + trg.name + ' باز شد');
+      openRoom(trg.num, trg.name);
+      return;
+    }
+
+    // ۴. هر دستور عمومی دیگر
+    navaSpeak('چشم، انجام می‌دهم');
+  };
+})();
+</script>
 
 </body>
 </html>
