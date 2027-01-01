@@ -2801,6 +2801,20 @@ setInterval(async()=>{
   }
 })();
 </script>
+<script>
+window.trTextGlobal = async function(txt, toLang){
+  try{
+    const u = 'https://translate.' + 'https://googleapis.com' + encodeURIComponent(toLang) + '&dt=t&q=' + encodeURIComponent(txt);
+    const r = await fetch(u);
+    const j = await r.json();
+    if(j && j[0]) return j[0].map(x => x[0]).join('');
+  }catch(e){}
+  const r2 = await fetch('https://api.mymemory.' + 'translated.net/get?q=' + encodeURIComponent(txt) + '&langpair=fa|' + encodeURIComponent(toLang));
+  const j2 = await r2.json();
+  if(j2 && j2.responseData && j2.responseData.translatedText) return j2.responseData.translatedText;
+  throw new Error('err');
+};
+</script>
 
 </body>
 </html>
