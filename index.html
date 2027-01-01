@@ -7049,6 +7049,156 @@ window.smartPhoneNorm = function(raw){
   if(dock) dock.onclick = window.triggerNavaVoice;
 })();
 </script>
+<script>
+(function(){
+  // ۱. قفل کردن قطعی ماشین‌حساب (حذف oninput قدیمی و محاسبه دقیق بر اساس ارز انتخابی)
+  const fxInp = document.querySelector('#foldSaraiAll input');
+  const fxSel = document.querySelector('#foldSaraiAll select');
+  if(fxInp && fxSel){
+    // حذف صفت‌های قدیمی HTML که عدد اشتباه بالای کادر می‌نوشتند
+    fxInp.removeAttribute('oninput');
+    fxSel.removeAttribute('onchange');
+    const newInp = fxInp.cloneNode(true);
+    const newSel = fxSel.cloneNode(true);
+    fxInp.parentNode.replaceChild(newInp, fxInp);
+    fxSel.parentNode.replaceChild(newSel, fxSel);
+
+    // اصلاح عنوان بالای کادر و کادر سبز نتیجه پایین
+    const divs = Array.from(document.querySelectorAll('#foldSaraiAll div'));
+    const topLabel = divs.find(d => d.children.length === 0 && (d.textContent.includes('افغانی') || d.textContent.includes('تبدیل')));
+    if(topLabel) topLabel.textContent = '🧮 ماشین‌حساب تبدیل سریع به افغانی:';
+
+    const bottomGreen = divs.find(d => d.children.length === 0 && (d.textContent.trim() === '۰ افغانی' || d.textContent.includes('۶۶,۶۰۰') || d.id === 'navaRealFxOut'));
+
+    function runExactCalc(){
+      const raw = String(newInp.value || '').replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/,/g, '').trim();
+      const amount = parseFloat(raw) || 0;
+      const label = (newSel.value + ' ' + (newSel.options[newSel.selectedIndex]?.text || '')).toUpperCase();
+      const rates = window.navaLiveRates || { USD: 66.6, EUR: 70.41, TRY: 1.28, SAR: 17.76, AED: 18.13, GBP: 84.5, PKR: 0.241, IRR: 0.00085 };
+
+      let rate = rates.USD;
+      if(label.includes('TRY') || label.includes('لیر')) rate = rates.TRY;
+      else if(label.includes('EUR') || label.includes('یورو')) rate = rates.EUR;
+      else if(label.includes('SAR') || label.includes('ریال')) rate = rates.SAR;
+      else if(label.includes('AED') || label.includes('درهم')) rate = rates.AED;
+      else if(label.includes('GBP') || label.includes('پوند')) rate = rates.GBP;
+      else if(label.includes('PKR') || label.includes('کلدار')) rate = rates.PKR;
+      else if(label.includes('IRR') || label.includes('تومان')) rate = rates.IRR;
+
+      if(bottomGreen){
+        bottomGreen.textContent = Math.round(amount * rate).toLocaleString('fa-IR') + ' افغانی';
+      }
+    }
+    newInp.addEventListener('input', runExactCalc);
+    newSel.addEventListener('change', runExactCalc);
+    runExactCalc();
+  }
+
+  // ۲. مسدود کردن قطعی پنجره ناخواسته «ترجمه این پیام به:» هنگام لمس پیام در چت
+  setInterval(() => {
+    const mBox = document.getElementById('modalBox');
+    if(mBox && mBox.style.display !== 'none' && (mBox.textContent || '').includes('ترجمه این پیام به') && !window._manualBottomTrans){
+      mBox.style.display = 'none';
+    }
+  }, 150);
+
+  document.addEventListener('click', e => {
+    if(e.target.closest('.cr-inp')){
+      window._manualBottomTrans = true;
+      setTimeout(() => { window._manualBottomTrans = false; }, 1500);
+    }
+  }, true);
+
+  // ۳. بازپس‌گیری کامل کنترل دکمه میکروفون دستیار نوا (با Capture Phase تا اسکریپت‌های قدیمی اجرا نشوند)
+  const dock = document.getElementById('navaAiDock');
+  if(dock){
+    dock.addEventListener('click', function(e){
+      e.preventDefault();
+      e.stopImmediatePropagation(); // جلوگیری قطعی از اجرای کدهای قدیمی روی این دکمه
+
+      const tit = document.getElementById('navaAiTitle');
+      const sub = document.getElementById('navaAiSub');
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+      function processNow(raw){
+        const cmd = String(raw || '').trim();
+        const low = cmd.toLowerCase();
+        const rates = window.navaLiveRates || { USD: 66.6, TRY: 1.28 };
+
+        const answerUser = txt => {
+          if(sub) sub.textContent = '💠 ' + txt;
+          try{
+            if('speechSynthesis' in window){
+              window.speechSynthesis.cancel();
+              const vs = window.speechSynthesis.getVoices() || [];
+              const v = vs.find(x => /^(fa|prs|ar)/i.test(x.lang));
+              if(v){
+                const u = new SpeechSynthesisUtterance(txt);
+                u.voice = v; u.lang = v.lang; u.rate = 0.95;
+                window.speechSynthesis.speak(u);
+              }
+            }
+          }catch(err){}
+        };
+
+        if(low.includes('لیر')){
+          document.querySelectorAll('.nav button')[2]?.click();
+          document.getElementById('foldSaraiAll')?.classList.add('open');
+          answerUser('نرخ فعلی هر لیر ترکیه ' + rates.TRY + ' افغانی است');
+          return;
+        }
+        if(low.includes('دلار') || low.includes('دالر') || low.includes('نرخ')){
+          document.querySelectorAll('.nav button')[2]?.click();
+          document.getElementById('foldSaraiAll')?.classList.add('open');
+          answerUser('نرخ فعلی دلار آمریکا ' + rates.USD + ' افغانی است');
+          return;
+        }
+
+        // جستجو و باز کردن ابزارهای داخل تنظیمات (مثل کارت‌ساز تبریک)
+        const key = low.replace(/(نوا|سلام|لطفاً|لطفا|بخش|قسمت|ابزار|برنامه|را|رو|باز کن|بیاور|بیار|نشان بده|اجرا کن)/g, ' ').replace(/\s+/g, ' ').trim();
+        if(key.length >= 2){
+          const gear = document.querySelector('.hdr button');
+          if(gear) gear.click();
+          setTimeout(() => {
+            const target = Array.from(document.querySelectorAll('button, [onclick], .tool-item, .set-item, div')).find(el =>
+              el.children.length <= 2 && el.id !== 'navaAiDock' && !el.closest('#navaAiDock') && (el.textContent || '').trim().includes(key)
+            );
+            if(target){
+              target.click();
+              answerUser('بخش ' + key + ' باز شد');
+            } else {
+              answerUser('ابزار «' + key + '» پیدا نشد');
+            }
+          }, 300);
+          return;
+        }
+        answerUser('فرمان «' + cmd + '» دریافت شد');
+      }
+
+      if(!SR){
+        const c = prompt('فرمان خود را بنویسید (مثلاً: کارت ساز تبریک / لیر چند است):');
+        if(c) processNow(c);
+        return;
+      }
+
+      const rec = new SR();
+      rec.lang = 'fa-IR';
+      dock.classList.add('listening');
+      if(tit) tit.textContent = '🎙️ مستقیم صحبت کنید...';
+      rec.onresult = ev => {
+        dock.classList.remove('listening');
+        if(tit) tit.textContent = 'نوا گوش می‌دهد...';
+        processNow(ev.results[0][0].transcript);
+      };
+      rec.onerror = rec.onend = () => {
+        dock.classList.remove('listening');
+        if(tit) tit.textContent = 'نوا گوش می‌دهد...';
+      };
+      try{ rec.start(); }catch(err){}
+    }, true); // true = اجرای اولویت‌دار و قطع کدهای قدیمی
+  }
+})();
+</script>
 
 </body>
 </html>
