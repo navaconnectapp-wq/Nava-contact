@@ -2934,6 +2934,123 @@ body{padding-bottom:72px !important}
   };
 })();
 </script>
+<script>
+(function(){
+  // ۱. خنثی کردن دائمی تمام حلقه‌های صوتی خودکار قبلی (دیگر هرگز خودسرانه روشن نمی‌شود)
+  window.listenOnce = function(){};
+  window.initAlwaysListening = function(){};
+  window._allowManualMic = false;
+  let activeManualRec = null;
+
+  // ۲. صدای واقعی و بلند دری/فارسی («چشم...»)
+  navaSpeak = function(text){
+    try{
+      if(window._navaVoiceAudio){ window._navaVoiceAudio.pause(); window._navaVoiceAudio = null; }
+      const q = encodeURIComponent(String(text || 'چشم'));
+      const aud = new Audio('https://translate.google.' + 'com/translate_tts?ie=UTF-8&tl=fa&client=tw-ob&q=' + q);
+      aud.volume = 1.0;
+      window._navaVoiceAudio = aud;
+      aud.play().catch(function(){
+        if('speechSynthesis' in window){
+          window.speechSynthesis.cancel();
+          const u = new SpeechSynthesisUtterance(text);
+          u.lang = 'fa-IR';
+          window.speechSynthesis.speak(u);
+        }
+      });
+    }catch(e){}
+  };
+
+  // ۳. اجرای قطعی دستور «زنگ بزن»، «نرخ دلار» و «چت» با پاسخ «چشم»
+  processNavaCommand = function(raw){
+    const cmd = toEnDigits(raw).trim().toLowerCase();
+    const cleanName = cmd
+      .replace(/(نوا|نوار|نو|به|با|را|رو|زنگ بزن|زنگ|تماس بگیر|تماس|تصویری|صوتی|چت|پیام بده|پیام|باز کن|صفحه|لطفاً)/g, ' ')
+      .replace(/\s+/g, ' ').trim();
+
+    const trg = cleanName ? cnts.find(function(c){
+      if(!c || !c.name) return false;
+      const nm = c.name.toLowerCase();
+      return nm.includes(cleanName) || nm.replace(/\s+/g,'').includes(cleanName.replace(/\s+/g,''));
+    }) : null;
+
+    if(cmd.includes('زنگ') || cmd.includes('تماس')){
+      if(trg){
+        const isVid = cmd.includes('تصویری');
+        navaSpeak(isVid ? ('چشم، تماس تصویری با ' + trg.name) : ('چشم، در حال تماس با ' + trg.name));
+        document.querySelectorAll('.nav button')[1].click();
+        const inp = document.getElementById('trgId');
+        if(inp) inp.value = trg.num;
+        setTimeout(function(){ goCall(isVid); }, 1300);
+        return;
+      }else{
+        navaSpeak('چشم، اما مخاطب پیدا نشد');
+        return;
+      }
+    }
+    if(cmd.includes('دلار') || cmd.includes('دالر') || cmd.includes('نرخ') || cmd.includes('ارز') || cmd.includes('صرافی')){
+      const usd = saraiCur?.usd?.v || '70.5';
+      navaSpeak('چشم، نرخ دلار سرای شهزاده ' + usd + ' افغانی است');
+      document.querySelectorAll('.nav button')[2].click();
+      return;
+    }
+    if(trg){
+      navaSpeak('چشم، چت ' + trg.name + ' باز شد');
+      openRoom(trg.num, trg.name);
+      return;
+    }
+    navaSpeak('چشم، انجام می‌دهم');
+  };
+
+  // ۴. تنظیم کره سه‌بعدی برای کارکرد تک‌باره (فقط با لمس دستی و قطع کامل بعد از جمله)
+  document.querySelectorAll('.nava-3d-hero').forEach(function(orb){
+    orb.onclick = function(e){
+      e.stopPropagation();
+      if(activeManualRec){
+        try{ activeManualRec.abort(); }catch(err){}
+        activeManualRec = null;
+        orb.classList.remove('listening');
+        return;
+      }
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      const tEl = orb.querySelector('.h-tit');
+      if(!SR){
+        const c = prompt('فرمان خود را بنویسید:');
+        if(c) processNavaCommand(c);
+        return;
+      }
+      window._allowManualMic = true;
+      const rec = new SR();
+      activeManualRec = rec;
+      rec.lang = 'fa-IR';
+      rec.continuous = false;
+      rec.interimResults = false;
+      orb.classList.add('listening');
+      if(tEl) tEl.textContent = '🎙️ صحبت کنید...';
+
+      rec.onresult = function(ev){
+        const said = ev.results[0][0].transcript.trim();
+        if(tEl) tEl.textContent = '«' + said + '»';
+        try{ rec.stop(); }catch(err){}
+        activeManualRec = null;
+        orb.classList.remove('listening');
+        processNavaCommand(said);
+      };
+      rec.onerror = function(){
+        activeManualRec = null;
+        orb.classList.remove('listening');
+        if(tEl) tEl.textContent = 'نوا گوش می‌دهد...';
+      };
+      rec.onend = function(){
+        activeManualRec = null;
+        orb.classList.remove('listening');
+        setTimeout(function(){ if(tEl) tEl.textContent = 'نوا گوش می‌دهد...'; }, 3000);
+      };
+      try{ rec.start(); }catch(err){ activeManualRec = null; }
+    };
+  });
+})();
+</script>
 
 </body>
 </html>
