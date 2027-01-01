@@ -3133,6 +3133,55 @@ window.alert = function(msg){
   }
 })();
 </script>
+<script>
+(function(){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  const norm = window.normId || (r => String(r||'').trim().toLowerCase().replace(/^0+/,''));
+  const me = norm(localStorage.getItem('nava_id') || '');
+
+  // ۱. پیدا کردن نام واقعی ذخیره شده در گوشی خودت با تطبیق ۹ رقم آخر شماره (برای حل کامل تفاوت +90 / 0 / بدون صفر)
+  window.resolveLocalName = function(rawId, fallbackName){
+    const clean = norm(rawId);
+    const tail9 = clean.slice(-9);
+    let list = []; try{ list = JSON.parse(localStorage.getItem('n_cnts') || '[]'); }catch(e){}
+    const match = list.find(c => {
+      const cn = norm(c.num);
+      return cn === clean || (tail9.length >= 8 && cn.endsWith(tail9));
+    });
+    return (match && match.name) ? match.name : (fallbackName || rawId);
+  };
+
+  // ۲. پایش تماس ورودی روی هر دو فرمت (بدون صفر و با صفر اول) تا هیچ تماسی از قلم نیفتد
+  setInterval(async () => {
+    if(!me || document.getElementById('callUI')?.style.display === 'block') return;
+    const altMe = me.startsWith('0') ? me.replace(/^0+/, '') : ('0' + me);
+    const paths = me === altMe ? [me] : [me, altMe];
+
+    for(const p of paths){
+      try{
+        const c = await (await fetch(DB + '/calls/' + p + '.json')).json();
+        if(!c) continue;
+        if(c.hangup === true){ if(typeof window.endCall === 'function') window.endCall(false); return; }
+        if(c.offer && c.offer.sdp && (Date.now() - (c.offer.t || 0) < 30000)){
+          // اگر تماس روی آیدی با صفر آمده بود، به آیدی اصلی منتقلش کن تا answerCall دقیق پیدایش کند
+          if(p !== me){
+            await fetch(DB + '/calls/' + me + '.json', {method:'PUT', body:JSON.stringify(c)}).catch(()=>{});
+            await fetch(DB + '/calls/' + p + '.json', {method:'DELETE'}).catch(()=>{});
+          }
+          const callerName = window.resolveLocalName(c.offer.from, c.offer.fromName || c.offer.from);
+          document.getElementById('incFrom').textContent = callerName + (c.offer.vid ? ' (تصویری)' : ' (صوتی)');
+          document.getElementById('incTopic').textContent = c.offer.topic ? ('🏷️ موضوع: ' + c.offer.topic) : '';
+          if(document.getElementById('incUI').style.display !== 'flex'){
+            document.getElementById('incUI').style.display = 'flex';
+            if(typeof window.navaRing === 'function') window.navaRing(true);
+          }
+          break;
+        }
+      }catch(e){}
+    }
+  }, 1500);
+})();
+</script>
 
 </body>
 </html>
