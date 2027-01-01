@@ -2858,6 +2858,52 @@ window.trTextGlobal = async function(txt, toLang){
   throw new Error('empty');
 };
 </script>
+<script>
+// ۱. نمایش پیام‌های شیشه‌ای تمیز بدون پنجره سفید مرورگر
+window.alert = function(msg){
+  const el = document.getElementById('navaToast');
+  if(!el) return;
+  el.textContent = String(msg || '').replace(/\n/g, ' - ');
+  el.classList.add('show');
+  clearTimeout(window._tTmr);
+  window._tTmr = setTimeout(() => el.classList.remove('show'), 2800);
+};
+
+// ۲. مترجم جهانی ۴۲ زبان دنیا (با پشتیبانی دوگانه خودکار و بدون خطای CORS)
+window.trTextGlobal = async function(txt, toLang){
+  const clean = String(txt || '').trim();
+  if(!clean) return '';
+
+  // روش اول: اندپوینت مستقیم و سریع Google GTX
+  try{
+    const gUrl = 'https://googleapis.com' 
+                 + encodeURIComponent(toLang) + '&dt=t&q=' + encodeURIComponent(clean);
+    const res = await fetch(gUrl);
+    if(res.ok){
+      const data = await res.json();
+      if(data && Array.isArray(data[0])){
+        return data[0].map(part => part[0]).join('');
+      }
+    }
+  }catch(e){}
+
+  // روش دوم (پشتیبان خودکار): MyMemory API در صورت محدودیت شبکه
+  const isFa = /[\u0600-\u06FF]/.test(clean);
+  const src = isFa ? 'fa' : 'en';
+  const trg = (toLang === 'zh-CN') ? 'zh' : toLang;
+  if(src === trg) return clean;
+
+  const mUrl = 'https://translated.net' 
+               + encodeURIComponent(clean) + '&langpair=' + encodeURIComponent(src + '|' + trg);
+  const res2 = await fetch(mUrl);
+  const data2 = await res2.json();
+  if(data2 && data2.responseData && data2.responseData.translatedText && !data2.responseData.translatedText.includes('INVALID')){
+    return data2.responseData.translatedText;
+  }
+
+  throw new Error('translation_failed');
+};
+</script>
 
 </body>
 </html>
