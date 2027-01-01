@@ -3815,6 +3815,83 @@ window.endC = function(){
   setInterval(()=>{ if(activeChat) window.loadChat(); }, 2500);
 })();
 </script>
+<script>
+(function(){
+  const myId = String(localStorage.getItem('nava_id') || '').trim().toLowerCase().replace(/^0/, '');
+
+  function cleanId(r){
+    let s = String(r||'').trim().toLowerCase();
+    if(!s) return '';
+    if(s.startsWith('grp_') || s==='nava_bot') return s;
+    if(/[a-z]/.test(s)) return s.replace(/[^a-z0-9_]/g,'');
+    let d = s.replace(/\D/g,'');
+    if(d.startsWith('00')) d = d.slice(2);
+    if((d.startsWith('90')||d.startsWith('98')) && d.length===12) return d.slice(2);
+    if(d.startsWith('93') && d.length===11) return d.slice(2);
+    if(d.startsWith('0') && (d.length===10||d.length===11)) return d.slice(1);
+    return d;
+  }
+
+  // تابع انتقال فوری مخاطب به بالاترین ردیف لیست چت‌ها
+  window.moveContactToTop = function(rawId, fallbackName){
+    const cid = cleanId(rawId);
+    if(!cid || cid === myId) return;
+    let cnts = [];
+    try{ cnts = JSON.parse(localStorage.getItem('n_cnts') || '[]'); }catch(e){}
+    const idx = cnts.findIndex(c => cleanId(c.num) === cid);
+    if(idx !== -1){
+      const item = cnts.splice(idx, 1)[0];
+      item.lastT = Date.now();
+      if(fallbackName && cleanId(item.name) === cid) item.name = fallbackName;
+      cnts.unshift(item);
+    } else {
+      cnts.unshift({
+        name: fallbackName || rawId,
+        num: cid,
+        raw: String(rawId || cid),
+        lastT: Date.now()
+      });
+    }
+    localStorage.setItem('n_cnts', JSON.stringify(cnts));
+    if(typeof window.rndC === 'function') window.rndC();
+    else {
+      const cList = document.getElementById('chatList');
+      if(cList){
+        cList.innerHTML = '';
+        cnts.forEach(c => {
+          const row = document.createElement('div');
+          row.className = 'cnt-item';
+          row.onclick = () => { if(typeof window.openRoom === 'function') window.openRoom(c.num, c.name); };
+          row.innerHTML = '<div style="display:flex;align-items:center"><div class="wa-av">'+(c.name||'ن')[0]+'</div><div><b>'+c.name+'</b><div style="font-size:11px;color:#94a3b8">'+(c.raw||c.num)+'</div></div></div>';
+          cList.appendChild(row);
+        });
+      }
+    }
+  };
+
+  // اتصال به ارسال پیام متنی، عکس و ویس
+  const _origSndMsg = window.sndMsg;
+  if(typeof _origSndMsg === 'function'){
+    window.sndMsg = async function(){
+      const peer = (document.getElementById('crSub')?.textContent || '').trim();
+      const title = (document.getElementById('crTitle')?.textContent || '').trim();
+      const res = await _origSndMsg.apply(this, arguments);
+      if(peer && peer !== 'گروه نوا') window.moveContactToTop(peer, title);
+      return res;
+    };
+  }
+
+  // اتصال به تماس صوتی و تصویری
+  const _origGoCall = window.goCall;
+  if(typeof _origGoCall === 'function'){
+    window.goCall = async function(v){
+      const trg = (document.getElementById('trgId')?.value || '').trim();
+      if(trg) window.moveContactToTop(trg, '');
+      return _origGoCall.apply(this, arguments);
+    };
+  }
+})();
+</script>
 
 </body>
 </html>
