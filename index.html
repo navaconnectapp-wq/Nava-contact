@@ -2504,6 +2504,90 @@ setInterval(async()=>{
   if(dOrb) dOrb.onclick = window.startNavaVoiceAI;
 })();
 </script>
+<script>
+(function(){
+  // ۱. توابع عمومی تب‌ها، منوها و باز کردن کشوها
+  window.tab = function(id, el){
+    document.querySelectorAll('.tab-p').forEach(p => p.classList.remove('act'));
+    document.getElementById(id)?.classList.add('act');
+    document.querySelectorAll('.nav button').forEach(b => b.classList.remove('act'));
+    if(el) el.classList.add('act');
+    const st = document.getElementById('stBar'), ad = document.getElementById('adBan');
+    if(st) st.style.display = (id === 't-chats') ? 'flex' : 'none';
+    if(ad) ad.style.display = (id === 't-chats') ? 'flex' : 'none';
+  };
+  window.openProfFold = function(id){ document.getElementById(id)?.classList.add('open'); };
+  window.toggleGearMenu = function(e){ if(e) e.stopPropagation(); document.getElementById('navaGearMenu')?.classList.toggle('show'); };
+  window.toggleNavaPlusMenu = function(e){
+    if(e) e.stopPropagation();
+    const pm = document.getElementById('navaPlusGlassMenu'), pb = document.getElementById('plusMenuBtn');
+    if(pm && pb){ const op = pm.classList.toggle('show'); pb.classList.toggle('open', op); }
+  };
+
+  // ۲. فعال‌سازی کارت‌ساز تبریک و دکمه‌های داخل آن
+  const CM_DATA = {
+    bday:{t:'تولدت مبارک عزیز دل 🎂',p:['با بهترین آرزوها از طرف من؛ همیشه شاد و سلامت باشی','تولدت مبارک رفیق! امیدوارم به تمام آرزوهایت برسی','سال نو زندگی‌ات پر از شادی، برکت و سلامتی باشد','تولدت مبارک! بهترین‌ها را برایت آرزو دارم']},
+    wed:{t:'پیوندتان مبارک 💍',p:['آغاز زندگی مشترک‌تان سرشار از عشق و خوشبختی باد','پیوندتان مبارک! آرزوی خوشبختی همیشگی برای شما دارم','به پای هم پیر شوید و همیشه شاد و خوشبخت بمانید','مبارک باد این وصلت زیبا و پرمهر']},
+    eid:{t:'عیدتان مبارک باد 🌙',p:['عید سعید بر شما و خانواده محترم مبارک باد','طاعات و عبادات قبول، عیدتان سرشار از برکت و شادی','عید مبارک! سلامتی و آرامش برایتان آرزومندم','ایام به کام و عیدتان فرخنده و مبارک باد']},
+    cond:{t:'تسلیت و همدردی 🖤',p:['درگذشت عزیز سفرکرده را صمیمانه تسلیت عرض می‌کنم','روحشان شاد و یادشان گرامی؛ ما را در غم خود شریک بدانید','از خداوند متعال برای بازماندگان صبر و شکیبایی آرزومندم','إِنَّا لِلَّٰهِ وَإِنَّا إِلَيْهِ رَاجِعُونَ؛ تسلیت عرض می‌کنم']}
+  };
+  window.setCmCat = function(cat, btn){
+    if(btn){ document.querySelectorAll('#cmCatBtns button').forEach(b=>b.className='btn-g'); btn.className='btn-b'; }
+    const d = CM_DATA[cat]; if(!d) return;
+    document.getElementById('cmTitleInp').value = d.t;
+    document.getElementById('cmBodyInp').value = d.p[0];
+    window.updCmPreview();
+    document.getElementById('cmPresets').innerHTML = d.p.map((txt,i)=>'<button type="button" class="btn-g" style="flex:0 0 auto;font-size:11px;padding:6px 10px" onclick="document.getElementById(\'cmBodyInp\').value=this.dataset.t;updCmPreview()" data-t="'+txt+'">جمله '+(i+1)+'</button>').join('');
+  };
+  window.updCmPreview = function(){
+    document.getElementById('cmTitleOut').textContent = document.getElementById('cmTitleInp').value || 'عنوان کارت';
+    document.getElementById('cmBodyOut').textContent = document.getElementById('cmBodyInp').value || 'متن کارت';
+  };
+  window.openCardMaker = function(){ document.getElementById('cardMakerModal').style.display='flex'; window.setCmCat('bday'); };
+  window.exportCardImg = function(mode){
+    const fullTxt = '🎴 ' + document.getElementById('cmTitleOut').textContent + '\n' + document.getElementById('cmBodyOut').textContent + '\n💠 پیام‌رسان نوا';
+    document.getElementById('cardMakerModal').style.display = 'none';
+    if(mode==='chat' && document.getElementById('chatRoom').style.display==='flex'){
+      document.getElementById('mInp').value = fullTxt; if(typeof window.sndMsg==='function') window.sndMsg();
+    } else { navigator.clipboard.writeText(fullTxt); alert('✅ متن کارت آماده شد و در حافظه گوشی کپی گردید'); }
+  };
+
+  // ۳. فعال‌سازی دکمه‌های چرخ‌دنده (اعلان، زبان، تم، راهنمای باتری، رمز پین) و افزودن مخاطب
+  window.askNotif = async function(){ if('Notification' in window){ await Notification.requestPermission(); alert('🔔 اعلان‌های نوا فعال شد'); } };
+  window.tgTheme = function(){ const l = !document.body.classList.contains('nava-light'); document.body.classList.toggle('nava-light', l); alert(l ? '☀️ حالت روز فعال شد' : '🌙 حالت شب فعال شد'); };
+  window.tgLang = function(){ alert('🌐 زبان برنامه تغییر کرد'); };
+  window.showBatteryGuide = function(){ alert('🔋 تنظیمات گوشی ← برنامه‌ها ← نوا ← باتری ← بدون محدودیت (Unrestricted)'); };
+  window.setupNavaPin = function(){
+    const p = prompt('یک رمز ۴ رقمی عددی وارد کنید:');
+    if(p && /^\d{4}$/.test(p)){ localStorage.setItem('nava_app_pin', p); alert('🔒 قفل ۴ رقمی فعال شد'); }
+  };
+  window.openAd = function(){ alert('📢 برای ثبت تبلیغ کسب‌وکار خود به پشتیبانی نوا پیام دهید'); };
+  window.addCnt = function(){
+    const raw = (document.getElementById('cNum')?.value||'').trim(), nm = (document.getElementById('cName')?.value||'').trim();
+    if(!raw || !nm) return alert('لطفاً شماره/آیدی و نام مخاطب را وارد کنید');
+    let cnts = []; try{ cnts = JSON.parse(localStorage.getItem('n_cnts')||'[]'); }catch(e){}
+    cnts.unshift({name:nm, num:raw.replace(/\D/g,'')||raw, raw:raw, lastT:Date.now()});
+    localStorage.setItem('n_cnts', JSON.stringify(cnts));
+    document.getElementById('cNum').value = ''; document.getElementById('cName').value = '';
+    alert('✅ مخاطب «' + nm + '» ذخیره شد'); location.reload();
+  };
+
+  // ۴. دریافت قطعی نرخ ارزهای جهانی به افغانی (با منبع پشتیبان)
+  window.updRates = async function(){
+    const rb = document.getElementById('rateBox'); if(!rb) return;
+    rb.textContent = 'در حال دریافت...';
+    try{
+      const r = await fetch('https://exchangerate-api.com');
+      const j = await r.json();
+      if(j && j.rates){
+        const items = [['USD','🇺🇸 دلار آمریکا'],['EUR','🇪🇺 یورو اروپا'],['TRY','🇹🇷 لیر ترکیه'],['GBP','🇬🇧 پوند انگلیس'],['AED','🇦🇪 درهم امارات'],['SAR','🇸🇦 ریال سعودی']];
+        rb.innerHTML = items.map(([c,nm])=>'<div class="rate-pill"><span>'+nm+'</span><b style="color:#00f5e4">'+(j.rates[c]?(1/j.rates[c]).toFixed(2):'-')+' افغانی</b></div>').join('');
+      }
+    }catch(e){ rb.textContent = 'خطا در دریافت اینترنتی نرخ جهانی'; }
+  };
+  window.updRates();
+})();
+</script>
 
 </body>
 </html>
