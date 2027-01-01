@@ -4422,6 +4422,92 @@ window.endC = function(){
   }
 })();
 </script>
+<script>
+(function(){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  const myId = cleanId(localStorage.getItem('nava_id') || '');
+  const myName = localStorage.getItem('nava_name') || 'کاربر نوا';
+  let noAnsTimer = null;
+
+  function cleanId(r){
+    let s = String(r||'').trim().toLowerCase();
+    if(!s) return '';
+    if(s.startsWith('grp_') || s==='nava_bot') return s;
+    if(/[a-z]/.test(s)) return s.replace(/[^a-z0-9_]/g,'');
+    let d = s.replace(/\D/g,'');
+    if(d.startsWith('00')) d = d.slice(2);
+    if((d.startsWith('90')||d.startsWith('98')) && d.length===12) return d.slice(2);
+    if(d.startsWith('93') && d.length===11) return d.slice(2);
+    if(d.startsWith('0') && (d.length===10||d.length===11)) return d.slice(1);
+    return d;
+  }
+
+  // ۱. حذف کامل کادر بزرگ وسط صورت و نمایش ظریف نام و شماره در گوشه بالا
+  const oldBigBox = document.getElementById('navaCallPeerInfo');
+  if(oldBigBox) oldBigBox.remove();
+
+  const stTxt = document.getElementById('callStTxt');
+  if(stTxt){
+    stTxt.style.cssText = 'position:fixed;top:16px;right:14px;background:rgba(5,18,24,0.82);backdrop-filter:blur(10px);border:1px solid rgba(0,245,228,0.35);padding:6px 12px;border-radius:14px;font-size:12px;color:#00f5e4;z-index:88;max-width:62vw;text-align:right;line-height:1.4';
+  }
+
+  function getPeerLabel(rawId, fallback){
+    const cid = cleanId(rawId);
+    let cnts = [];
+    try{ cnts = JSON.parse(localStorage.getItem('n_cnts') || '[]'); }catch(e){}
+    const found = cnts.find(c => cleanId(c.num) === cid || cleanId(c.raw) === cid);
+    const nm = found ? found.name : (fallback && !fallback.includes('آنلاین') && !fallback.includes('بازدید') ? fallback : '');
+    const numDisp = cid.length >= 9 ? ('0' + cid) : cid;
+    return nm ? (nm + ' (' + numDisp + ')') : numDisp;
+  }
+
+  // ۲. اصلاح کامل تماس خروجی + زنگ خوردن قطعی گوشی دوم + قطع خودکار بعد از ۳۰ ثانیه
+  const _origGoCall = window.goCall;
+  window.goCall = async function(v){
+    const rawInp = (document.getElementById('trgId')?.value || '').trim();
+    const crTitle = (document.getElementById('crTitle')?.textContent || '').trim();
+    const targetCid = cleanId(rawInp);
+    if(!targetCid) return alert('آیدی یا شماره مخاطب را وارد کنید');
+
+    // قرار دادن آیدی تمیز و استاندارد در کادر تا به فایربیس دقیق ارسال شود
+    document.getElementById('trgId').value = targetCid;
+    const label = getPeerLabel(targetCid, crTitle);
+
+    clearTimeout(noAnsTimer);
+    if(typeof _origGoCall === 'function'){
+      await _origGoCall.call(this, v);
+    }
+
+    if(stTxt) stTxt.innerHTML = '<b style="color:#fff">' + label + '</b><br><span style="color:#00f5e4">در حال تماس...</span>';
+
+    // تایمر قطعی ۳۰ ثانیه برای قطع خودکار تماس در صورت پاسخ ندادن
+    noAnsTimer = setTimeout(() => {
+      const ui = document.getElementById('callUI');
+      const curSt = stTxt ? stTxt.textContent : '';
+      if(ui && ui.style.display === 'block' && !curSt.includes('مکالمه')){
+        alert('📵 مخاطب پاسخ نداد');
+        if(typeof window.endC === 'function') window.endC();
+      }
+    }, 30000);
+  };
+
+  // پاک کردن تایمر ۳۰ ثانیه به محض وصل شدن یا قطع تماس
+  const _origEndC = window.endC;
+  window.endC = function(){
+    clearTimeout(noAnsTimer);
+    if(typeof _origEndC === 'function') _origEndC.apply(this, arguments);
+  };
+
+  // نمایش نام تماس‌گیرنده در تماس ورودی بدون کادر مزاحم
+  const _origAnsCall = window.ansCall;
+  window.ansCall = async function(){
+    clearTimeout(noAnsTimer);
+    const incTxt = (document.getElementById('incFrom')?.textContent || '').replace(/\(.*\)/, '').trim();
+    if(typeof _origAnsCall === 'function') await _origAnsCall.apply(this, arguments);
+    if(stTxt) stTxt.innerHTML = '<b style="color:#fff">' + incTxt + '</b><br><span style="color:#34d399">در حال مکالمه</span>';
+  };
+})();
+</script>
 
 </body>
 </html>
