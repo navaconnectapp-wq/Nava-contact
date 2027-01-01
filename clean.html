@@ -2201,6 +2201,75 @@ window.buildAndSendGraphicCard = function(){
   }
 };
 </script>
+<style>
+/* مسدود کردن قطعی منوی پیش‌فرض مرورگر هنگام نگه داشتن انگشت روی عکس‌ها و پیام‌ها */
+#cBox, #cBox img, #cBox .msg {
+  -webkit-touch-callout: none !important;
+  -webkit-user-select: none !important;
+  user-select: none !important;
+}
+</style>
+<script>
+document.getElementById('cBox')?.addEventListener('contextmenu', function(e){
+  e.preventDefault();
+  e.stopPropagation();
+  return false;
+}, true);
+</script>
+<script>
+(function(){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  const norm = window.normId || (r => String(r||'').trim().toLowerCase().replace(/^0/,''));
+  const me = norm(localStorage.getItem('nava_id') || '');
+
+  // ثبت فوری و مداوم حضور آنلاین هر ۱۰ ثانیه
+  function beat(){
+    if(!me) return;
+    fetch(DB + '/presence/' + me + '.json', {method:'PUT', body:JSON.stringify({t: Date.now()})}).catch(()=>{});
+  }
+  beat();
+  setInterval(beat, 10000);
+
+  // نمایش دقیق «● آنلاین» یا «آخرین بازدید: تاریخ و ساعت» (حتی با استخراج از آخرین پیام در چت)
+  setInterval(async () => {
+    const room = document.getElementById('chatRoom');
+    const sub = document.getElementById('crSub');
+    const peer = norm(window.curPeer || '');
+    if(!room || room.style.display !== 'flex' || !sub || !peer) return;
+
+    try{
+      let lastTs = 0;
+      const p = await (await fetch(DB + '/presence/' + peer + '.json')).json();
+      if(p && p.t) lastTs = p.t;
+
+      // اگر در presence نبود، زمان آخرین پیام فرستاده‌شده توسط این مخاطب را پیدا کن
+      if(!lastTs){
+        const rk = [me, peer].sort().join('_');
+        const msgs = await (await fetch(DB + '/chats/' + rk + '.json?orderBy="$key"&limitToLast=8')).json();
+        if(msgs){
+          Object.values(msgs).forEach(m => {
+            if(m && norm(m.from) === peer && (m.t || 0) > lastTs) lastTs = m.t;
+          });
+        }
+      }
+
+      if(lastTs && (Date.now() - lastTs < 45000)){
+        sub.textContent = '● آنلاین';
+        sub.style.color = '#10b981';
+      } else if(lastTs){
+        const dt = new Date(lastTs);
+        const dayStr = dt.toLocaleDateString('fa-IR', {month:'long', day:'numeric'});
+        const timeStr = dt.toLocaleTimeString('fa-IR', {hour:'2-digit', minute:'2-digit'});
+        sub.textContent = 'آخرین بازدید: ' + dayStr + ' • ساعت ' + timeStr;
+        sub.style.color = '#94a3b8';
+      } else {
+        sub.textContent = 'آخرین بازدید: به‌تازگی';
+        sub.style.color = '#94a3b8';
+      }
+    }catch(e){}
+  }, 3000);
+})();
+</script>
 
 </body>
 </html>
