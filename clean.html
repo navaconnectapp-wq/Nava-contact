@@ -2054,6 +2054,153 @@ window.buildAndSendGraphicCard = function(){
   };
 })();
 </script>
+<script>
+(function(){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  const norm = window.normId || (r => String(r||'').trim().toLowerCase().replace(/^0/,''));
+  const me = norm(localStorage.getItem('nava_id') || '');
+
+  // ۱. ثبت حضور واقعی کاربر در فایربیس و نمایش وضعیت واقعی «آنلاین» یا «آخرین بازدید» در بالای چت
+  function pingPresence(){
+    if(!me) return;
+    fetch(DB + '/presence/' + me + '.json', {method:'PUT', body:JSON.stringify({t: Date.now()})}).catch(()=>{});
+  }
+  pingPresence();
+  setInterval(pingPresence, 15000);
+
+  setInterval(async () => {
+    const room = document.getElementById('chatRoom');
+    const sub = document.getElementById('crSub');
+    if(!room || room.style.display !== 'flex' || !sub || !window.curPeer) return;
+    try{
+      const p = await (await fetch(DB + '/presence/' + norm(window.curPeer) + '.json')).json();
+      if(p && p.t && (Date.now() - p.t < 40000)){
+        sub.textContent = '● آنلاین';
+        sub.style.color = '#10b981';
+      } else if(p && p.t){
+        const tm = new Date(p.t).toLocaleTimeString('fa-IR', {hour:'2-digit', minute:'2-digit'});
+        sub.textContent = 'آخرین بازدید: ' + tm;
+        sub.style.color = '#94a3b8';
+      } else {
+        sub.textContent = 'آفلاین';
+        sub.style.color = '#94a3b8';
+      }
+    }catch(e){}
+  }, 4000);
+
+  // ۲. نمایش تمام‌صفحه عکس/کارت با یک لمس ساده + باز شدن ریپلای و ایموجی فقط با نگه داشتن ۱ ثانیه روی پیام
+  window.openFullScreenImg = function(src){
+    const m = document.getElementById('modalBox');
+    m.innerHTML = `<div style="position:relative;width:100%;max-width:420px;text-align:center">
+      <img src="${src}" style="width:100%;max-height:80vh;object-fit:contain;border-radius:16px;border:2px solid var(--cy)">
+      <div class="row" style="margin-top:12px">
+        <a href="${src}" download="nava-card.jpg" class="btn-gr" style="flex:1;text-decoration:none">⬇️ ذخیره در گالری</a>
+        <button class="btn-r" style="flex:1" onclick="document.getElementById('modalBox').style.display='none'">بستن</button>
+      </div>
+    </div>`;
+    m.style.display = 'flex';
+  };
+
+  // بازنویسی اتصال لمس روی پیام‌ها: یک ضربه روی عکس = تمام صفحه | نگه داشتن ۱ ثانیه روی هر پیام = ریپلای و ایموجی
+  const cBox = document.getElementById('cBox');
+  if(cBox){
+    new MutationObserver(() => {
+      cBox.querySelectorAll('.msg').forEach(div => {
+        if(div.dataset.binded) return;
+        div.dataset.binded = '1';
+        const oldClick = div.onclick;
+        div.onclick = null;
+
+        const img = div.querySelector('img');
+        if(img){
+          img.style.cursor = 'zoom-in';
+          img.onclick = e => { e.stopPropagation(); window.openFullScreenImg(img.src); };
+        }
+
+        let holdT = null;
+        const start = () => { holdT = setTimeout(() => { if(navigator.vibrate) navigator.vibrate(35); if(typeof oldClick==='function') oldClick(); }, 750); };
+        const stop = () => clearTimeout(holdT);
+        div.addEventListener('touchstart', start, {passive:true});
+        div.addEventListener('touchend', stop);
+        div.addEventListener('touchmove', stop);
+        div.addEventListener('mousedown', start);
+        div.addEventListener('mouseup', stop);
+      });
+    }).observe(cBox, {childList: true});
+  }
+})();
+</script>
+<script>
+window.buildAndSendGraphicCard = function(){
+  const cat = document.getElementById('cmCat')?.value || 'eid';
+  const obj = window.navaCardTemplates[cat];
+  const msg = (document.getElementById('cmCustomTxt')?.value || '').trim();
+  const to = (document.getElementById('cmToName')?.value || '').trim() || 'عزیز گرامی';
+  const file = document.getElementById('cmPhotoInp')?.files?.[0];
+
+  const renderCleanCard = (imgObj) => {
+    const cv = document.getElementById('cmCanvas');
+    const ctx = cv.getContext('2d');
+    const grd = ctx.createLinearGradient(0, 0, 600, 420);
+    grd.addColorStop(0, '#042f2e'); grd.addColorStop(1, '#0c4a6e');
+    ctx.fillStyle = grd; ctx.fillRect(0, 0, 600, 420);
+    ctx.strokeStyle = '#00f5e4'; ctx.lineWidth = 6; ctx.strokeRect(14, 14, 572, 392);
+
+    if(imgObj){
+      ctx.save();
+      ctx.beginPath(); ctx.arc(300, 95, 52, 0, Math.PI * 2); ctx.closePath(); ctx.clip();
+      ctx.drawImage(imgObj, 248, 43, 104, 104);
+      ctx.restore();
+      ctx.strokeStyle = '#00f5e4'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(300, 95, 52, 0, Math.PI * 2); ctx.stroke();
+    }
+
+    ctx.fillStyle = '#00f5e4'; ctx.font = 'bold 24px Tahoma'; ctx.textAlign = 'center';
+    ctx.fillText(obj.title, 300, imgObj ? 182 : 95);
+
+    ctx.fillStyle = '#fbbf24'; ctx.font = 'bold 20px Tahoma';
+    ctx.fillText('تقدیم به: ' + to, 300, imgObj ? 222 : 145);
+
+    ctx.fillStyle = '#f8fafc'; ctx.font = '18px Tahoma';
+    const words = msg.split(' ');
+    let line = '', y = imgObj ? 268 : 205;
+    for(let w of words){
+      if((line + w).length > 42){ ctx.fillText(line, 300, y); line = w + ' '; y += 32; }
+      else line += w + ' ';
+    }
+    ctx.fillText(line, 300, y);
+
+    ctx.fillStyle = '#94a3b8'; ctx.font = '13px Tahoma';
+    ctx.fillText('ارسال شده با پیام‌رسان هوشمند نوا (Nava)', 300, 392);
+
+    const dataUrl = cv.toDataURL('image/jpeg', 0.88);
+
+    // اگر داخل چت مخاطب هستیم، مستقیم به همان چت بفرست و پنجره را ببند
+    if(window.curPeer && document.getElementById('chatRoom')?.style.display === 'flex'){
+      document.getElementById('modalBox').style.display = 'none';
+      if(typeof window.sendMsg === 'function') window.sendMsg({img: dataUrl, txt: ''});
+      return;
+    }
+
+    // اگر در صفحه اصلی هستیم، فقط تصویر خالص کارت + دکمه ذخیره مستقیم در گالری نشان بده
+    const m = document.getElementById('modalBox');
+    m.innerHTML = `<div class="card" style="width:100%;max-width:350px;text-align:center;border:1.5px solid var(--cy)">
+      <img src="${dataUrl}" style="width:100%;border-radius:14px;border:1px solid var(--cy);margin-bottom:12px">
+      <div class="row">
+        <a href="${dataUrl}" download="nava-greeting.jpg" class="btn-gr" style="flex:1;text-decoration:none">⬇️ ذخیره در گالری</a>
+        <button class="btn-r" style="flex:1" onclick="document.getElementById('modalBox').style.display='none'">بستن</button>
+      </div>
+    </div>`;
+  };
+
+  if(file){
+    const rd = new FileReader();
+    rd.onload = () => { const im = new Image(); im.onload = () => renderCleanCard(im); im.src = rd.result; };
+    rd.readAsDataURL(file);
+  } else {
+    renderCleanCard(null);
+  }
+};
+</script>
 
 </body>
 </html>
