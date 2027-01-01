@@ -1689,5 +1689,62 @@ function bootApp(){
 
 if(myId)bootApp();else showScr('scr-ob1');
 </script>
+  <script>
+(function(){
+  // ۱. آزاد کردن فوری تمام تب‌های پایین (چت‌ها، شماره‌گیر، پروفایل)
+  document.querySelectorAll('.nav button').forEach(function(btn, idx){
+    btn.onclick = function(){
+      const ids = ['t-chats', 't-call', 't-prof'];
+      document.querySelectorAll('.tab-p').forEach(p => p.classList.remove('act'));
+      document.getElementById(ids[idx]).classList.add('act');
+      document.querySelectorAll('.nav button').forEach(b => b.classList.remove('act'));
+      btn.classList.add('act');
+      document.getElementById('stBar').style.display = (idx === 0) ? 'flex' : 'none';
+      document.getElementById('adBan').style.display = (idx === 0) ? 'flex' : 'none';
+    };
+  });
+
+  // ۲. آزاد کردن منوی چرخ‌دنده بالا (⚙️) و دکمه سبز (+)
+  const gearBtn = document.querySelector('.gear-btn');
+  const gearMenu = document.getElementById('navaGearMenu');
+  if(gearBtn && gearMenu){
+    gearBtn.onclick = function(e){ e.stopPropagation(); gearMenu.classList.toggle('show'); };
+  }
+  const plusBtn = document.getElementById('plusMenuBtn');
+  const plusMenu = document.getElementById('navaPlusGlassMenu');
+  if(plusBtn && plusMenu){
+    plusBtn.onclick = function(e){
+      e.stopPropagation();
+      const op = plusMenu.classList.toggle('show');
+      plusBtn.classList.toggle('open', op);
+    };
+  }
+  document.addEventListener('click', function(){
+    if(gearMenu) gearMenu.classList.remove('show');
+    if(plusMenu) plusMenu.classList.remove('show');
+    if(plusBtn) plusBtn.classList.remove('open');
+  });
+
+  // ۳. آزاد کردن دکمه نمایش صفحه‌کلید و تب‌های کشویی
+  const dialBtn = document.getElementById('toggleDialPadBtn');
+  if(dialBtn){
+    dialBtn.onclick = function(){
+      const pad = document.getElementById('dialPadWrap');
+      const orb = document.getElementById('dialCenterOrb');
+      const op = pad.style.display === 'block';
+      pad.style.display = op ? 'none' : 'block';
+      if(orb) orb.style.display = op ? 'flex' : 'none';
+      dialBtn.textContent = op ? '🔢 نمایش صفحه‌کلید اعداد (۰ تا ۹) ▼' : '🌐 بستن صفحه‌کلید ▲';
+    };
+  }
+  document.querySelectorAll('.fold-hdr').forEach(function(h){
+    h.onclick = function(){
+      const b = h.nextElementSibling;
+      if(b) b.classList.toggle('open');
+    };
+  });
+})();
+</script>
+
 </body>
 </html>
