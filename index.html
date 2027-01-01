@@ -7199,6 +7199,130 @@ window.smartPhoneNorm = function(raw){
   }
 })();
 </script>
+<script>
+(function(){
+  // ۱. موتور پخش صدای فارسی ایرانی واقعی (بدون نیاز به بسته صوتی گوشی)
+  window.speakRealIranianPersian = function(text){
+    const sub = document.getElementById('navaAiSub');
+    if(sub) sub.textContent = '💠 ' + text;
+    try{
+      // استفاده از موتور صوتی فارسی ایرانی برای تلفظ کاملاً طبیعی و واضح
+      const ttsUrl = 'https://' + 'translate.google' + '.com/translate_tts?ie=UTF-8&client=tw-ob&tl=fa&q=' + encodeURIComponent(text);
+      const audio = new Audio(ttsUrl);
+      audio.play().catch(() => {
+        // پشتیبان در صورت محدودیت شبکه
+        if('speechSynthesis' in window){
+          window.speechSynthesis.cancel();
+          const u = new SpeechSynthesisUtterance(text);
+          u.lang = 'fa-IR';
+          window.speechSynthesis.speak(u);
+        }
+      });
+    }catch(e){}
+  };
+
+  // ۲. اتصال مستقیم به دکمه دستیار صوتی برای کشیدنِ مخاطبین و ابزارهای درون برنامه‌ها
+  const dock = document.getElementById('navaAiDock');
+  if(dock){
+    dock.addEventListener('click', function(e){
+      e.preventDefault();
+      e.stopImmediatePropagation();
+
+      const tit = document.getElementById('navaAiTitle');
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+      function executeCommandNow(raw){
+        const cmd = String(raw || '').trim();
+        const low = cmd.toLowerCase();
+
+        // الف) پرسش نرخ لیر و دلار
+        if(low.includes('لیر')){
+          document.querySelectorAll('.nav button')[2]?.click();
+          document.getElementById('foldSaraiAll')?.classList.add('open');
+          const r = (window.navaLiveRates && window.navaLiveRates.TRY) || '۱.۲۸';
+          window.speakRealIranianPersian('نرخ فعلی هر لیر ترکیه ' + r + ' افغانی است');
+          return;
+        }
+        if(low.includes('دلار') || low.includes('دالر') || low.includes('نرخ')){
+          document.querySelectorAll('.nav button')[2]?.click();
+          document.getElementById('foldSaraiAll')?.classList.add('open');
+          const r = (window.navaLiveRates && window.navaLiveRates.USD) || '۶۶.۶';
+          window.speakRealIranianPersian('نرخ فعلی دلار آمریکا ' + r + ' افغانی است');
+          return;
+        }
+
+        // پاک کردن کلمات دستوری (از جمله «بکش»، «بیاور»، «باز کن» و...) برای استخراج دقیق نام مخاطب یا ابزار
+        const targetName = low
+          .replace(/(نوا|سلام|لطفاً|لطفا|بخش|قسمت|ابزار|برنامه|چت|صفحه|را|رو|بکش|بکش بیرون|باز کن|بیاور|بیار|نشان بده|اجرا کن|برو به|برو)/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+
+        if(targetName.length >= 2){
+          // ب) اول جستجو بین تمام مخاطبین و چت‌ها (اگر اسم شخصی را گفتی فوراً بازش کند)
+          let cnts = [];
+          try{ cnts = JSON.parse(localStorage.getItem('n_cnts') || '[]'); }catch(err){}
+          const peer = cnts.find(c => c && c.name && (c.name.toLowerCase().includes(targetName) || targetName.includes(c.name.toLowerCase())));
+          if(peer){
+            window.speakRealIranianPersian('چشم، چت ' + peer.name + ' باز شد');
+            if(typeof window.openRoom === 'function'){
+              window.openRoom(peer.num, peer.name);
+            } else {
+              // کلیک مستقیم روی ردیف مخاطب در لیست
+              const row = Array.from(document.querySelectorAll('#chatList .cnt-item')).find(r => r.textContent.includes(peer.name));
+              if(row) row.click();
+            }
+            return;
+          }
+
+          // ج) دوم جستجو در ابزارهای درون تنظیمات (مثل کارت‌ساز تبریک، استعلام، ماشین‌حساب و...)
+          const gearBtn = document.querySelector('.hdr button');
+          if(gearBtn) gearBtn.click(); // باز کردن خودکار منوی تنظیمات تا ابزارهای مخفی ظاهر شوند
+
+          setTimeout(() => {
+            const allTools = Array.from(document.querySelectorAll('button, [onclick], .tool-item, .set-item, div'));
+            const foundTool = allTools.find(el =>
+              el.children.length <= 2 &&
+              el.id !== 'navaAiDock' &&
+              !el.closest('#navaAiDock') &&
+              (el.textContent || '').trim().toLowerCase().includes(targetName)
+            );
+            if(foundTool){
+              foundTool.click();
+              window.speakRealIranianPersian('چشم، بخش ' + targetName + ' اجرا شد');
+            } else {
+              window.speakRealIranianPersian('موردی با نام ' + targetName + ' پیدا نشد');
+            }
+          }, 350);
+          return;
+        }
+
+        window.speakRealIranianPersian('بفرمایید، گوش می‌دهم');
+      }
+
+      if(!SR){
+        const c = prompt('فرمان برای نوا (مثلاً: صدیق البه را بکش / کارت ساز تبریک):');
+        if(c) executeCommandNow(c);
+        return;
+      }
+
+      const rec = new SR();
+      rec.lang = 'fa-IR';
+      dock.classList.add('listening');
+      if(tit) tit.textContent = '🎙️ مستقیم صحبت کنید...';
+      rec.onresult = ev => {
+        dock.classList.remove('listening');
+        if(tit) tit.textContent = 'نوا گوش می‌دهد...';
+        executeCommandNow(ev.results[0][0].transcript);
+      };
+      rec.onerror = rec.onend = () => {
+        dock.classList.remove('listening');
+        if(tit) tit.textContent = 'نوا گوش می‌دهد...';
+      };
+      try{ rec.start(); }catch(err){}
+    }, true);
+  }
+})();
+</script>
 
 </body>
 </html>
