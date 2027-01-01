@@ -1835,6 +1835,97 @@ if(myId)bootApp();else if(localStorage.getItem('nava_welcomed'))showScr('scr-log
   }
 })();
 </script>
+<style>
+.nava-ai-dock{
+  left:12px !important;right:12px !important;bottom:66px !important;height:68px !important;
+  padding:0 16px !important;border-radius:34px !important;
+  background:rgba(10,32,42,0.78) !important;backdrop-filter:blur(20px) !important;-webkit-backdrop-filter:blur(20px) !important;
+  border:2px solid rgba(0,229,212,0.65) !important;
+  box-shadow:0 8px 32px rgba(0,229,212,0.35),inset 0 0 18px rgba(0,229,212,0.22) !important;
+}
+.nava-orb{width:50px !important;height:50px !important;min-width:50px !important;font-size:24px !important;box-shadow:0 0 24px #00e5d4 !important}
+#navaAiTitle{font-size:15px !important;font-weight:bold !important;color:#00f5e4 !important;text-shadow:0 0 10px rgba(0,229,212,0.4) !important}
+#navaAiSub{font-size:12px !important;color:#f0fdfa !important;max-width:none !important}
+body{padding-bottom:142px !important}
+#t-call .btns button{height:48px !important;font-size:14px !important;display:flex !important;align-items:center !important;justify-content:center !important;gap:6px !important;white-space:nowrap !important}
+.dial button{width:68px !important;height:48px !important;border-radius:18px !important;font-size:20px !important}
+#qcList{display:none;margin-top:8px;max-height:200px;overflow-y:auto}
+#qcList.open{display:block}
+</style>
+<script>
+(function(){
+  const qBox=document.getElementById('quickCallBox'),qList=document.getElementById('qcList');
+  if(qBox&&qList){
+    const hb=qBox.querySelector('b');
+    if(hb){hb.style.cursor='pointer';hb.innerHTML='🕒 تاریخچه تماس‌های اخیر (ضربه بزنید) ▼';hb.onclick=()=>{const op=qList.classList.toggle('open');hb.innerHTML=op?'🕒 بستن تاریخچه ▲':'🕒 تاریخچه تماس‌های اخیر (ضربه بزنید) ▼';};}
+  }
+  function playChime(){
+    try{ensureAudio();const n=audioCtx.currentTime;[523,659,784,1046].forEach((f,i)=>{const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type='sine';o.frequency.setValueAtTime(f,n+i*0.08);g.gain.setValueAtTime(0.01,n+i*0.08);g.gain.linearRampToValueAtTime(0.35,n+i*0.08+0.02);g.gain.exponentialRampToValueAtTime(0.001,n+i*0.08+0.25);o.connect(g);g.connect(audioCtx.destination);o.start(n+i*0.08);o.stop(n+i*0.08+0.28);});}catch(e){}
+  }
+  navaSpeak=function(t){
+    playChime();
+    try{if('speechSynthesis' in window){window.speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);const v=window.speechSynthesis.getVoices().find(x=>x.lang.includes('fa')||x.lang.includes('ar')||x.lang.includes('tr'));if(v)u.voice=v;u.lang=v?v.lang:'fa-IR';u.volume=1;window.speechSynthesis.speak(u);}}catch(e){}
+  };
+  // مخفی (پوت) کردن دکمه‌های اضافی هدر پشت یک دکمه کوچک شیشه‌ای برای خلوت شدن صفحه
+  const hdr=document.querySelector('.hdr');
+  if(hdr&&hdr.children[1]&&!document.getElementById('navaHdrGear')){
+    const extraBox=hdr.children[1];
+    extraBox.style.display='none';
+    const gear=document.createElement('button');
+    gear.id='navaHdrGear';gear.type='button';
+    gear.style.cssText='width:34px;height:34px;border-radius:50%;background:rgba(0,229,212,0.15);border:1px solid rgba(0,229,212,0.45);color:#00e5d4;font-size:16px;padding:0;display:flex;align-items:center;justify-content:center';
+    gear.textContent='•••';
+    gear.onclick=()=>{extraBox.style.display=extraBox.style.display==='none'?'flex':'none';};
+    hdr.appendChild(gear);
+  }
+
+  function findTarget(txt){
+    const q=toEnDigits(txt).toLowerCase().replace(/(نوا|نوار|به|با|زنگ بزن|تماس بگیر|تماس|تصویری|صوتی|چت|پیام بده|باز کن|را|رو)/g,' ').trim();
+    if(!q)return null;
+    return cnts.find(c=>c&&c.name&&(c.name.toLowerCase().includes(q)||q.split(/\s+/).some(w=>w.length>1&&c.name.toLowerCase().includes(w))));
+  }
+
+  processNavaCommand=function(raw){
+    const cmd=toEnDigits(raw).trim().toLowerCase(),sub=document.getElementById('navaAiSub'),trg=findTarget(cmd);
+    if(cmd.includes('تصویری')&&trg){sub.textContent='اجرا: تماس تصویری '+trg.name;navaSpeak('اجرا می‌کنم، تماس تصویری با '+trg.name);qCall(trg.num,true);return;}
+    if((cmd.includes('زنگ')||cmd.includes('تماس'))&&trg){sub.textContent='اجرا: تماس با '+trg.name;navaSpeak('اجرا می‌کنم، در حال تماس با '+trg.name);qCall(trg.num,false);return;}
+    if((cmd.includes('چت')||cmd.includes('پیام'))&&trg){sub.textContent='اجرا: چت '+trg.name;navaSpeak('اجرا می‌کنم');openRoom(trg.num,trg.name);return;}
+    if(cmd.includes('دلار')||cmd.includes('نرخ')||cmd.includes('ارز')){const u=saraiCur?.usd?.v||'70.5';sub.textContent='دلار: '+u+' افغانی';navaSpeak('نرخ دلار سرای شهزاده '+u+' افغانی است');tab('t-prof',document.querySelectorAll('.nav button')[2]);return;}
+    if(trg){sub.textContent='اجرا: تماس با '+trg.name;navaSpeak('اجرا می‌کنم، تماس با '+trg.name);qCall(trg.num,false);return;}
+    sub.textContent='بله، گوش می‌دهم...';navaSpeak('بله، گوش می‌دهم');
+  };
+
+  // حالت هم خودکار (صدا زدن نوا) و هم دستی (لمس گوی بزرگ شیشه‌ای)
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  const dock=document.getElementById('navaAiDock'),tit=document.getElementById('navaAiTitle'),sub=document.getElementById('navaAiSub');
+  let activeRec=null,autoMode=false;
+
+  function listenOnce(isManual){
+    if(!SR){if(isManual){const c=prompt('فرمان به نوا (مثلاً: به سالم زنگ بزن):');if(c)processNavaCommand(c);}return;}
+    try{if(activeRec)activeRec.abort();}catch(e){}
+    activeRec=new SR();activeRec.lang='fa-IR';activeRec.interimResults=false;
+    activeRec.onstart=()=>{if(dock)dock.classList.add('listening');if(tit)tit.textContent=isManual?'🎙️ مستقیم صحبت کنید...':'نوا گوش می‌دهد...';};
+    activeRec.onresult=(e)=>{
+      const said=e.results[0][0].transcript.trim();
+      if(sub)sub.textContent='«'+said+'»';
+      if(isManual||said.includes('نوا')||said.includes('نوار')||said.includes('زنگ')||said.includes('چت')||said.includes('تماس')||said.includes('دلار')){
+        processNavaCommand(said);
+      }
+    };
+    activeRec.onend=()=>{
+      if(dock)dock.classList.remove('listening');
+      if(tit)tit.textContent='نوا گوش می‌دهد...';
+      if(autoMode&&!pc&&!document.hidden)setTimeout(()=>listenOnce(false),600);
+    };
+    try{activeRec.start();}catch(e){}
+  }
+
+  document.addEventListener('click',()=>{if(!autoMode){autoMode=true;listenOnce(false);}},{once:true});
+  if(dock){
+    dock.onclick=(e)=>{e.stopPropagation();autoMode=true;playChime();listenOnce(true);};
+  }
+})();
+</script>
 
 </body>
 </html>
