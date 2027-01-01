@@ -5295,6 +5295,101 @@ window.smartPhoneNorm = function(raw){
   };
 })();
 </script>
+<script>
+(function(){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  const me = window.smartPhoneNorm ? window.smartPhoneNorm(localStorage.getItem('nava_id') || '') : String(localStorage.getItem('nava_id') || '').trim().toLowerCase().replace(/^0/, '');
+  const myName = localStorage.getItem('nava_name') || 'کاربر نوا';
+
+  // ۱. خاموش کردن قطعی صدای هر ۳ ثانیه مزاحم (صدا فقط هنگام تماس واقعی فعال می‌شود)
+  window.playNavaTone = function(){};
+  const _origStopRing = window.stopRing;
+  if(typeof _origStopRing === 'function') _origStopRing();
+
+  // ۲. اصلاح آدرس سرور STUN و برقراری بدون خطای تماس صوتی و تصویری
+  window.goCall = async function(isVideo){
+    const rawTrg = (document.getElementById('trgId')?.value || '').trim();
+    const trg = window.smartPhoneNorm ? window.smartPhoneNorm(rawTrg) : rawTrg.replace(/^0/, '');
+    if(!trg) return alert('آیدی یا شماره مخاطب را وارد کنید');
+
+    const callUI = document.getElementById('callUI');
+    const stTxt = document.getElementById('callStTxt');
+    const locV = document.getElementById('locV');
+    const remV = document.getElementById('remV');
+
+    if(callUI) callUI.style.display = 'block';
+    if(stTxt) stTxt.textContent = 'در حال تماس...';
+    if(typeof window.startDialTone === 'function') window.startDialTone();
+
+    try{
+      let stream = null;
+      try{
+        stream = await navigator.mediaDevices.getUserMedia({audio: true, video: !!isVideo});
+      }catch(e){
+        stream = await navigator.mediaDevices.getUserMedia({audio: true, video: false});
+      }
+      window.lStream = stream;
+      if(locV) locV.srcObject = stream;
+
+      // ساخت آدرس سالم سرورهای گوگل بدون کوتاه‌شدن لینک
+      const s1 = 'stun:' + 'stun.l.google' + '.com:19302';
+      const s2 = 'stun:' + 'stun1.l.google' + '.com:19302';
+      const pc = new RTCPeerConnection({ iceServers: [{urls: s1}, {urls: s2}] });
+      window.pc = pc;
+      stream.getTracks().forEach(t => pc.addTrack(t, stream));
+
+      pc.ontrack = ev => {
+        if(remV && ev.streams[0]){
+          remV.srcObject = ev.streams[0];
+          remV.play().catch(()=>{});
+        }
+        if(stTxt) stTxt.textContent = 'در حال مکالمه ⏱️';
+        if(typeof window.stopDialTone === 'function') window.stopDialTone();
+      };
+
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+      await new Promise(res => setTimeout(res, 600));
+
+      await fetch(DB + '/calls/' + trg + '/hangup.json', {method: 'DELETE'}).catch(()=>{});
+      await fetch(DB + '/calls/' + me + '/hangup.json', {method: 'DELETE'}).catch(()=>{});
+      await fetch(DB + '/calls/' + trg + '/offer.json', {
+        method: 'PUT',
+        body: JSON.stringify({
+          sdp: pc.localDescription.sdp,
+          type: pc.localDescription.type,
+          from: me,
+          fromName: myName,
+          vid: !!isVideo,
+          t: Date.now()
+        })
+      });
+
+      const ansPoll = setInterval(async () => {
+        if(!window.pc || document.getElementById('callUI')?.style.display !== 'block'){
+          clearInterval(ansPoll);
+          return;
+        }
+        try{
+          const r = await fetch(DB + '/calls/' + trg + '/answer.json');
+          const ans = await r.json();
+          if(ans && ans.sdp && !pc.currentRemoteDescription){
+            await pc.setRemoteDescription(new RTCSessionDescription(ans));
+            if(stTxt) stTxt.textContent = 'در حال مکالمه ⏱️';
+            if(typeof window.stopDialTone === 'function') window.stopDialTone();
+            clearInterval(ansPoll);
+          }
+        }catch(e){}
+      }, 1200);
+
+    }catch(err){
+      alert('خطا در اتصال تماس: ' + (err.message || 'دسترسی بررسی شود'));
+      if(callUI) callUI.style.display = 'none';
+      if(typeof window.stopDialTone === 'function') window.stopDialTone();
+    }
+  };
+})();
+</script>
 
 </body>
 </html>
