@@ -6408,6 +6408,109 @@ window.smartPhoneNorm = function(raw){
   }
 })();
 </script>
+<script>
+(function(){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  const norm = window.smartPhoneNorm || (r => String(r||'').trim().toLowerCase().replace(/^0/,''));
+  const me = norm(localStorage.getItem('nava_id') || '');
+  window._navaUnreadMap = window._navaUnreadMap || {};
+
+  // ۱. مخفی کردن قطعی دکمه آبی «ترجمه» در لحظه باز شدن نوار ایموجی و پاسخ
+  const rBar = document.getElementById('navaReactBar');
+  if(rBar){
+    new MutationObserver(() => {
+      rBar.querySelectorAll('button').forEach(b => {
+        if((b.textContent || '').includes('ترجمه')) b.remove();
+      });
+    }).observe(rBar, {attributes: true, childList: true});
+    rBar.querySelectorAll('button').forEach(b => {
+      if((b.textContent || '').includes('ترجمه')) b.remove();
+    });
+  }
+
+  // ۲. تابع قفل کردن ترتیب مخاطبین بر اساس آخرین پیام یا تماس (چه فرستنده و چه گیرنده)
+  window.bumpUserInStorage = function(rawPeer, lastTs){
+    const pid = norm(rawPeer);
+    if(!pid || pid === me) return;
+    try{
+      let cnts = JSON.parse(localStorage.getItem('n_cnts') || '[]');
+      const idx = cnts.findIndex(c => norm(c.num || c.raw) === pid);
+      if(idx !== -1){
+        const item = cnts.splice(idx, 1)[0];
+        item.lastT = lastTs || Date.now();
+        cnts.unshift(item);
+        localStorage.setItem('n_cnts', JSON.stringify(cnts));
+      }
+    }catch(e){}
+  };
+
+  // بازنویسی rndC تا همیشه برچسب سبز پیام جدید را روی اسم مخاطب بنشاند
+  const _origRndC = window.rndC;
+  window.rndC = function(){
+    if(typeof _origRndC === 'function') _origRndC.apply(this, arguments);
+    const list = document.getElementById('chatList');
+    if(!list) return;
+    Array.from(list.querySelectorAll('.cnt-item')).forEach(row => {
+      const m = (row.textContent || '').match(/[\d+]{7,15}|[a-z0-9._-]+@[a-z0-9.-]+/i);
+      const cid = m ? norm(m[0]) : '';
+      const cnt = cid ? (window._navaUnreadMap[cid] || 0) : 0;
+      let tag = row.querySelector('.nava-green-pill');
+      if(cnt > 0){
+        if(!tag){
+          tag = document.createElement('span');
+          tag.className = 'nava-green-pill';
+          tag.style.cssText = 'background:#10b981;color:#041216;font-size:11px;font-weight:bold;padding:3px 9px;border-radius:12px;margin-right:auto;box-shadow:0 0 8px rgba(16,185,129,0.75)';
+          row.appendChild(tag);
+        }
+        tag.textContent = cnt + ' جدید';
+      } else if(tag){
+        tag.remove();
+      }
+    });
+  };
+
+  // اتصال به ارسال پیام تا فرستنده بلافاصله در حافظه به ردیف اول برود
+  const _origSnd = window.sndMsg;
+  if(typeof _origSnd === 'function'){
+    window.sndMsg = async function(){
+      const sub = document.getElementById('crSub');
+      const peer = sub?.dataset.peer || sub?.textContent || '';
+      if(peer) window.bumpUserInStorage(peer, Date.now());
+      const res = await _origSnd.apply(this, arguments);
+      window.rndC();
+      return res;
+    };
+  }
+
+  // ۳. همگام‌سازی زنده پیام‌های دریافتی و نشاندن برچسب سبز روی اسم فرستنده
+  setInterval(async () => {
+    if(!me) return;
+    try{
+      const r = await fetch(DB + '/chats.json?shallow=true');
+      const rooms = (await r.json()) || {};
+      const map = {};
+      let changedOrder = false;
+
+      for(const rk of Object.keys(rooms)){
+        if(!rk.split('_').map(norm).includes(me)) continue;
+        const mRes = await fetch(DB + '/chats/' + rk + '.json?orderBy="$key"&limitToLast=8');
+        const msgs = await mRes.json();
+        if(!msgs) continue;
+        Object.values(msgs).forEach(m => {
+          const s = norm(m?.from);
+          if(m && s && s !== me && m.seen !== true){
+            map[s] = (map[s] || 0) + 1;
+            window.bumpUserInStorage(s, m.t || Date.now());
+            changedOrder = true;
+          }
+        });
+      }
+      window._navaUnreadMap = map;
+      window.rndC();
+    }catch(e){}
+  }, 2500);
+})();
+</script>
 
 </body>
 </html>
