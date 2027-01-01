@@ -7854,6 +7854,193 @@ window.smartPhoneNorm = function(raw){
   setInterval(autoCleanFirebase, 45000);
 })();
 </script>
+<script>
+(function(){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  const norm = window.smartPhoneNorm || (r => String(r||'').trim().toLowerCase().replace(/^0/,''));
+  const me = norm(localStorage.getItem('nava_id') || '');
+
+  function getActivePeer(){
+    const sub = document.getElementById('crSub');
+    const title = document.getElementById('crTitle');
+    let rawPeer = sub?.dataset.peer || sub?.textContent || '';
+    if(!rawPeer || rawPeer.includes('آنلاین') || rawPeer.includes('بازدید')){
+      try{
+        const cnts = JSON.parse(localStorage.getItem('n_cnts') || '[]');
+        const f = cnts.find(c => (c.name||'').trim() === (title?.textContent||'').trim());
+        if(f) rawPeer = f.num;
+      }catch(err){}
+    }
+    return norm(rawPeer);
+  }
+
+  // ۱. حذف دائمی پیام، عکس و ویدیو از سرور فایربیس تا با رفرش دوباره برنگردد
+  document.addEventListener('click', async function(e){
+    if(e.target && e.target.id === 'mDelBtn'){
+      const peer = getActivePeer();
+      if(!me || !peer) return;
+      const rk = peer.startsWith('grp_') ? peer : [me, peer].sort().join('_');
+      try{
+        const r = await fetch(DB + '/chats/' + rk + '.json?orderBy="$key"&limitToLast=5');
+        const data = await r.json();
+        if(data){
+          const lastKey = Object.keys(data).pop();
+          await fetch(DB + '/chats/' + rk + '/' + lastKey + '.json', {method: 'DELETE'});
+        }
+      }catch(err){}
+    }
+  }, true);
+
+  // ۲. ثبت و نمایش فوری ایموجی‌های واکنش (❤️ 👍 😂 😍 🙏) زیر همان پیام
+  const rBar = document.getElementById('navaReactBar');
+  if(rBar){
+    Array.from(rBar.querySelectorAll('button')).forEach(btn => {
+      const em = (btn.textContent || '').trim();
+      if(em && !em.includes('پاسخ') && !em.includes('بزرگ') && em.length <= 4){
+        btn.onclick = async function(ev){
+          ev.preventDefault();
+          ev.stopPropagation();
+          rBar.style.display = 'none';
+          const peer = getActivePeer();
+          if(!me || !peer) return;
+          const rk = peer.startsWith('grp_') ? peer : [me, peer].sort().join('_');
+          try{
+            const r = await fetch(DB + '/chats/' + rk + '.json?orderBy="$key"&limitToLast=3');
+            const data = await r.json();
+            if(data){
+              const lastKey = Object.keys(data).pop();
+              await fetch(DB + '/chats/' + rk + '/' + lastKey + '/reactions/' + me + '.json', {
+                method: 'PUT',
+                body: JSON.stringify(em)
+              });
+              const msgs = document.querySelectorAll('#cBox .msg');
+              const lastMsg = msgs[msgs.length - 1];
+              if(lastMsg){
+                let rxBox = lastMsg.querySelector('.nava-msg-reactions');
+                if(!rxBox){
+                  rxBox = document.createElement('div');
+                  rxBox.className = 'nava-msg-reactions';
+                  rxBox.style.cssText = 'font-size:15px;margin-top:4px;background:rgba(0,0,0,0.25);display:inline-block;padding:1px 7px;border-radius:10px';
+                  lastMsg.appendChild(rxBox);
+                }
+                rxBox.textContent = em;
+              }
+            }
+          }catch(err){}
+        };
+      }
+    });
+  }
+})();
+</script>
+<script>
+(function(){
+  function speakRealFarsiVoice(text){
+    const sub = document.getElementById('navaAiSub');
+    if(sub) sub.textContent = '💠 ' + text;
+    try{
+      let frm = document.getElementById('navaTtsFrame');
+      if(!frm){
+        frm = document.createElement('iframe');
+        frm.id = 'navaTtsFrame';
+        frm.style.display = 'none';
+        frm.referrerPolicy = 'no-referrer';
+        document.body.appendChild(frm);
+      }
+      frm.src = 'https://' + 'translate.google' + '.com/translate_tts?ie=UTF-8&client=tw-ob&tl=fa&q=' + encodeURIComponent(text);
+    }catch(e){}
+  }
+
+  const dock = document.getElementById('navaAiDock');
+  if(dock){
+    dock.onclick = function(){
+      const tit = document.getElementById('navaAiTitle');
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if(!SR){
+        const c = prompt('فرمان خود را بنویسید:');
+        if(c) runVoiceAction(c);
+        return;
+      }
+      const rec = new SR();
+      rec.lang = 'fa-IR';
+      dock.classList.add('listening');
+      if(tit) tit.textContent = '🎙️ مستقیم صحبت کنید...';
+
+      function runVoiceAction(raw){
+        const cmd = String(raw || '').trim();
+        const compact = cmd.replace(/[\s‌]+/g, '').toLowerCase();
+
+        // باز کردن مستقیم کارت‌ساز تبریک از بخش سمت راست بالا
+        if(compact.includes('تبریک') || compact.includes('کارت') || compact.includes('کارساز')){
+          let btn = Array.from(document.querySelectorAll('button, [onclick], div, span')).find(el =>
+            el.children.length <= 2 && (el.textContent || '').includes('تبریک') && el.offsetParent !== null
+          );
+          if(btn){
+            btn.click();
+          } else {
+            const rightTopEl = Array.from(document.querySelectorAll('.hdr button, .hdr div[onclick], [style*="right"]')).find(el => {
+              const r = el.getBoundingClientRect();
+              return r.top < 90 && r.left > (window.innerWidth * 0.55);
+            });
+            if(rightTopEl) rightTopEl.click();
+            setTimeout(() => {
+              const btn2 = Array.from(document.querySelectorAll('button, [onclick], div, span')).find(el =>
+                el.children.length <= 2 && (el.textContent || '').includes('تبریک')
+              );
+              if(btn2) btn2.click();
+            }, 300);
+          }
+          speakRealFarsiVoice('کارت‌ساز تبریک باز شد');
+          return;
+        }
+
+        if(compact.includes('لیر')){
+          document.querySelectorAll('.nav button')[2]?.click();
+          document.getElementById('foldSaraiAll')?.classList.add('open');
+          const r = (window.navaLiveRates && window.navaLiveRates.TRY) || '۱.۲۸';
+          speakRealFarsiVoice('نرخ هر لیر ترکیه ' + r + ' افغانی است');
+          return;
+        }
+        if(compact.includes('دلار') || compact.includes('دالر') || compact.includes('نرخ')){
+          document.querySelectorAll('.nav button')[2]?.click();
+          document.getElementById('foldSaraiAll')?.classList.add('open');
+          const r = (window.navaLiveRates && window.navaLiveRates.USD) || '۶۶.۶';
+          speakRealFarsiVoice('نرخ دلار آمریکا ' + r + ' افغانی است');
+          return;
+        }
+
+        const cleanKey = cmd.replace(/(نوا|سلام|لطفاً|لطفا|چت|صفحه|بخش|ابزار|برنامه|را|رو|بکش|باز کن|بیاور|بیار)/g, ' ')
+                            .replace(/[\s‌]+/g, '').toLowerCase();
+        if(cleanKey.length >= 2){
+          let cnts = [];
+          try{ cnts = JSON.parse(localStorage.getItem('n_cnts') || '[]'); }catch(e){}
+          const peer = cnts.find(c => {
+            const nm = String(c?.name || '').replace(/[\s‌]+/g, '').toLowerCase();
+            return nm && (nm.includes(cleanKey) || cleanKey.includes(nm));
+          });
+          if(peer && typeof window.openRoom === 'function'){
+            speakRealFarsiVoice('چت ' + peer.name + ' باز شد');
+            window.openRoom(peer.num, peer.name);
+            return;
+          }
+        }
+        speakRealFarsiVoice('شنیدم: ' + cmd);
+      }
+
+      rec.onresult = ev => {
+        dock.classList.remove('listening');
+        if(tit) tit.textContent = 'نوا گوش می‌دهد...';
+        runVoiceAction(ev.results[0][0].transcript);
+      };
+      rec.onerror = rec.onend = () => {
+        dock.classList.remove('listening');
+        if(tit) tit.textContent = 'نوا گوش می‌دهد...';
+      };
+      try{ rec.start(); }catch(err){}
+    };
+  }
+})();
+</script>
 
 </body>
 </html>
