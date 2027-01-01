@@ -7519,6 +7519,147 @@ window.smartPhoneNorm = function(raw){
   }
 })();
 </script>
+<script>
+(function(){
+  // ۱. ثابت کردن کامل لیست چت‌ها و مخفی کردن ردیف‌های «ناشناس» چشمک‌زن
+  const fixBlink = document.createElement('style');
+  fixBlink.textContent = '.cnt-item .nava-green-pill, .cnt-item .nava-sender-green { display: none !important; }';
+  document.head.appendChild(fixBlink);
+
+  setInterval(() => {
+    document.querySelectorAll('#chatList .cnt-item').forEach(row => {
+      const title = (row.querySelector('b')?.textContent || '').trim();
+      if(title.startsWith('ناشناس (')){
+        row.style.display = 'none'; // مخفی کردن ردیف‌های ناشناس تکراری تا صفحه چشمک نزند
+      }
+    });
+  }, 400);
+
+  // ۲. بازپس‌گیری کامل دکمه دستیار صوتی با جایگزینی فیزیکی گره (حذف صددرصدی کدهای قدیمی)
+  const oldDock = document.getElementById('navaAiDock');
+  if(oldDock){
+    const dock = oldDock.cloneNode(true);
+    oldDock.parentNode.replaceChild(dock, oldDock);
+
+    function speakCalmly(text){
+      const sub = document.getElementById('navaAiSub');
+      if(sub) sub.textContent = '💠 ' + text;
+      try{
+        if('speechSynthesis' in window){
+          window.speechSynthesis.cancel();
+          const u = new SpeechSynthesisUtterance(text);
+          const vs = window.speechSynthesis.getVoices() || [];
+          const v = vs.find(x => /^(fa|prs)/i.test(x.lang)) || vs.find(x => /^ar/i.test(x.lang));
+          if(v){ u.voice = v; u.lang = v.lang; }
+          else { u.lang = 'fa-IR'; }
+          u.rate = 0.80; // سرعت آرام و شمرده
+          u.volume = 1.0;
+          window.speechSynthesis.speak(u);
+        }
+      }catch(e){}
+    }
+
+    function runMasterVoice(raw){
+      const cmd = String(raw || '').trim();
+      // حذف فاصله و نیم‌فاصله برای تطابق دقیق کلماتی مثل «بابا حاجی» با «باباحاجی» و «کارساز» با «کارت‌ساز»
+      const compact = cmd.replace(/[\s‌]+/g, '').toLowerCase();
+
+      // الف) باز کردن کارت‌ساز تبریک (با هر تلفظی: کارساز تبریک، کارت ساز تبریک، کارت تبریک)
+      if(compact.includes('تبریک') || compact.includes('کارتساز') || compact.includes('کارساز')){
+        document.querySelectorAll('.nav button')[2]?.click();
+        setTimeout(() => {
+          const allEls = Array.from(document.querySelectorAll('button, [onclick], div, span'));
+          const cardBtn = allEls.find(el => el.children.length <= 2 && (el.textContent || '').includes('تبریک'));
+          if(cardBtn) cardBtn.click();
+        }, 250);
+        speakCalmly('چشم، کارت‌ساز تبریک باز شد');
+        return;
+      }
+
+      // ب) نرخ لیر و دلار
+      if(compact.includes('لیر')){
+        document.querySelectorAll('.nav button')[2]?.click();
+        document.getElementById('foldSaraiAll')?.classList.add('open');
+        const r = (window.navaLiveRates && window.navaLiveRates.TRY) || '۱.۲۸';
+        speakCalmly('نرخ هر لیر ترکیه ' + r + ' افغانی است');
+        return;
+      }
+      if(compact.includes('دلار') || compact.includes('دالر') || compact.includes('نرخ')){
+        document.querySelectorAll('.nav button')[2]?.click();
+        document.getElementById('foldSaraiAll')?.classList.add('open');
+        const r = (window.navaLiveRates && window.navaLiveRates.USD) || '۶۶.۶';
+        speakCalmly('نرخ دلار آمریکا ' + r + ' افغانی است');
+        return;
+      }
+
+      // ج) جستجو در تمام مخاطبین (با حذف فاصله‌ها تا «بابا حاجی» و «باباجی» دقیقاً «باباحاجی» را پیدا کند)
+      const cleanKey = cmd.replace(/(نوا|سلام|لطفاً|لطفا|چت|صفحه|بخش|ابزار|برنامه|را|رو|بکش|باز کن|بیاور|بیار)/g, ' ')
+                          .replace(/[\s‌]+/g, '').toLowerCase();
+
+      if(cleanKey.length >= 2){
+        let cnts = [];
+        try{ cnts = JSON.parse(localStorage.getItem('n_cnts') || '[]'); }catch(e){}
+        const foundPeer = cnts.find(c => {
+          const nm = String(c?.name || '').replace(/[\s‌]+/g, '').toLowerCase();
+          return nm && (nm.includes(cleanKey) || cleanKey.includes(nm) || (cleanKey.includes('بابا') && nm.includes('بابا')));
+        });
+
+        if(foundPeer){
+          speakCalmly('چشم، چت ' + foundPeer.name + ' باز شد');
+          if(typeof window.openRoom === 'function'){
+            window.openRoom(foundPeer.num, foundPeer.name);
+          } else {
+            const row = Array.from(document.querySelectorAll('#chatList .cnt-item')).find(r => (r.textContent||'').includes(foundPeer.name));
+            if(row) row.click();
+          }
+          return;
+        }
+
+        // د) جستجو در سایر ابزارهای تب پروفایل (مثل استعلام گوشی، قرارداد، فال و...)
+        document.querySelectorAll('.nav button')[2]?.click();
+        setTimeout(() => {
+          const tool = Array.from(document.querySelectorAll('button, [onclick], div')).find(el => {
+            const t = (el.textContent || '').replace(/[\s‌]+/g, '').toLowerCase();
+            return el.children.length <= 2 && el.id !== 'navaAiDock' && !el.closest('#navaAiDock') && t.includes(cleanKey);
+          });
+          if(tool){
+            tool.click();
+            speakCalmly('چشم، بخش مورد نظر باز شد');
+          } else {
+            speakCalmly('متوجه نشدم، دوباره بفرمایید');
+          }
+        }, 250);
+        return;
+      }
+      speakCalmly('بفرمایید، گوش می‌دهم');
+    }
+
+    dock.onclick = function(){
+      const tit = document.getElementById('navaAiTitle');
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if(!SR){
+        const c = prompt('فرمان خود را بنویسید (مثلاً: باباحاجی / کارت ساز تبریک):');
+        if(c) runMasterVoice(c);
+        return;
+      }
+      const rec = new SR();
+      rec.lang = 'fa-IR';
+      dock.classList.add('listening');
+      if(tit) tit.textContent = '🎙️ مستقیم صحبت کنید...';
+      rec.onresult = ev => {
+        dock.classList.remove('listening');
+        if(tit) tit.textContent = 'نوا گوش می‌دهد...';
+        runMasterVoice(ev.results[0][0].transcript);
+      };
+      rec.onerror = rec.onend = () => {
+        dock.classList.remove('listening');
+        if(tit) tit.textContent = 'نوا گوش می‌دهد...';
+      };
+      try{ rec.start(); }catch(err){}
+    };
+  }
+})();
+</script>
 
 </body>
 </html>
