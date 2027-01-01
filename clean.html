@@ -3445,6 +3445,71 @@ window.alert = function(msg){
   background: radial-gradient(circle, rgba(0, 245, 228, 0.22), #061b26) !important;
 }
 </style>
+<style>
+/* ۱. جلوگیری قطعی از ظاهر شدن منوی انتخاب متن/کپی کروم هنگام مکث روی مخاطبین و کلیدهای شماره‌گیر */
+#chatList, #chatList *, .kp-grid, .kp-btn, .st-item {
+  -webkit-user-select: none !important;
+  user-select: none !important;
+  -webkit-touch-callout: none !important;
+}
+
+/* ۲. مرتب‌سازی استوری‌ها در یک ردیف منظم در گوشه بالا بدون تکرار یا جابه‌جایی */
+#storyBar {
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  align-items: flex-start !important;
+  justify-content: flex-start !important;
+  overflow-x: auto !important;
+  gap: 14px !important;
+}
+</style>
+
+<script>
+(function(){
+  // ۳. پاک کردن پشت سر هم و سریع اعداد با نگه داشتن انگشت روی دکمه ضربدر (⌫) در شماره‌گیر
+  const delBtn = document.querySelector('.kp-grid button[onclick*="kpDel"]');
+  if(delBtn){
+    delBtn.removeAttribute('onclick');
+    let holdTimer = null, repeatInt = null, wasLong = false;
+
+    const doDel = () => {
+      const inp = document.getElementById('trgId');
+      if(inp && inp.value.length > 0) inp.value = inp.value.slice(0, -1);
+    };
+
+    const startDel = (e) => {
+      e.preventDefault();
+      wasLong = false;
+      doDel(); // پاک کردن اولین رقم با لمس
+      holdTimer = setTimeout(() => {
+        wasLong = true;
+        repeatInt = setInterval(doDel, 85); // پاک کردن سریع پشت سر هم هنگام نگه داشتن
+      }, 380);
+    };
+
+    const stopDel = () => {
+      clearTimeout(holdTimer);
+      clearInterval(repeatInt);
+      holdTimer = null; repeatInt = null;
+    };
+
+    delBtn.addEventListener('touchstart', startDel, {passive: false});
+    delBtn.addEventListener('touchend', stopDel);
+    delBtn.addEventListener('touchcancel', stopDel);
+    delBtn.addEventListener('mousedown', startDel);
+    delBtn.addEventListener('mouseup', stopDel);
+    delBtn.addEventListener('mouseleave', stopDel);
+    delBtn.addEventListener('contextmenu', e => e.preventDefault());
+  }
+
+  // ۴. جلوگیری از باز شدن منوی کروم هنگام نگه داشتن انگشت روی لیست چت‌ها
+  document.getElementById('chatList')?.addEventListener('contextmenu', e => {
+    e.preventDefault();
+    return false;
+  });
+})();
+</script>
 
 </body>
 </html>
