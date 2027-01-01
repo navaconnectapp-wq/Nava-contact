@@ -2701,6 +2701,106 @@ setInterval(async()=>{
   window.updRates();
 })();
 </script>
+<script>
+(function(){
+  const NAVA_LANGS = [
+    {c:'fa',n:'فارسی / دری'},{c:'ps',n:'پښتو (پشتو)'},{c:'tr',n:'Türkçe (ترکی)'},{c:'en',n:'English (انگلیسی)'},
+    {c:'ar',n:'العربية (عربی)'},{c:'de',n:'Deutsch (آلمانی)'},{c:'fr',n:'Français (فرانسوی)'},{c:'ru',n:'Русский (روسی)'},
+    {c:'ur',n:'اردو (اردو)'},{c:'uz',n:'Oʻzbek (ازبکی)'},{c:'tg',n:'Тоҷикӣ (تاجیکی)'},{c:'hi',n:'हिन्दी (هندی)'},
+    {c:'es',n:'Español (اسپانیایی)'},{c:'it',n:'Italiano (ایتالیایی)'},{c:'pt',n:'Português (پرتغالی)'},{c:'nl',n:'Nederlands (هلندی)'},
+    {c:'sv',n:'Svenska (سوئدی)'},{c:'no',n:'Norsk (نروژی)'},{c:'da',n:'Dansk (دانمارکی)'},{c:'fi',n:'Suomi (فنلاندی)'},
+    {c:'pl',n:'Polski (لهستانی)'},{c:'uk',n:'Українська (اوکراینی)'},{c:'ro',n:'Română (رومانیایی)'},{c:'el',n:'Ελληνικά (یونانی)'},
+    {c:'cs',n:'Čeština (چکی)'},{c:'hu',n:'Magyar (مجاری)'},{c:'bg',n:'Български (بلغاری)'},{c:'sr',n:'Српски (صربی)'},
+    {c:'hr',n:'Hrvatski (کرواتی)'},{c:'zh-CN',n:'中文 (چینی)'},{c:'ja',n:'日本語 (ژاپنی)'},{c:'ko',n:'한국어 (کره‌ای)'},
+    {c:'id',n:'Bahasa Indonesia (اندونزیایی)'},{c:'ms',n:'Bahasa Melayu (مالایی)'},{c:'th',n:'ไทย (تایلندی)'},{c:'vi',n:'Tiếng Việt (ویتنامی)'},
+    {c:'bn',n:'বাংলা (بنگالی)'},{c:'pa',n:'ਪੰਜਾਬੀ (پنجابی)'},{c:'ku',n:'Kurdî (کردی)'},{c:'az',n:'Azərbaycan (آذربایجانی)'},
+    {c:'tk',n:'Türkmen (ترکمنی)'},{c:'kk',n:'Қазақ (قزاقی)'}
+  ];
+
+  window.trTextGlobal = async function(txt, toLang){
+    const u = 'https://googleapis.com' + encodeURIComponent(toLang) + '&dt=t&q=' + encodeURIComponent(txt);
+    const r = await fetch(u);
+    const j = await r.json();
+    return (j && j[0]) ? j[0].map(x => x[0]).join('') : txt;
+  };
+
+  window.showLangPicker = function(title, onPick){
+    const m = document.getElementById('modalBox');
+    if(!m) return;
+    m.style.zIndex = '999999';
+    m.innerHTML = '<div class="box" style="width:100%;max-width:360px;margin:auto"><div class="row" style="margin-bottom:8px"><b style="color:#00f5e4;font-size:14px">' + title + '</b><button type="button" class="btn-g" onclick="document.getElementById(\'modalBox\').style.display=\'none\'">✕</button></div><input id="langSearchInp" placeholder="🔍 جستجوی زبان (ترکی، انگلیسی، عربی...)" style="margin-bottom:8px;font-size:13px"><div id="langGridList" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;max-height:260px;overflow-y:auto"></div></div>';
+    m.style.display = 'flex';
+    const grid = document.getElementById('langGridList');
+    function draw(q){
+      const f = q.trim().toLowerCase();
+      const list = NAVA_LANGS.filter(l => !f || l.n.toLowerCase().includes(f) || l.c.toLowerCase().includes(f));
+      grid.innerHTML = list.map(l => '<button type="button" class="btn-g" style="font-size:12px;text-align:right;padding:9px 10px" data-lc="' + l.c + '">' + l.n + '</button>').join('');
+      grid.querySelectorAll('button').forEach(b => {
+        b.onclick = () => { m.style.display = 'none'; onPick(b.getAttribute('data-lc'), b.textContent); };
+      });
+    }
+    draw('');
+    const sInp = document.getElementById('langSearchInp');
+    if(sInp){ sInp.oninput = () => draw(sInp.value); sInp.focus(); }
+  };
+})();
+</script>
+<script>
+(function(){
+  // ۱. دکمه کره زمین (🌐) کنار کادر تایپ برای ترجمه پیام قبل از ارسال
+  window.translateInputBeforeSend = function(){
+    const inp = document.getElementById('mInp');
+    if(!inp) return;
+    const raw = inp.value.trim();
+    if(!raw) return alert('ابتدا متن خود را بنویسید، سپس 🌐 را بزنید');
+    window.showLangPicker('🌐 ترجمه متن شما قبل از ارسال به:', async function(code, label){
+      alert('⏳ در حال ترجمه به ' + label + '...');
+      try{
+        inp.value = await window.trTextGlobal(raw, code);
+        inp.focus();
+        alert('✅ متن به ' + label + ' ترجمه شد');
+      }catch(e){ alert('خطا در اتصال به مترجم'); }
+    });
+  };
+
+  // ۲. گزینه مترجم داخل منوی سه نقطه (⋮) بالای چت
+  window.openTranslatorModal = function(){
+    const cm = document.getElementById('chatMenu');
+    if(cm) cm.style.display = 'none';
+    window.showLangPicker('🌐 مترجم فوری ۴۰+ زبان دنیا:', async function(code, label){
+      const t = prompt('متن خود را برای ترجمه به ' + label + ' بنویسید:');
+      if(!t) return;
+      try{
+        const out = await window.trTextGlobal(t, code);
+        const inp = document.getElementById('mInp');
+        if(inp){ inp.value = out; inp.focus(); }
+        alert('✅ ترجمه در کادر پیام قرار گرفت');
+      }catch(e){ alert('خطا در اتصال به مترجم'); }
+    });
+  };
+
+  // ۳. ترجمه پیام‌های دریافتی با لمس مستقیم روی هر حباب پیام داخل چت
+  const cBox = document.getElementById('cBox');
+  if(cBox){
+    cBox.addEventListener('click', function(e){
+      const msgEl = e.target.closest('.msg');
+      if(!msgEl) return;
+      const txtEl = msgEl.querySelector('div:not(.m-tm)');
+      const srcTxt = (txtEl?.textContent || '').trim();
+      if(!srcTxt) return;
+      window.showLangPicker('🌐 ترجمه این پیام به:', async function(code, label){
+        alert('⏳ در حال ترجمه به ' + label + '...');
+        try{
+          const out = await window.trTextGlobal(srcTxt, code);
+          const m = document.getElementById('modalBox');
+          m.innerHTML = '<div class="box" style="width:100%;max-width:350px;margin:auto;text-align:right"><div class="row" style="margin-bottom:8px"><b style="color:#00f5e4">✅ ترجمه (' + label + ')</b><button type="button" class="btn-g" onclick="document.getElementById(\'modalBox\').style.display=\'none\'">✕</button></div><div style="background:rgba(18,44,56,0.9);padding:12px;border-radius:14px;font-size:14px;line-height:1.7;margin-bottom:10px">' + out.replace(/</g,'&lt;') + '</div><button type="button" class="btn-b" style="width:100%" onclick="navigator.clipboard.writeText(this.previousElementSibling.textContent);alert(\'کپی شد ✓\')">📋 کپی متن ترجمه‌شده</button></div>';
+          m.style.display = 'flex';
+        }catch(e){ alert('خطا در ترجمه پیام'); }
+      });
+    });
+  }
+})();
+</script>
 
 </body>
 </html>
