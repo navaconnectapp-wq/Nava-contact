@@ -2835,6 +2835,29 @@ window.trTextGlobal = async function(txt, toLang){
   throw new Error('tr_fail');
 };
 </script>
+<script>
+// ۱. بستن کامل پنجره سفید مرورگر و تبدیل تمام هشدارها به نوار شیشه‌ای پایین صفحه
+window.alert = function(msg){
+  const el = document.getElementById('navaToast');
+  if(!el) return;
+  el.textContent = String(msg||'').replace(/\n/g,' - ');
+  el.classList.add('show');
+  clearTimeout(window._tTmr);
+  window._tTmr = setTimeout(() => el.classList.remove('show'), 2800);
+};
+
+// ۲. اتصال مستقیم و بدون خطا به مترجم ۴۲ زبان دنیا
+window.trTextGlobal = async function(txt, toLang){
+  const clean = String(txt || '').trim();
+  const base = 'https://googleapis.com';
+  const url = base + '?client=gtx&sl=auto&tl=' + encodeURIComponent(toLang) + '&dt=t&q=' + encodeURIComponent(clean);
+  const res = await fetch(url);
+  if(!res.ok) throw new Error('net');
+  const data = await res.json();
+  if(data && data[0]) return data[0].map(x => x[0]).join('');
+  throw new Error('empty');
+};
+</script>
 
 </body>
 </html>
