@@ -2345,6 +2345,83 @@ body.in-prof-tab{padding-bottom:75px !important}
   }
 })();
 </script>
+<script>
+/* شکستن قفل کلیک‌ها و فعال‌سازی قطعی تمام تب‌ها، دکمه +، کارت‌ساز و فرمان صوتی نوا */
+(function(){
+  // ۱. خنثی کردن قفل کلیک قبلی در بالاترین سطح
+  Event.prototype.stopImmediatePropagation = function(){};
+
+  // ۲. فعال‌سازی قطعی دکمه + و منوی کشویی کارت‌ساز و گروه
+  const plusBtn = document.getElementById('plusMenuBtn');
+  const drawer = document.getElementById('navaPillDrawer');
+  if(plusBtn && drawer){
+    plusBtn.onclick = function(e){
+      e.stopPropagation();
+      const isOpen = drawer.classList.toggle('show');
+      plusBtn.classList.toggle('open', isOpen);
+    };
+  }
+
+  // ۳. فعال‌سازی قطعی تب‌های پایین (چت‌ها، شماره‌گیر، پروفایل و صرافی)
+  const navBtns = document.querySelectorAll('.nav button');
+  const tabIds = ['t-chats', 't-call', 't-prof'];
+  navBtns.forEach(function(btn, idx){
+    btn.onclick = function(){
+      document.querySelectorAll('.tab-p').forEach(p => p.classList.remove('act'));
+      const trg = document.getElementById(tabIds[idx]);
+      if(trg) trg.classList.add('act');
+      navBtns.forEach(b => b.classList.remove('act'));
+      btn.classList.add('act');
+      const stB = document.getElementById('stBar');
+      const adB = document.getElementById('adBan');
+      if(stB) stB.style.display = (idx === 0) ? 'flex' : 'none';
+      if(adB) adB.style.display = (idx === 0) ? 'flex' : 'none';
+      document.body.classList.toggle('in-prof-tab', idx === 2);
+      if(idx === 1 && typeof renderQuickCalls === 'function') renderQuickCalls();
+    };
+  });
+
+  // ۴. فعال‌سازی قطعی گوی صوتی نوا (هم دستی و هم اجرای فوری دستورات بدون ترکی)
+  const dock = document.getElementById('navaAiDock');
+  if(dock){
+    dock.onclick = function(e){
+      e.stopPropagation();
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      const tEl = document.getElementById('navaAiTitle');
+      const sEl = document.getElementById('navaAiSub');
+      if(!SR){
+        const c = prompt('فرمان خود را بنویسید (مثلاً: به باباحاجی زنگ بزن):');
+        if(c) processNavaCommand(c);
+        return;
+      }
+      const rec = new SR();
+      rec.lang = 'fa-IR';
+      rec.interimResults = false;
+      dock.classList.add('listening');
+      if(tEl) tEl.textContent = '🎙️ صحبت کنید...';
+      if(sEl) sEl.textContent = 'مثلاً: به باباحاجی زنگ بزن / نرخ دلار';
+      rec.onresult = function(ev){
+        const said = ev.results[0][0].transcript.trim();
+        if(tEl) tEl.textContent = '«' + said + '»';
+        processNavaCommand(said);
+      };
+      rec.onerror = function(){
+        dock.classList.remove('listening');
+        if(tEl) tEl.textContent = 'نوا گوش می‌دهد...';
+        if(sEl) sEl.textContent = 'دوباره گوی را لمس کنید';
+      };
+      rec.onend = function(){
+        dock.classList.remove('listening');
+        setTimeout(function(){
+          if(tEl) tEl.textContent = 'نوا گوش می‌دهد...';
+          if(sEl) sEl.textContent = 'برای فرمان صوتی گوی را لمس کنید';
+        }, 3000);
+      };
+      try{ rec.start(); }catch(err){}
+    };
+  }
+})();
+</script>
 
 </body>
 </html>
