@@ -2825,6 +2825,39 @@ body{padding-bottom:72px !important}
   });
 })();
 </script>
+<script>
+(function(){
+  const _origProcess = processNavaCommand;
+  processNavaCommand = function(raw){
+    const cmd = toEnDigits(raw).trim().toLowerCase();
+    const cleanName = cmd
+      .replace(/(نوا|نوار|نو|به|با|را|رو|زنگ بزن|زنگ|تماس بگیر|تماس|تصویری|صوتی|چت|پیام بده|پیام|باز کن|صفحه|لطفاً)/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+    const trg = cleanName ? cnts.find(function(c){
+      if(!c || !c.name) return false;
+      const nm = c.name.toLowerCase();
+      return nm.includes(cleanName) || nm.replace(/\s+/g,'').includes(cleanName.replace(/\s+/g,''));
+    }) : null;
+
+    if((cmd.includes('زنگ') || cmd.includes('تماس')) && trg){
+      const isVid = cmd.includes('تصویری');
+      // ۱. رفتن به تب شماره‌گیر و قرار دادن شناسه مخاطب
+      document.querySelectorAll('.nav button')[1].click();
+      const inp = document.getElementById('trgId');
+      if(inp) inp.value = trg.num;
+      // ۲. اجرای تماس بعد از آزاد شدن کامل میکروفون دستیار صوتی
+      setTimeout(function(){
+        goCall(isVid);
+      }, 350);
+      return;
+    }
+
+    if(_origProcess) _origProcess(raw);
+  };
+})();
+</script>
 
 </body>
 </html>
