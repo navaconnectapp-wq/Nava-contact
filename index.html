@@ -3342,6 +3342,126 @@ window.trTextGlobal = async function(txt, toLang){
   };
 })();
 </script>
+<script>
+window.tgMinCall = function(e){
+  if(e && e.stopPropagation) e.stopPropagation();
+  const callUI = document.getElementById('callUI');
+  if(!callUI) return;
+
+  let bar = document.getElementById('navaMiniCallBanner');
+  if(!bar){
+    bar = document.createElement('div');
+    bar.id = 'navaMiniCallBanner';
+    bar.style.cssText = 'position:fixed;top:0;left:0;right:0;height:52px;background:#059669;color:#fff;z-index:99998;display:none;align-items:center;justify-content:space-between;padding:0 14px;font-weight:bold;font-size:13px;box-shadow:0 4px 16px rgba(0,0,0,0.6)';
+    bar.innerHTML = '<span>📞 تماس زنده در حال مکالمه...</span><span style="background:#041216;color:#00f5e4;padding:5px 11px;border-radius:14px;font-size:12px">⤢ بزرگ کردن تصویر</span>';
+    bar.onclick = function(){
+      bar.style.display = 'none';
+      callUI.style.display = 'block';
+      callUI.style.height = '100%';
+      callUI.style.opacity = '1';
+      callUI.style.pointerEvents = 'auto';
+    };
+    document.body.appendChild(bar);
+  }
+
+  callUI.style.height = '1px';
+  callUI.style.opacity = '0';
+  callUI.style.pointerEvents = 'none';
+  bar.style.display = 'flex';
+
+  const target = (document.getElementById('trgId')?.value || '').trim();
+  if(target && typeof window.openRoom === 'function'){
+    let cnts = [];
+    try{ cnts = JSON.parse(localStorage.getItem('n_cnts') || '[]'); }catch(err){}
+    const found = cnts.find(c => c.num === target || c.raw === target);
+    window.openRoom(target, found ? found.name : target);
+  } else {
+    document.querySelectorAll('.nav button')[0]?.click();
+  }
+};
+
+const _oldEndC = window.endC;
+window.endC = function(){
+  const bar = document.getElementById('navaMiniCallBanner');
+  if(bar) bar.style.display = 'none';
+  const callUI = document.getElementById('callUI');
+  if(callUI){ callUI.style.height = '100%'; callUI.style.opacity = '1'; callUI.style.pointerEvents = 'auto'; }
+  if(typeof _oldEndC === 'function') _oldEndC.apply(this, arguments);
+};
+</script>
+<script>
+(function(){
+  let recObj = null, busy = false;
+
+  function reply(txt){
+    const sub = document.getElementById('navaAiSub');
+    if(sub) sub.textContent = '💠 ' + txt;
+    if(typeof window.playNavaTone === 'function') window.playNavaTone(587, 880);
+  }
+
+  function runCmd(raw){
+    const cmd = String(raw || '').trim().toLowerCase();
+    let cnts = [];
+    try{ cnts = JSON.parse(localStorage.getItem('n_cnts') || '[]'); }catch(e){}
+    const q = cmd.replace(/(نوا|سلام|به|با|زنگ بزن|تماس بگیر|تماس|تصویری|صوتی|چت|پیام|باز کن|برو|را|رو|بگو)/g, ' ').replace(/\s+/g, ' ').trim();
+    const trg = q ? cnts.find(c => c && c.name && (c.name.toLowerCase().includes(q) || q.includes(c.name.toLowerCase()))) : null;
+
+    if(cmd.includes('زنگ') || cmd.includes('تماس')){
+      if(trg){
+        const isV = cmd.includes('تصویری');
+        reply('چشم، در حال تماس با ' + trg.name);
+        document.querySelectorAll('.nav button')[1]?.click();
+        const inp = document.getElementById('trgId');
+        if(inp) inp.value = trg.num;
+        setTimeout(() => { if(typeof window.goCall === 'function') window.goCall(isV); }, 800);
+        return;
+      }
+      reply('چشم، اما مخاطب پیدا نشد'); return;
+    }
+    if(cmd.includes('دلار') || cmd.includes('نرخ') || cmd.includes('ارز')){
+      reply('چشم، نرخ زنده ارزها باز شد');
+      document.querySelectorAll('.nav button')[2]?.click();
+      document.getElementById('foldSaraiAll')?.classList.add('open');
+      return;
+    }
+    if(trg && typeof window.openRoom === 'function'){
+      reply('چشم، چت ' + trg.name + ' باز شد');
+      window.openRoom(trg.num, trg.name);
+      return;
+    }
+    reply('چشم، انجام می‌دهم');
+  }
+
+  window.triggerNavaVoice = function(e){
+    if(e && e.stopPropagation) e.stopPropagation();
+    const dock = document.getElementById('navaAiDock'), tit = document.getElementById('navaAiTitle');
+    if(busy && recObj){ try{ recObj.abort(); }catch(err){} busy = false; if(dock) dock.classList.remove('listening'); if(tit) tit.textContent = 'نوا گوش می‌دهد...'; return; }
+
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if(!SR){ const c = prompt('فرمان برای نوا (مثلاً: به سالم زنگ بزن / نرخ دلار):'); if(c) runCmd(c); return; }
+
+    const rec = new SR(); recObj = rec; busy = true; rec.lang = 'fa-IR';
+    if(dock) dock.classList.add('listening');
+    if(tit) tit.textContent = '🎙️ مستقیم صحبت کنید...';
+
+    rec.onresult = ev => {
+      const said = ev.results[0][0].transcript.trim();
+      const sub = document.getElementById('navaAiSub');
+      if(sub) sub.textContent = '«' + said + '»';
+      busy = false; if(dock) dock.classList.remove('listening'); if(tit) tit.textContent = 'نوا گوش می‌دهد...';
+      runCmd(said);
+    };
+    rec.onerror = () => { busy = false; if(dock) dock.classList.remove('listening'); if(tit) tit.textContent = 'نوا گوش می‌دهد...'; const c = prompt('فرمان برای نوا:'); if(c) runCmd(c); };
+    rec.onend = () => { busy = false; if(dock) dock.classList.remove('listening'); if(tit) tit.textContent = 'نوا گوش می‌دهد...'; };
+    try{ rec.start(); }catch(err){ busy = false; }
+  };
+
+  ['navaAiDock', 'dialCenterOrb'].forEach(id => {
+    const el = document.getElementById(id);
+    if(el) el.onclick = window.triggerNavaVoice;
+  });
+})();
+</script>
 
 </body>
 </html>
