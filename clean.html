@@ -2944,6 +2944,53 @@ window.endCall = function(notify){
   }
 })();
 </script>
+<script>
+(function(){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  const norm = window.normId || (r => String(r||'').trim().toLowerCase().replace(/^0/,''));
+  const me = norm(localStorage.getItem('nava_id') || '');
+
+  setInterval(async () => {
+    const room = document.getElementById('chatRoom');
+    const sub = document.getElementById('crSub');
+    const peer = norm(window.curPeer || '');
+    if(!room || room.style.display !== 'flex' || !sub || !peer) return;
+
+    try{
+      let lastTs = 0;
+      const p = await (await fetch(DB + '/presence/' + peer + '.json')).json();
+      if(p && p.t && !isNaN(Number(p.t))) lastTs = Number(p.t);
+
+      if(!lastTs){
+        const rk = [me, peer].sort().join('_');
+        const msgs = await (await fetch(DB + '/chats/' + rk + '.json?orderBy="$key"&limitToLast=8')).json();
+        if(msgs){
+          Object.values(msgs).forEach(m => {
+            const mt = Number(m?.t || 0);
+            if(m && norm(m.from) === peer && !isNaN(mt) && mt > lastTs) lastTs = mt;
+          });
+        }
+      }
+
+      const dt = lastTs ? new Date(lastTs) : null;
+      const validDate = dt && !isNaN(dt.getTime()) && lastTs > 1000000000000;
+
+      if(validDate && (Date.now() - lastTs < 45000)){
+        sub.textContent = '● آنلاین';
+        sub.style.color = '#10b981';
+      } else if(validDate){
+        const dayStr = dt.toLocaleDateString('fa-IR', {month:'long', day:'numeric'});
+        const timeStr = dt.toLocaleTimeString('fa-IR', {hour:'2-digit', minute:'2-digit'});
+        sub.textContent = 'آخرین بازدید: ' + dayStr + ' • ساعت ' + timeStr;
+        sub.style.color = '#94a3b8';
+      } else {
+        sub.textContent = 'آخرین بازدید: به‌تازگی';
+        sub.style.color = '#94a3b8';
+      }
+    }catch(e){}
+  }, 3000);
+})();
+</script>
 
 </body>
 </html>
