@@ -2588,6 +2588,119 @@ setInterval(async()=>{
   window.updRates();
 })();
 </script>
+<script>
+(function(){
+  let activeVoiceRec = null;
+  function navaSay(txt){
+    if(typeof window.playNavaTone === 'function') window.playNavaTone(587, 880);
+    const sub = document.getElementById('navaAiSub');
+    if(sub) sub.textContent = '💠 ' + txt;
+  }
+
+  function runVoiceCmd(raw){
+    const cmd = String(raw||'').trim().toLowerCase();
+    let cnts = [];
+    try{ cnts = JSON.parse(localStorage.getItem('n_cnts')||'[]'); }catch(e){}
+    const q = cmd.replace(/(نوا|سلام|به|با|زنگ بزن|تماس بگیر|تماس|تصویری|صوتی|چت|پیام|باز کن|برو|صفحه|را|رو)/g,' ').trim();
+    const trg = q ? cnts.find(c => c && c.name && c.name.toLowerCase().includes(q)) : null;
+
+    if(cmd.includes('زنگ') || cmd.includes('تماس')){
+      if(trg){
+        const isV = cmd.includes('تصویری');
+        navaSay('چشم، در حال تماس با ' + trg.name);
+        document.querySelectorAll('.nav button')[1]?.click();
+        const inp = document.getElementById('trgId');
+        if(inp) inp.value = trg.num;
+        setTimeout(()=>{ if(typeof window.goCall === 'function') window.goCall(isV); }, 800);
+        return;
+      }
+      navaSay('چشم، اما مخاطب پیدا نشد');
+      return;
+    }
+    if(cmd.includes('دلار') || cmd.includes('نرخ') || cmd.includes('ارز') || cmd.includes('صرافی')){
+      navaSay('چشم، نرخ دلار سرای شهزاده ۷۰.۵ افغانی است');
+      document.querySelectorAll('.nav button')[2]?.click();
+      document.getElementById('foldSaraiAll')?.classList.add('open');
+      return;
+    }
+    if(cmd.includes('شماره') || cmd.includes('کیبورد')){
+      navaSay('چشم، بخش شماره‌گیر باز شد');
+      document.querySelectorAll('.nav button')[1]?.click();
+      return;
+    }
+    if(cmd.includes('خانه') || cmd.includes('لیست چت') || cmd.includes('چت ها')){
+      navaSay('چشم، لیست چت‌ها باز شد');
+      document.querySelectorAll('.nav button')[0]?.click();
+      return;
+    }
+    if(trg && typeof window.openRoom === 'function'){
+      navaSay('چشم، چت ' + trg.name + ' باز شد');
+      window.openRoom(trg.num, trg.name);
+      return;
+    }
+    navaSay('چشم، انجام می‌دهم');
+  }
+
+  window.startNavaVoiceAI = function(){
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const dock = document.getElementById('navaAiDock'), tit = document.getElementById('navaAiTitle'), sub = document.getElementById('navaAiSub');
+    if(activeVoiceRec){ try{ activeVoiceRec.abort(); }catch(e){} activeVoiceRec = null; }
+    if(!SR){ const c = prompt('فرمان خود را بنویسید:'); if(c) runVoiceCmd(c); return; }
+
+    const rec = new SR();
+    activeVoiceRec = rec;
+    rec.lang = 'fa-IR'; rec.continuous = false; rec.interimResults = false;
+    if(dock) dock.classList.add('listening');
+    if(tit) tit.textContent = '🎙️ مستقیم صحبت کنید...';
+
+    rec.onresult = ev => {
+      const said = ev.results[0][0].transcript.trim();
+      if(sub) sub.textContent = '«' + said + '»';
+      try{ rec.stop(); }catch(e){}
+      activeVoiceRec = null;
+      if(dock) dock.classList.remove('listening');
+      if(tit) tit.textContent = 'نوا گوش می‌دهد...';
+      runVoiceCmd(said);
+    };
+    rec.onerror = () => { activeVoiceRec = null; if(dock) dock.classList.remove('listening'); if(tit) tit.textContent = 'نوا گوش می‌دهد...'; };
+    rec.onend = () => { activeVoiceRec = null; if(dock) dock.classList.remove('listening'); if(tit) tit.textContent = 'نوا گوش می‌دهد...'; };
+    try{ rec.start(); }catch(e){ activeVoiceRec = null; }
+  };
+
+  ['navaAiDock', 'dialCenterOrb'].forEach(id => {
+    const el = document.getElementById(id);
+    if(el) el.onclick = function(e){ e.stopPropagation(); window.startNavaVoiceAI(); };
+  });
+})();
+</script>
+<script>
+(function(){
+  window.updRates = async function(){
+    const rb = document.getElementById('rateBox');
+    if(!rb) return;
+    rb.textContent = 'در حال دریافت...';
+    const fallback = [
+      ['🇺🇸 دلار آمریکا', '70.50'],
+      ['🇪🇺 یورو اروپا', '76.20'],
+      ['🇹🇷 لیر ترکیه', '2.05'],
+      ['🇬🇧 پوند انگلیس', '89.40'],
+      ['🇦🇪 درهم امارات', '19.20'],
+      ['🇸🇦 ریال سعودی', '18.80']
+    ];
+    try{
+      const r = await fetch('https://er-api.com');
+      const j = await r.json();
+      if(j && j.rates){
+        const items = [['USD','🇺🇸 دلار آمریکا'],['EUR','🇪🇺 یورو اروپا'],['TRY','🇹🇷 لیر ترکیه'],['GBP','🇬🇧 پوند انگلیس'],['AED','🇦🇪 درهم امارات'],['SAR','🇸🇦 ریال سعودی']];
+        rb.innerHTML = items.map(([c,nm])=>'<div class="rate-pill"><span>'+nm+'</span><b style="color:#00f5e4">'+(j.rates[c]?(1/j.rates[c]).toFixed(2):'-')+' افغانی</b></div>').join('');
+        return;
+      }
+    }catch(e){}
+    rb.innerHTML = fallback.map(([nm,val])=>'<div class="rate-pill"><span>'+nm+'</span><b style="color:#00f5e4">'+val+' افغانی</b></div>').join('');
+  };
+  window.updRates();
+})();
+</script>
 
 </body>
 </html>
