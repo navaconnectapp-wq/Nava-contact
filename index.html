@@ -5459,6 +5459,146 @@ window.smartPhoneNorm = function(raw){
   };
 })();
 </script>
+<script>
+(function(){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  const norm = window.smartPhoneNorm || (r => String(r||'').trim().toLowerCase().replace(/^0/,''));
+  const me = norm(localStorage.getItem('nava_id') || '');
+  const myName = localStorage.getItem('nava_name') || 'کاربر نوا';
+
+  // تنظیمات شبکه کامل (STUN + TURN) برای باز شدن تصویر و صدا در اینترنت موبایل
+  function getRtcConfig(){
+    const s1 = 'stun:' + 'stun.l.google' + '.com:19302';
+    const t1 = 'turn:' + 'openrelay.metered' + '.ca:80';
+    const t2 = 'turn:' + 'openrelay.metered' + '.ca:443';
+    return {
+      iceServers: [
+        {urls: s1},
+        {urls: t1, username: 'openrelayproject', credential: 'openrelayproject'},
+        {urls: t2, username: 'openrelayproject', credential: 'openrelayproject'}
+      ]
+    };
+  }
+
+  function getContactTitle(rawId, fallback){
+    const cid = norm(rawId);
+    try{
+      const cnts = JSON.parse(localStorage.getItem('n_cnts') || '[]');
+      const f = cnts.find(c => norm(c.num) === cid || norm(c.raw) === cid);
+      if(f && f.name) return f.name + ' (' + (f.raw || f.num) + ')';
+    }catch(e){}
+    return fallback || rawId || '';
+  }
+
+  // اصلاح پاسخ دادن به تماس (ansCall) تا هیچ‌وقت روی «در حال اتصال...» گیر نکند
+  window.ansCall = async function(){
+    const incUI = document.getElementById('incUI');
+    const callUI = document.getElementById('callUI');
+    const stTxt = document.getElementById('callStTxt');
+    const locV = document.getElementById('locV');
+    const remV = document.getElementById('remV');
+
+    if(typeof window.stopRing === 'function') window.stopRing();
+    if(incUI) incUI.style.display = 'none';
+    if(callUI) callUI.style.display = 'block';
+
+    const off = window.incData;
+    if(!off || !off.sdp) return;
+    const peerLabel = getContactTitle(off.from, off.fromName);
+    if(stTxt) stTxt.innerHTML = '<b style="color:#fff">' + peerLabel + '</b><br><span style="color:#00f5e4">در حال اتصال...</span>';
+
+    try{
+      let stream = null;
+      try{ stream = await navigator.mediaDevices.getUserMedia({audio: true, video: !!off.vid}); }
+      catch(e1){ try{ stream = await navigator.mediaDevices.getUserMedia({audio: true, video: false}); }catch(e2){} }
+      window.lStream = stream;
+      if(locV && stream) locV.srcObject = stream;
+
+      const pc = new RTCPeerConnection(getRtcConfig());
+      window.pc = pc;
+      if(stream) stream.getTracks().forEach(t => pc.addTrack(t, stream));
+
+      pc.ontrack = ev => {
+        if(remV && ev.streams[0]){
+          remV.srcObject = ev.streams[0];
+          remV.muted = false;
+          remV.play().catch(()=>{});
+        }
+        if(stTxt) stTxt.innerHTML = '<b style="color:#fff">' + peerLabel + '</b><br><span style="color:#34d399">در حال مکالمه ⏱️</span>';
+      };
+
+      await pc.setRemoteDescription(new RTCSessionDescription({type: off.type, sdp: off.sdp}));
+      const ans = await pc.createAnswer();
+      await pc.setLocalDescription(ans);
+      await new Promise(res => setTimeout(res, 800));
+
+      await fetch(DB + '/calls/' + me + '/answer.json', {
+        method: 'PUT',
+        body: JSON.stringify({sdp: pc.localDescription.sdp, type: pc.localDescription.type, t: Date.now()})
+      });
+      if(stTxt) stTxt.innerHTML = '<b style="color:#fff">' + peerLabel + '</b><br><span style="color:#34d399">در حال مکالمه ⏱️</span>';
+    }catch(err){
+      alert('خطا در اتصال: ' + (err.message || ''));
+    }
+  };
+
+  // نمایش نام و شماره در گوشه بالای صفحه هنگام شروع تماس (چه دستی و چه صوتی)
+  const _baseGo = window.goCall;
+  window.goCall = async function(isVid){
+    const rawTrg = (document.getElementById('trgId')?.value || '').trim();
+    const peerLabel = getContactTitle(rawTrg, '');
+    if(typeof _baseGo === 'function') await _baseGo.apply(this, arguments);
+    const stTxt = document.getElementById('callStTxt');
+    if(stTxt && peerLabel) stTxt.innerHTML = '<b style="color:#fff">' + peerLabel + '</b><br><span style="color:#00f5e4">در حال تماس...</span>';
+  };
+})();
+</script>
+<script>
+(function(){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  const norm = window.smartPhoneNorm || (r => String(r||'').trim().toLowerCase().replace(/^0/,''));
+  const me = norm(localStorage.getItem('nava_id') || '');
+
+  // ۱. پاکسازی عدد ۶ قدیمی روی تب چت‌ها (فقط پیام‌های ۲ ساعت اخیر که دیده نشده‌اند شمرده شوند)
+  const chatTab = document.querySelectorAll('.nav button')[0];
+  if(chatTab){
+    chatTab.querySelectorAll('.nava-red-alert, .nava-tab-badge, .nava-clean-tab-bdg').forEach(el => el.remove());
+  }
+
+  // ۲. پاسخ صوتی واقعی و واضح دستیار نوا به فرمان‌های کاربر
+  window.navaSpeakLoud = function(text){
+    const sub = document.getElementById('navaAiSub');
+    if(sub) sub.textContent = '💠 ' + text;
+    try{
+      if('speechSynthesis' in window){
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        const voices = window.speechSynthesis.getVoices() || [];
+        const faVoice = voices.find(v => (v.lang||'').toLowerCase().includes('fa') || (v.lang||'').toLowerCase().includes('prs') || (v.lang||'').toLowerCase().includes('ar'));
+        if(faVoice){ u.voice = faVoice; u.lang = faVoice.lang; }
+        else { u.lang = 'fa-IR'; }
+        u.rate = 0.95;
+        u.volume = 1.0;
+        window.speechSynthesis.speak(u);
+      }
+    }catch(e){}
+  };
+
+  // اتصال پاسخ صوتی به تمام جواب‌های دستیار نوا
+  const aiSub = document.getElementById('navaAiSub');
+  if(aiSub){
+    let lastSpoken = '';
+    const obs = new MutationObserver(() => {
+      const txt = (aiSub.textContent || '').replace('💠', '').trim();
+      if(txt && txt !== lastSpoken && txt.startsWith('چشم')){
+        lastSpoken = txt;
+        window.navaSpeakLoud(txt);
+      }
+    });
+    obs.observe(aiSub, {childList: true, characterData: true, subtree: true});
+  }
+})();
+</script>
 
 </body>
 </html>
