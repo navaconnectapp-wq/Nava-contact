@@ -6511,6 +6511,43 @@ window.smartPhoneNorm = function(raw){
   }, 2500);
 })();
 </script>
+<script>
+(function(){
+  const norm = window.smartPhoneNorm || (r => String(r||'').trim().toLowerCase().replace(/^0/,''));
+
+  // ۱. حذف قطعی دکمه «ترجمه» از نوار ریپلای و جلوگیری از دوتایی شدن نشانگرها با استایل مستقیم
+  const cleanCss = document.createElement('style');
+  cleanCss.textContent = `
+    #navaReactBar button:last-child { display: none !important; }
+    .cnt-item .nava-sender-green,
+    .cnt-item .nava-green-pill ~ .nava-green-pill { display: none !important; }
+    .nav button .nava-red-alert,
+    .nav button .nava-tab-badge,
+    .nav button .nava-clean-tab-bdg { display: none !important; }
+  `;
+  document.head.appendChild(cleanCss);
+
+  // ۲. پاکسازی ردیف‌های «ناشناس» تکراری که نام واقعی‌شان در لیست مخاطبین ذخیره شده است
+  try{
+    let cnts = JSON.parse(localStorage.getItem('n_cnts') || '[]');
+    const namedMap = new Map();
+    cnts.forEach(c => {
+      const k = norm(c?.num || c?.raw);
+      if(k && c?.name && !c.name.includes('ناشناس')) namedMap.set(k, c.name);
+    });
+    const finalList = [], seenKeys = new Set();
+    cnts.forEach(c => {
+      const k = norm(c?.num || c?.raw);
+      if(!k || seenKeys.has(k)) return;
+      seenKeys.add(k);
+      if(namedMap.has(k)) c.name = namedMap.get(k);
+      finalList.push(c);
+    });
+    localStorage.setItem('n_cnts', JSON.stringify(finalList));
+    if(typeof window.rndC === 'function') window.rndC();
+  }catch(e){}
+})();
+</script>
 
 </body>
 </html>
