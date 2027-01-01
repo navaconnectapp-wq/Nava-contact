@@ -2950,6 +2950,158 @@ window.trTextGlobal = async function(txt, toLang){
   throw new Error('translation_failed');
 };
 </script>
+<script>
+(function(){
+  let navaRec = null;
+  let isListening = false;
+
+  function sayNava(txt){
+    if(typeof window.playNavaTone === 'function') window.playNavaTone(587, 880);
+    const sub = document.getElementById('navaAiSub');
+    if(sub) sub.textContent = '💠 ' + txt;
+    try{
+      if('speechSynthesis' in window){
+        window.speechSynthesis.cancel();
+        const vs = window.speechSynthesis.getVoices() || [];
+        const fa = vs.find(v => (v.lang||'').toLowerCase().startsWith('fa') || (v.lang||'').toLowerCase().startsWith('prs'));
+        if(fa){
+          const u = new SpeechSynthesisUtterance(txt);
+          u.voice = fa; u.lang = fa.lang;
+          window.speechSynthesis.speak(u);
+        }
+      }
+    }catch(e){}
+  }
+
+  function handleCommand(raw){
+    const cmd = String(raw || '').trim().toLowerCase();
+    let cnts = [];
+    try{ cnts = JSON.parse(localStorage.getItem('n_cnts') || '[]'); }catch(e){}
+
+    // تمیز کردن کلمات اضافه برای پیدا کردن دقیق نام مخاطب
+    const q = cmd.replace(/(نوا|سلام|لطفاً|لطفا|به|با|زنگ بزن|تماس بگیر|تماس|تصویری|صوتی|چت|پیام بده|پیام|باز کن|برو|صفحه|را|رو|بگو|چنده|چند است)/g, ' ').replace(/\s+/g, ' ').trim();
+    const trg = q ? cnts.find(c => c && c.name && (c.name.toLowerCase().includes(q) || q.includes(c.name.toLowerCase()))) : null;
+
+    // ۱. دستور تماس صوتی یا تصویری
+    if(cmd.includes('زنگ') || cmd.includes('تماس')){
+      if(trg){
+        const isVid = cmd.includes('تصویری');
+        sayNava(isVid ? ('چشم، تماس تصویری با ' + trg.name) : ('چشم، در حال تماس با ' + trg.name));
+        document.querySelectorAll('.nav button')[1]?.click();
+        const inp = document.getElementById('trgId');
+        if(inp) inp.value = trg.num;
+        setTimeout(() => { if(typeof window.goCall === 'function') window.goCall(isVid); }, 800);
+        return;
+      }
+      sayNava('چشم، اما نام مخاطب در لیست شما پیدا نشد');
+      return;
+    }
+
+    // ۲. دستور نرخ ارز و صرافی
+    if(cmd.includes('دلار') || cmd.includes('دالر') || cmd.includes('نرخ') || cmd.includes('ارز') || cmd.includes('صرافی') || cmd.includes('یورو') || cmd.includes('لیر')){
+      sayNava('چشم، نرخ زنده ارزها و سرای شهزاده باز شد');
+      document.querySelectorAll('.nav button')[2]?.click();
+      document.getElementById('foldSaraiAll')?.classList.add('open');
+      return;
+    }
+
+    // ۳. دستور شماره‌گیر
+    if(cmd.includes('شماره') || cmd.includes('کیبورد')){
+      sayNava('چشم، صفحه‌کلید شماره‌گیر باز شد');
+      document.querySelectorAll('.nav button')[1]?.click();
+      return;
+    }
+
+    // ۴. دستور بازگشت به چت‌ها
+    if(cmd.includes('خانه') || cmd.includes('لیست چت') || cmd.includes('چت ها') || cmd.includes('چت‌ها')){
+      sayNava('چشم، لیست چت‌ها باز شد');
+      document.querySelectorAll('.nav button')[0]?.click();
+      return;
+    }
+
+    // ۵. باز کردن چت با مخاطب (حتی اگر فقط نامش را بگویید)
+    if(trg && typeof window.openRoom === 'function'){
+      sayNava('چشم، چت ' + trg.name + ' باز شد');
+      window.openRoom(trg.num, trg.name);
+      return;
+    }
+
+    sayNava('چشم، فرمان «' + raw + '» شنیده شد');
+  }
+
+  function resetMicUI(){
+    isListening = false;
+    const dock = document.getElementById('navaAiDock');
+    const orb = document.getElementById('dialCenterOrb');
+    const tit = document.getElementById('navaAiTitle');
+    if(dock) dock.classList.remove('listening');
+    if(orb) orb.classList.remove('listening');
+    if(tit) tit.textContent = 'نوا گوش می‌دهد...';
+  }
+
+  window.startNavaVoiceAI = function(e){
+    if(e && e.stopPropagation) e.stopPropagation();
+
+    // اگر در حال گوش دادن بود، با لمس مجدد متوقف و ریست شود
+    if(isListening && navaRec){
+      try{ navaRec.abort(); }catch(err){}
+      resetMicUI();
+      return;
+    }
+
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if(!SR){
+      const c = prompt('فرمان خود را بنویسید (مثلاً: به سالم زنگ بزن / نرخ دلار):');
+      if(c) handleCommand(c);
+      return;
+    }
+
+    // بستن قطعی نمونه قبلی قبل از شروع فرمان جدید
+    if(navaRec){
+      try{ navaRec.abort(); }catch(err){}
+      navaRec = null;
+    }
+
+    const rec = new SR();
+    navaRec = rec;
+    isListening = true;
+    rec.lang = 'fa-IR';
+    rec.continuous = false;
+    rec.interimResults = false;
+
+    const dock = document.getElementById('navaAiDock');
+    const orb = document.getElementById('dialCenterOrb');
+    const tit = document.getElementById('navaAiTitle');
+    if(dock) dock.classList.add('listening');
+    if(orb) orb.classList.add('listening');
+    if(tit) tit.textContent = '🎙️ مستقیم صحبت کنید...';
+
+    rec.onresult = function(ev){
+      const said = ev.results[0][0].transcript.trim();
+      const sub = document.getElementById('navaAiSub');
+      if(sub) sub.textContent = '«' + said + '»';
+      try{ rec.stop(); }catch(err){}
+      resetMicUI();
+      handleCommand(said);
+    };
+
+    rec.onerror = function(){ resetMicUI(); };
+    rec.onend = function(){ resetMicUI(); };
+
+    try{ rec.start(); }catch(err){ resetMicUI(); }
+  };
+
+  // جایگزینی تمیز رویداد کلیک (حذف تداخل اسکریپت‌های قبلی با cloneNode)
+  ['navaAiDock', 'dialCenterOrb'].forEach(id => {
+    const oldEl = document.getElementById(id);
+    if(oldEl){
+      const newEl = oldEl.cloneNode(true);
+      oldEl.parentNode.replaceChild(newEl, oldEl);
+      newEl.addEventListener('click', window.startNavaVoiceAI);
+    }
+  });
+})();
+</script>
 
 </body>
 </html>
