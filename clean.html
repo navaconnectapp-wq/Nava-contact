@@ -2991,6 +2991,19 @@ window.endCall = function(notify){
   }, 3000);
 })();
 </script>
+<script>
+// حذف همیشگی تمام جدول‌های سفید مرورگر (alert) در کل برنامه و جایگزینی با پنجره شیشه‌ای نوا
+window.alert = function(msg){
+  const m = document.getElementById('modalBox');
+  if(!m) return;
+  m.innerHTML = `<div class="card" style="width:100%;max-width:330px;text-align:center;border:1.5px solid var(--cy)">
+    <div style="font-size:28px;margin-bottom:8px">💠</div>
+    <div style="font-size:14px;line-height:1.6;margin-bottom:14px">${String(msg || '')}</div>
+    <button class="btn-cy" style="width:100%" onclick="document.getElementById('modalBox').style.display='none'">تأیید</button>
+  </div>`;
+  m.style.display = 'flex';
+};
+</script>
 
 </body>
 </html>
