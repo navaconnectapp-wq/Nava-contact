@@ -2710,6 +2710,177 @@ window.navaRing = function(inc){
   room.insertBefore(panel, inp.parentNode);
 })();
 </script>
+<script>
+// ۱. آیکون برداری (SVG) استاندارد تماس بی‌پاسخ (شبیه واتساپ و تلگرام)
+window.missedCallBadgeHtml = function(isVid){
+  const svg = '<svg width="16" height="16" viewBox="0 0 24 24" fill="#ef4444" style="vertical-align:middle;margin-left:6px"><path d="M19.59 7L12 14.59 6.41 9H11V7H3v8h2v-4.59l7 7 9-9z"/></svg>';
+  return `<span style="display:inline-flex;align-items:center;padding:4px 10px;border-radius:10px;background:rgba(239,68,68,0.14);border:1px solid rgba(239,68,68,0.4);color:#fca5a5;font-size:12px;font-weight:bold">${svg}${isVid ? 'تماس تصویری بی‌پاسخ' : 'تماس صوتی بی‌پاسخ'}</span>`;
+};
+
+// ۲. پنجره شیشه‌ای زیبا به جای جدول سفید مرورگر هنگام افزودن از دفترچه تلفن
+window.showGlassToast = function(msg){
+  const m = document.getElementById('modalBox');
+  if(!m) return;
+  m.innerHTML = `<div class="card" style="width:100%;max-width:330px;text-align:center;border:1.5px solid var(--cy)">
+    <div style="font-size:30px;margin-bottom:8px">✨</div>
+    <div style="font-size:14px;line-height:1.6;margin-bottom:14px">${msg}</div>
+    <button class="btn-cy" style="width:100%" onclick="document.getElementById('modalBox').style.display='none'">تأیید</button>
+  </div>`;
+  m.style.display = 'flex';
+};
+
+window.importPhoneContacts = async function(){
+  document.getElementById('modalBox').style.display = 'none';
+  if('contacts' in navigator && 'ContactsManager' in window){
+    try{
+      const picked = await navigator.contacts.select(['name', 'tel'], {multiple: true});
+      let added = 0;
+      picked.forEach(p => {
+        const nm = (p.name && p.name[0]) || 'مخاطب';
+        const tl = (p.tel && p.tel[0]) || '';
+        if(window.saveUniqueContact(nm, tl)) added++;
+      });
+      window.showGlassToast('<b>' + added + '</b> مخاطب بدون تکرار از دفترچه تلفن اضافه شد.');
+    }catch(e){}
+  } else {
+    window.showGlassToast('از گزینه «افزودن دستی مخاطب» استفاده کنید (شماره‌های تکراری خودکار ادغام می‌شوند).');
+  }
+};
+
+// ۳. دکمه استاندارد افزودن نفر دیگر در حین مکالمه تصویری
+(function(){
+  const btnRow = document.querySelector('#callUI div[style*="bottom:34px"]');
+  if(btnRow && !document.getElementById('vidInviteBtn')){
+    const b = document.createElement('button');
+    b.id = 'vidInviteBtn';
+    b.className = 'btn-g';
+    b.style.cssText = 'border-radius:50%;width:52px;height:52px;display:flex;align-items:center;justify-content:center;border-color:var(--cy);color:var(--cy)';
+    b.innerHTML = '<svg width="21" height="21" viewBox="0 0 24 24" fill="currentColor"><path d="M15 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm-9-2V7H4v3H1v2h3v3h2v-3h3v-2H6zm9 4c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>';
+    b.onclick = () => { if(typeof window.inviteThirdPersonToCall === 'function') window.inviteThirdPersonToCall(); };
+    btnRow.insertBefore(b, btnRow.firstChild);
+  }
+})();
+
+// ۴. ثبت استاندارد «تماس بی‌پاسخ» با آیکون SVG قرمز در چت و آوردن مخاطب به صدر لیست
+window.recordMissedCallStandard = async function(peerNum, isVid){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  const me = window.normId(localStorage.getItem('nava_id') || '');
+  const myName = localStorage.getItem('nava_name') || 'کاربر نوا';
+  const trg = window.normId(peerNum || '');
+  if(!me || !trg) return;
+  const rk = [me, trg].sort().join('_');
+  const htmlTag = window.missedCallBadgeHtml(isVid);
+  await fetch(DB + '/chats/' + rk + '.json', {method:'POST', body:JSON.stringify({from:me, fromName:myName, to:trg, txt:htmlTag, t:Date.now(), seen:false})}).catch(()=>{});
+  if(typeof window.bumpContactToTop === 'function') window.bumpContactToTop(trg);
+};
+
+const _origEndCall = window.endCall;
+window.endCall = function(notify){
+  const st = window.navaCallState || {};
+  if(notify && st.peer && (!st.pc || !st.pc.currentRemoteDescription)){
+    const isV = document.getElementById('locV')?.style.display !== 'none';
+    window.recordMissedCallStandard(st.peer, isV);
+  }
+  if(typeof _origEndCall === 'function') _origEndCall.apply(this, arguments);
+};
+</script>
+<script>
+(function(){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  const norm = window.normId || (r => String(r||'').trim().toLowerCase().replace(/^0/,''));
+  const me = norm(localStorage.getItem('nava_id') || '');
+  let unreadMap = {};
+
+  // ۱. آوردن فوری مخاطب یا شماره جدید به صدر لیست چت‌ها (هنگام ارسال پیام، دریافت پیام یا تماس)
+  window.bumpContactToTop = function(rawNum, senderName, previewTxt){
+    const num = norm(rawNum);
+    if(!num || num === me) return;
+    let list = []; try{ list = JSON.parse(localStorage.getItem('n_cnts') || '[]'); }catch(e){}
+    const idx = list.findIndex(x => norm(x.num) === num);
+    let item = idx > -1 ? list.splice(idx, 1)[0] : { name: senderName || num, num };
+    if(senderName && item.name === num) item.name = senderName;
+    if(previewTxt) item.lastTxt = previewTxt.replace(/<[^>]*>/g, '').slice(0, 35);
+    item.lastT = Date.now();
+    list.unshift(item);
+    localStorage.setItem('n_cnts', JSON.stringify(list));
+    if(typeof window.renderContacts === 'function') window.renderContacts();
+  };
+
+  // اتصال آوردن به صدر جدول هنگام ارسال پیام و برقراری تماس
+  const _origSend = window.sendMsg;
+  window.sendMsg = async function(extra){
+    if(window.curPeer) window.bumpContactToTop(window.curPeer, window.curPeerName, extra?.txt || 'رسانه / پیام');
+    if(typeof _origSend === 'function') return _origSend.apply(this, arguments);
+  };
+
+  const _origCall = window.startCall;
+  window.startCall = async function(isVid){
+    const trg = norm(document.getElementById('trgId')?.value || window.curPeer || '');
+    if(trg) window.bumpContactToTop(trg, '', isVid ? 'تماس تصویری' : 'تماس صوتی');
+    if(typeof _origCall === 'function') return _origCall.apply(this, arguments);
+  };
+
+  // ۲. نمایش نشانگر سبز «● پیام جدید» و پیش‌نمایش آخرین پیام در لیست چت‌ها
+  window.renderContacts = function(){
+    const q = (document.getElementById('searchInp')?.value || '').trim().toLowerCase();
+    const box = document.getElementById('chatList');
+    if(!box) return;
+    let list = []; try{ list = JSON.parse(localStorage.getItem('n_cnts') || '[]'); }catch(e){}
+    list = list.filter(c => !q || (c.name||'').toLowerCase().includes(q) || (c.num||'').includes(q));
+    box.innerHTML = list.length ? '' : '<div class="card" style="text-align:center;color:var(--mt)">مخاطبی ثبت نشده؛ روی دکمه <b>＋</b> بزنید.</div>';
+
+    list.forEach(c => {
+      const n = norm(c.num);
+      const isNew = !!unreadMap[n];
+      const d = document.createElement('div');
+      d.className = 'cnt-item';
+      if(isNew) d.style.borderColor = '#10b981';
+      const badge = isNew ? '<span style="background:#10b981;color:#03151e;font-size:10px;font-weight:bold;padding:2px 8px;border-radius:10px">پیام جدید</span>' : '<span style="color:var(--cy)">💬</span>';
+      d.innerHTML = `<div class="wa-av">${(c.name||'?')[0]}</div>
+        <div style="flex:1;overflow:hidden">
+          <b>${c.name}</b>
+          <div style="font-size:12px;color:${isNew?'#10b981':'var(--mt)'};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${c.lastTxt || c.num}</div>
+        </div>${badge}`;
+
+      let holdT = null, held = false;
+      const st = () => { held = false; holdT = setTimeout(() => { held = true; if(typeof window.openContactManageModal==='function') window.openContactManageModal(c); }, 850); };
+      const sp = () => clearTimeout(holdT);
+      d.addEventListener('touchstart', st, {passive:true}); d.addEventListener('touchend', sp); d.addEventListener('touchmove', sp);
+      d.onclick = () => {
+        if(held) return;
+        delete unreadMap[n];
+        window.renderContacts();
+        if(typeof window.openGlassChatRoom === 'function') window.openGlassChatRoom(c.num, c.name);
+      };
+      box.appendChild(d);
+    });
+  };
+
+  // ۳. پایشگر خودکار تمام پیام‌های دریافتی جدید در فایربیس هر ۳ ثانیه
+  setInterval(async () => {
+    if(!me) return;
+    try{
+      const all = await (await fetch(DB + '/chats.json?shallow=true')).json() || {};
+      const myRooms = Object.keys(all).filter(k => k.split('_').includes(me));
+      for(const rk of myRooms){
+        const last = await (await fetch(DB + '/chats/' + rk + '.json?orderBy="$key"&limitToLast=1')).json();
+        if(!last) continue;
+        const [msgKey, m] = Object.entries(last)[0];
+        const sender = norm(m.from);
+        if(sender && sender !== me && m.seen !== true){
+          const isOpen = (document.getElementById('chatRoom')?.style.display === 'flex' && norm(window.curPeer) === sender);
+          if(!isOpen && !unreadMap[sender]){
+            unreadMap[sender] = msgKey;
+            window.bumpContactToTop(sender, m.fromName || sender, m.txt || '📎 پیام جدید');
+          }
+        }
+      }
+    }catch(e){}
+  }, 3000);
+
+  window.renderContacts();
+})();
+</script>
 
 </body>
 </html>
