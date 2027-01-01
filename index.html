@@ -5599,6 +5599,157 @@ window.smartPhoneNorm = function(raw){
   }
 })();
 </script>
+<script>
+(function(){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  const norm = window.smartPhoneNorm || (r => String(r||'').trim().toLowerCase().replace(/^0/,''));
+  const me = norm(localStorage.getItem('nava_id') || '');
+  const myName = localStorage.getItem('nava_name') || 'کاربر نوا';
+
+  // تنظیمات مشترک شبکه (STUN + TURN) برای هر دو گوشی
+  function rtcCfg(){
+    return {
+      iceServers: [
+        {urls: 'stun:' + 'stun.l.google' + '.com:19302'},
+        {urls: 'turn:' + 'openrelay.metered' + '.ca:80', username: 'openrelayproject', credential: 'openrelayproject'},
+        {urls: 'turn:' + 'openrelay.metered' + '.ca:443', username: 'openrelayproject', credential: 'openrelayproject'}
+      ]
+    };
+  }
+
+  // ۱. تابع تماس‌گیرنده (گوشی اول) با سرور TURN
+  window.goCall = async function(isVideo){
+    const rawTrg = (document.getElementById('trgId')?.value || '').trim();
+    const trg = norm(rawTrg);
+    if(!trg) return alert('شماره مخاطب را وارد کنید');
+
+    const callUI = document.getElementById('callUI');
+    const stTxt = document.getElementById('callStTxt');
+    const locV = document.getElementById('locV');
+    const remV = document.getElementById('remV');
+
+    if(callUI) callUI.style.display = 'block';
+    if(stTxt) stTxt.textContent = 'در حال تماس...';
+    if(typeof window.startDialTone === 'function') window.startDialTone();
+
+    try{
+      const stream = await navigator.mediaDevices.getUserMedia({audio: true, video: !!isVideo});
+      window.lStream = stream;
+      if(locV){ locV.srcObject = stream; locV.muted = true; locV.play().catch(()=>{}); }
+
+      const pc = new RTCPeerConnection(rtcCfg());
+      window.pc = pc;
+      stream.getTracks().forEach(t => pc.addTrack(t, stream));
+
+      pc.ontrack = ev => {
+        if(remV && ev.streams[0]){
+          remV.srcObject = ev.streams[0];
+          remV.muted = false;
+          remV.play().catch(()=>{});
+        }
+        if(stTxt) stTxt.textContent = 'در حال مکالمه ⏱️';
+        if(typeof window.stopDialTone === 'function') window.stopDialTone();
+      };
+
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+
+      // صبر تا جمع شدن کامل آدرس‌های TURN قبل از ارسال به گوشی دوم
+      await new Promise(res => {
+        if(pc.iceGatheringState === 'complete') return res();
+        const chk = () => { if(pc.iceGatheringState === 'complete'){ pc.removeEventListener('icegatheringstatechange', chk); res(); } };
+        pc.addEventListener('icegatheringstatechange', chk);
+        setTimeout(res, 2000);
+      });
+
+      await fetch(DB + '/calls/' + trg + '.json', {method: 'DELETE'}).catch(()=>{});
+      await fetch(DB + '/calls/' + trg + '/offer.json', {
+        method: 'PUT',
+        body: JSON.stringify({
+          sdp: pc.localDescription.sdp,
+          type: pc.localDescription.type,
+          from: me,
+          fromName: myName,
+          vid: !!isVideo,
+          t: Date.now()
+        })
+      });
+
+      const poll = setInterval(async () => {
+        if(!window.pc || callUI?.style.display !== 'block'){ clearInterval(poll); return; }
+        try{
+          const r = await fetch(DB + '/calls/' + trg + '/answer.json');
+          const ans = await r.json();
+          if(ans && ans.sdp && !pc.currentRemoteDescription){
+            await pc.setRemoteDescription(new RTCSessionDescription({type: ans.type, sdp: ans.sdp}));
+            if(stTxt) stTxt.textContent = 'در حال مکالمه ⏱️';
+            if(typeof window.stopDialTone === 'function') window.stopDialTone();
+            clearInterval(poll);
+          }
+        }catch(e){}
+      }, 1000);
+    }catch(e){
+      alert('خطای دوربین/میکروفون: ' + e.message);
+      if(callUI) callUI.style.display = 'none';
+    }
+  };
+
+  // ۲. تابع پاسخ‌دهنده (گوشی دوم) با سرور TURN و صبر تا تکمیل ICE
+  window.ansCall = async function(){
+    const incUI = document.getElementById('incUI');
+    const callUI = document.getElementById('callUI');
+    const stTxt = document.getElementById('callStTxt');
+    const locV = document.getElementById('locV');
+    const remV = document.getElementById('remV');
+
+    if(typeof window.stopRing === 'function') window.stopRing();
+    if(incUI) incUI.style.display = 'none';
+    if(callUI) callUI.style.display = 'block';
+    if(stTxt) stTxt.textContent = 'در حال وصل شدن...';
+
+    const off = window.incData;
+    if(!off || !off.sdp) return;
+
+    try{
+      const stream = await navigator.mediaDevices.getUserMedia({audio: true, video: !!off.vid});
+      window.lStream = stream;
+      if(locV){ locV.srcObject = stream; locV.muted = true; locV.play().catch(()=>{}); }
+
+      const pc = new RTCPeerConnection(rtcCfg());
+      window.pc = pc;
+      stream.getTracks().forEach(t => pc.addTrack(t, stream));
+
+      pc.ontrack = ev => {
+        if(remV && ev.streams[0]){
+          remV.srcObject = ev.streams[0];
+          remV.muted = false;
+          remV.play().catch(()=>{});
+        }
+        if(stTxt) stTxt.textContent = 'در حال مکالمه ⏱️';
+      };
+
+      await pc.setRemoteDescription(new RTCSessionDescription({type: off.type, sdp: off.sdp}));
+      const ans = await pc.createAnswer();
+      await pc.setLocalDescription(ans);
+
+      await new Promise(res => {
+        if(pc.iceGatheringState === 'complete') return res();
+        const chk = () => { if(pc.iceGatheringState === 'complete'){ pc.removeEventListener('icegatheringstatechange', chk); res(); } };
+        pc.addEventListener('icegatheringstatechange', chk);
+        setTimeout(res, 2000);
+      });
+
+      await fetch(DB + '/calls/' + me + '/answer.json', {
+        method: 'PUT',
+        body: JSON.stringify({sdp: pc.localDescription.sdp, type: pc.localDescription.type, t: Date.now()})
+      });
+      if(stTxt) stTxt.textContent = 'در حال مکالمه ⏱️';
+    }catch(e){
+      alert('خطای دوربین/میکروفون گوشی دوم: ' + e.message);
+    }
+  };
+})();
+</script>
 
 </body>
 </html>
