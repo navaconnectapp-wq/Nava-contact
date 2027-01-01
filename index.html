@@ -7660,6 +7660,174 @@ window.smartPhoneNorm = function(raw){
   }
 })();
 </script>
+<script>
+(function(){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  const norm = window.smartPhoneNorm || (r => String(r||'').trim().toLowerCase().replace(/^0/,''));
+  const me = norm(localStorage.getItem('nava_id') || '');
+
+  // ۱. فعال‌سازی قطعی تمام ایموجی‌های داخل نوار ریپلای (❤️ 👍 😂 😍 🙏)
+  const rBar = document.getElementById('navaReactBar');
+  if(rBar){
+    Array.from(rBar.querySelectorAll('button')).forEach((btn, idx) => {
+      const txt = (btn.textContent || '').trim();
+      // دکمه‌های ایموجی غیر از دکمه سبز پاسخ
+      if(txt && !txt.includes('پاسخ') && !txt.includes('بزرگ') && txt.length <= 4){
+        btn.onclick = async function(e){
+          e.preventDefault();
+          e.stopPropagation();
+          rBar.style.display = 'none';
+          const sub = document.getElementById('crSub');
+          const peer = norm(sub?.dataset.peer || sub?.textContent || '');
+          if(!me || !peer) return;
+          const rk = peer.startsWith('grp_') ? peer : [me, peer].sort().join('_');
+          try{
+            const r = await fetch(DB + '/chats/' + rk + '.json?orderBy="$key"&limitToLast=5');
+            const data = await r.json();
+            if(data){
+              const lastKey = Object.keys(data).pop();
+              await fetch(DB + '/chats/' + rk + '/' + lastKey + '/reactions/' + me + '.json', {
+                method: 'PUT',
+                body: JSON.stringify(txt)
+              });
+              if(typeof window.loadChat === 'function') window.loadChat();
+            }
+          }catch(err){}
+        };
+      }
+    });
+  }
+
+  // ۲. پخش صدای فارسی واقعی و تمیز با تگ صوتی استاندارد (بدون لهجه شکسته انگلیسی)
+  function speakCleanFarsi(text){
+    const sub = document.getElementById('navaAiSub');
+    if(sub) sub.textContent = '💠 ' + text;
+    try{
+      // استفاده از موتور صوتی فارسی استاندارد
+      const aud = new Audio();
+      aud.crossOrigin = 'anonymous';
+      aud.src = 'https://' + 'translate.googleapis' + '.com/translate_tts?ie=UTF-8&client=gtx&tl=fa&q=' + encodeURIComponent(text);
+      aud.playbackRate = 0.92;
+      aud.play().catch(() => {
+        // اگر شبکه بلاک کرد، فقط در صورتی که گوشی صدای فارسی واقعی داشت بخواند (نه صدای انگلیسی)
+        if('speechSynthesis' in window){
+          const vs = window.speechSynthesis.getVoices() || [];
+          const faV = vs.find(x => /^(fa|prs)/i.test(x.lang));
+          if(faV){
+            window.speechSynthesis.cancel();
+            const u = new SpeechSynthesisUtterance(text);
+            u.voice = faV; u.lang = faV.lang; u.rate = 0.85;
+            window.speechSynthesis.speak(u);
+          }
+        }
+      });
+    }catch(e){}
+  }
+
+  // ۳. اتصال هوشمندتر دستیار صوتی برای شناخت تمام کلمات و باز کردن بخش‌ها
+  const dock = document.getElementById('navaAiDock');
+  if(dock){
+    dock.onclick = function(){
+      const tit = document.getElementById('navaAiTitle');
+      const sub = document.getElementById('navaAiSub');
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if(!SR){
+        const c = prompt('فرمان خود را بنویسید:');
+        if(c) processVoice(c);
+        return;
+      }
+      const rec = new SR();
+      rec.lang = 'fa-IR';
+      dock.classList.add('listening');
+      if(tit) tit.textContent = '🎙️ مستقیم صحبت کنید...';
+
+      function processVoice(raw){
+        const heard = String(raw || '').trim();
+        const low = heard.toLowerCase();
+        const compact = low.replace(/[\s‌]+/g, '');
+
+        // باز کردن چت‌ها، شماره‌گیر یا پروفایل
+        if(compact.includes('شماره') || compact.includes('کیبورد')){
+          document.querySelectorAll('.nav button')[1]?.click();
+          speakCleanFarsi('شماره‌گیر باز شد');
+          return;
+        }
+        if(compact.includes('پروفایل') || compact.includes('صرافی')){
+          document.querySelectorAll('.nav button')[2]?.click();
+          speakCleanFarsi('پروفایل و صرافی باز شد');
+          return;
+        }
+        if(compact.includes('لیستچت') || compact.includes('خانه') || compact === 'چت' || compact === 'چت‌ها'){
+          document.querySelectorAll('.nav button')[0]?.click();
+          speakCleanFarsi('صفحه چت‌ها باز شد');
+          return;
+        }
+
+        // کارت‌ساز تبریک (با هر شکل تلفظ)
+        if(compact.includes('تبریک') || compact.includes('کارت') || compact.includes('کارساز')){
+          document.querySelectorAll('.nav button')[2]?.click();
+          setTimeout(() => {
+            const btn = Array.from(document.querySelectorAll('button, [onclick], div')).find(el =>
+              el.children.length <= 2 && (el.textContent || '').includes('تبریک')
+            );
+            if(btn) btn.click();
+          }, 250);
+          speakCleanFarsi('کارت‌ساز تبریک باز شد');
+          return;
+        }
+
+        // نرخ لیر و دلار
+        if(compact.includes('لیر')){
+          document.querySelectorAll('.nav button')[2]?.click();
+          document.getElementById('foldSaraiAll')?.classList.add('open');
+          const r = (window.navaLiveRates && window.navaLiveRates.TRY) || '۱.۲۸';
+          speakCleanFarsi('هر لیر ترکیه ' + r + ' افغانی است');
+          return;
+        }
+        if(compact.includes('دلار') || compact.includes('دالر') || compact.includes('نرخ')){
+          document.querySelectorAll('.nav button')[2]?.click();
+          document.getElementById('foldSaraiAll')?.classList.add('open');
+          const r = (window.navaLiveRates && window.navaLiveRates.USD) || '۶۶.۶';
+          speakCleanFarsi('دلار آمریکا ' + r + ' افغانی است');
+          return;
+        }
+
+        // جستجو در مخاطبین
+        const cleanKey = low.replace(/(نوا|سلام|لطفاً|لطفا|چت|صفحه|بخش|ابزار|برنامه|را|رو|بکش|باز کن|بیاور|بیار)/g, ' ')
+                            .replace(/[\s‌]+/g, '');
+        if(cleanKey.length >= 2){
+          let cnts = [];
+          try{ cnts = JSON.parse(localStorage.getItem('n_cnts') || '[]'); }catch(e){}
+          const peer = cnts.find(c => {
+            const nm = String(c?.name || '').replace(/[\s‌]+/g, '').toLowerCase();
+            return nm && (nm.includes(cleanKey) || cleanKey.includes(nm));
+          });
+          if(peer && typeof window.openRoom === 'function'){
+            speakCleanFarsi('چت ' + peer.name + ' باز شد');
+            window.openRoom(peer.num, peer.name);
+            return;
+          }
+        }
+
+        // نمایش متن دقیق شنیده‌شده تا کاربر ببیند گوشی چه کلمه‌ای را تشخیص داده است
+        if(sub) sub.textContent = '🗣️ شنیدم: «' + heard + '»';
+        speakCleanFarsi('فرمان ' + heard + ' دریافت شد');
+      }
+
+      rec.onresult = ev => {
+        dock.classList.remove('listening');
+        if(tit) tit.textContent = 'نوا گوش می‌دهد...';
+        processVoice(ev.results[0][0].transcript);
+      };
+      rec.onerror = rec.onend = () => {
+        dock.classList.remove('listening');
+        if(tit) tit.textContent = 'نوا گوش می‌دهد...';
+      };
+      try{ rec.start(); }catch(err){}
+    };
+  }
+})();
+</script>
 
 </body>
 </html>
