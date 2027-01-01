@@ -2422,6 +2422,148 @@ body.in-prof-tab{padding-bottom:75px !important}
   }
 })();
 </script>
+<style>
+/* ۱. حذف کامل نوار کوچک پایین تا روی چت‌ها و پروفایل نیفتد */
+#navaAiDock{display:none !important}
+body{padding-bottom:72px !important}
+
+/* ۲. گوی سه‌بعدی بزرگ و یکدست در هر ۳ صفحه (چت، شماره‌گیر، پروفایل) */
+.nava-3d-hero{
+  width:154px;height:154px;margin:12px auto 14px;border-radius:50%;position:relative;
+  background:radial-gradient(circle at 35% 35%, rgba(94,234,212,0.58) 0%, rgba(0,168,132,0.22) 48%, rgba(4,18,24,0.88) 76%);
+  border:2px solid rgba(0,245,228,0.68);
+  box-shadow:0 0 42px rgba(0,229,212,0.48), inset 0 0 26px rgba(0,245,228,0.42);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  cursor:pointer;text-align:center;transition:0.25s;
+}
+.nava-3d-hero.listening{
+  box-shadow:0 0 60px #00f5e4, inset 0 0 35px #fef08a;border-color:#fef08a;transform:scale(1.05);
+}
+.nava-3d-hero::before,.nava-3d-hero::after{
+  content:'';position:absolute;inset:-12px;border-radius:50%;
+  border:1.5px dashed rgba(0,245,228,0.55);pointer-events:none;
+  animation:spin3dA 12s linear infinite;
+}
+.nava-3d-hero::after{
+  inset:-22px;border:1px solid rgba(56,189,248,0.35);
+  border-top-color:#00f5e4;border-bottom-color:#00f5e4;
+  animation:spin3dB 8s linear infinite;
+}
+@keyframes spin3dA{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+@keyframes spin3dB{from{transform:rotate(360deg)}to{transform:rotate(0deg)}}
+
+/* ۳. بنر تبلیغاتی سه‌بعدی برجسته (دقیقاً مطابق عکس ماکاپ) */
+#adBan{
+  margin:12px !important;padding:18px 16px !important;border-radius:24px !important;
+  background:linear-gradient(135deg, rgba(16,66,82,0.92) 0%, rgba(7,26,35,0.96) 55%, rgba(0,229,212,0.24) 100%) !important;
+  border:1.5px solid rgba(0,245,228,0.6) !important;
+  box-shadow:0 16px 34px rgba(0,0,0,0.65), inset 0 2px 22px rgba(0,245,228,0.28) !important;
+  display:flex !important;align-items:center !important;justify-content:space-between !important;gap:10px !important;
+}
+.ad-3d-cone{
+  width:64px;height:64px;min-width:64px;border-radius:20px;
+  background:radial-gradient(circle at 30% 30%, rgba(0,245,228,0.45), rgba(6,24,32,0.85));
+  border:1.5px solid rgba(0,245,228,0.5);box-shadow:0 8px 20px rgba(0,229,212,0.3);
+  display:flex;align-items:center;justify-content:center;font-size:34px;
+  transform:perspective(400px) rotateY(-12deg) rotateZ(-8deg);
+}
+
+/* ۴. مخفی کردن بخش صرافی و نرخ ارز پشت یک تب شیشه‌ای در صفحه پروفایل */
+#navaSaraiFoldBody{display:none}
+#navaSaraiFoldBody.open{display:block}
+#navaBigCenterOrb,#navaProf3dOrb{display:none !important}
+</style>
+<script>
+(function(){
+  // ۱. افزودن بلندگوی سه‌بعدی درخشان به بنر تبلیغات (دقیقاً مثل عکس)
+  const adBan = document.getElementById('adBan');
+  if(adBan && !adBan.querySelector('.ad-3d-cone')){
+    const cone = document.createElement('div');
+    cone.className = 'ad-3d-cone';
+    cone.textContent = '📣';
+    adBan.appendChild(cone);
+  }
+
+  // ۲. تابع ساخت گوی سه‌بعدی بزرگ و یکدست برای هر ۳ صفحه (فقط دستی و بدون خودکار)
+  function createHero3dOrb(subHint){
+    const orb = document.createElement('div');
+    orb.className = 'nava-3d-hero';
+    orb.innerHTML = '<div style="font-size:34px;margin-bottom:4px">🎙️</div><div class="h-tit" style="font-size:13px;font-weight:bold;color:#00f5e4">نوا گوش می‌دهد...</div><div class="h-sub" style="font-size:10px;color:#cbd5e1;padding:0 14px;margin-top:2px">' + subHint + '</div>';
+    orb.onclick = function(){
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      const tEl = orb.querySelector('.h-tit');
+      const sEl = orb.querySelector('.h-sub');
+      if(!SR){
+        const c = prompt('فرمان خود را برای نوا بنویسید:');
+        if(c) processNavaCommand(c);
+        return;
+      }
+      const rec = new SR();
+      rec.lang = 'fa-IR';
+      rec.continuous = false;
+      rec.interimResults = false;
+      orb.classList.add('listening');
+      tEl.textContent = 'در حال شنیدن...';
+      sEl.textContent = 'فرمان خود را بگویید';
+      rec.onresult = function(ev){
+        const said = ev.results[0][0].transcript.trim();
+        tEl.textContent = '«' + said + '»';
+        processNavaCommand(said);
+      };
+      rec.onerror = function(){
+        orb.classList.remove('listening');
+        tEl.textContent = 'نوا گوش می‌دهد...';
+        sEl.textContent = subHint;
+      };
+      rec.onend = function(){
+        orb.classList.remove('listening');
+        setTimeout(function(){ tEl.textContent = 'نوا گوش می‌دهد...'; sEl.textContent = subHint; }, 3200);
+      };
+      try{ rec.start(); }catch(e){}
+    };
+    return orb;
+  }
+
+  // ۳. قرار دادن گوی سه‌بعدی بزرگ در صفحه چت‌ها، شماره‌گیر و پروفایل
+  const chatBox = document.querySelector('#t-chats > .box');
+  if(chatBox && !chatBox.querySelector('.nava-3d-hero')){
+    chatBox.insertBefore(createHero3dOrb('برای فرمان صوتی لمس کنید'), chatBox.firstChild);
+  }
+  const callBox = document.querySelector('#t-call > .box:last-child');
+  const dialEl = document.querySelector('#t-call .dial');
+  if(callBox && dialEl && !callBox.querySelector('.nava-3d-hero')){
+    callBox.insertBefore(createHero3dOrb('نام مخاطب یا شماره را بگویید'), dialEl);
+  }
+  const profTab = document.getElementById('t-prof');
+  const saraiCard = document.getElementById('saraiCardBox');
+  if(profTab && saraiCard && !profTab.querySelector('.nava-3d-hero')){
+    profTab.insertBefore(createHero3dOrb('نرخ ارز یا فرمان خود را بگویید'), saraiCard);
+  }
+
+  // ۴. جمع کردن بخش صرافی و نرخ ارزها داخل یک تب شیشه‌ای تا صفحه پروفایل کاملاً تمیز بماند
+  if(profTab && saraiCard && !document.getElementById('navaSaraiFoldBtn')){
+    const foldBtn = document.createElement('button');
+    foldBtn.id = 'navaSaraiFoldBtn';
+    foldBtn.type = 'button';
+    foldBtn.className = 'btn-g';
+    foldBtn.style.cssText = 'width:calc(100% - 24px);margin:10px 12px;padding:13px;border-radius:18px;border:1.5px solid rgba(0,229,212,0.45);color:#00f5e4;font-size:13px';
+    foldBtn.textContent = '🏦 باز کردن بخش صرافی و نرخ سرای شهزاده ▼';
+
+    const wrap = document.createElement('div');
+    wrap.id = 'navaSaraiFoldBody';
+    const globalRatesBox = saraiCard.nextElementSibling;
+    profTab.insertBefore(foldBtn, saraiCard);
+    profTab.insertBefore(wrap, saraiCard);
+    wrap.appendChild(saraiCard);
+    if(globalRatesBox && globalRatesBox.classList.contains('box')) wrap.appendChild(globalRatesBox);
+
+    foldBtn.onclick = function(){
+      const op = wrap.classList.toggle('open');
+      foldBtn.textContent = op ? '🏦 بستن بخش صرافی و نرخ ارزها ▲' : '🏦 باز کردن بخش صرافی و نرخ سرای شهزاده ▼';
+    };
+  }
+})();
+</script>
 
 </body>
 </html>
