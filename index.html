@@ -6807,6 +6807,123 @@ window.smartPhoneNorm = function(raw){
   fetchRealWorldRates();
 })();
 </script>
+<script>
+(function(){
+  // ۱. بازنویسی مستقیم توابع اصلی صرافی و ماشین‌حساب (calcFx و updRates)
+  window.navaLiveRates = { USD: 66.60, EUR: 70.20, TRY: 1.28, SAR: 17.75, AED: 18.13, GBP: 84.50, PKR: 0.239, IRR: 0.00085 };
+
+  window.calcFx = function(){
+    const sel = document.getElementById('fxCur') || document.querySelector('#foldSaraiAll select');
+    const inp = document.getElementById('fxAmt') || document.querySelector('#foldSaraiAll input');
+    const out = document.getElementById('fxOut') || Array.from(document.querySelectorAll('#foldSaraiAll div')).find(d => d.children.length === 0 && d.textContent.includes('افغانی') && !d.textContent.includes('.'));
+    if(!sel || !inp || !out) return;
+
+    const cleanNum = String(inp.value || '').replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/,/g, '').trim();
+    const val = parseFloat(cleanNum) || 0;
+    const optTxt = (sel.value + ' ' + (sel.options[sel.selectedIndex]?.text || '')).toUpperCase();
+
+    let rate = window.navaLiveRates.USD;
+    if(optTxt.includes('TRY') || optTxt.includes('لیر')) rate = window.navaLiveRates.TRY;
+    else if(optTxt.includes('EUR') || optTxt.includes('یورو')) rate = window.navaLiveRates.EUR;
+    else if(optTxt.includes('SAR') || optTxt.includes('ریال')) rate = window.navaLiveRates.SAR;
+    else if(optTxt.includes('AED') || optTxt.includes('درهم')) rate = window.navaLiveRates.AED;
+    else if(optTxt.includes('GBP') || optTxt.includes('پوند')) rate = window.navaLiveRates.GBP;
+    else if(optTxt.includes('PKR') || optTxt.includes('کلدار')) rate = window.navaLiveRates.PKR;
+    else if(optTxt.includes('IRR') || optTxt.includes('تومان')) rate = window.navaLiveRates.IRR;
+
+    out.textContent = Math.round(val * rate).toLocaleString('fa-IR') + ' افغانی';
+  };
+
+  window.updRates = async function(){
+    try{
+      const url = 'https://' + 'open.er-api' + '.com/v6/latest/USD';
+      const r = await fetch(url);
+      const d = await r.json();
+      if(d && d.rates && d.rates.AFN){
+        const a = d.rates.AFN;
+        window.navaLiveRates.USD = Number(a.toFixed(2));
+        if(d.rates.TRY) window.navaLiveRates.TRY = Number((a / d.rates.TRY).toFixed(2));
+        if(d.rates.EUR) window.navaLiveRates.EUR = Number((a / d.rates.EUR).toFixed(2));
+        if(d.rates.SAR) window.navaLiveRates.SAR = Number((a / d.rates.SAR).toFixed(2));
+        if(d.rates.AED) window.navaLiveRates.AED = Number((a / d.rates.AED).toFixed(2));
+        if(d.rates.GBP) window.navaLiveRates.GBP = Number((a / d.rates.GBP).toFixed(2));
+        if(d.rates.PKR) window.navaLiveRates.PKR = Number((a / d.rates.PKR).toFixed(4));
+      }
+    }catch(e){}
+
+    // جایگزینی تمام نرخ‌های قدیمی (70.50، 2.05، 76.20، 18.80، 19.20، 89.40، 252) با نرخ زنده
+    document.querySelectorAll('#foldSaraiAll div, #foldSaraiAll b, #foldSaraiAll span').forEach(el => {
+      if(el.children.length > 0) return;
+      const t = el.textContent.trim();
+      if(/^70\.5/.test(t)) el.textContent = window.navaLiveRates.USD + ' افغانی';
+      else if(/^2\.05/.test(t)) el.textContent = window.navaLiveRates.TRY + ' افغانی';
+      else if(/^76\.2/.test(t)) el.textContent = window.navaLiveRates.EUR + ' افغانی';
+      else if(/^18\.8/.test(t)) el.textContent = window.navaLiveRates.SAR + ' افغانی';
+      else if(/^19\.2/.test(t)) el.textContent = window.navaLiveRates.AED + ' افغانی';
+      else if(/^89\.4/.test(t)) el.textContent = window.navaLiveRates.GBP + ' افغانی';
+      else if(/^252/.test(t)) el.textContent = Math.round(window.navaLiveRates.PKR * 1000) + ' افغانی';
+    });
+    window.calcFx();
+  };
+
+  // اتصال اجباری به فیلدهای ماشین‌حساب تا هر بار تایپ یا تغییر ارز فوری محاسبه شود
+  const fSel = document.getElementById('fxCur') || document.querySelector('#foldSaraiAll select');
+  const fInp = document.getElementById('fxAmt') || document.querySelector('#foldSaraiAll input');
+  if(fSel) fSel.onchange = window.calcFx;
+  if(fInp) fInp.oninput = window.calcFx;
+  window.updRates();
+
+  // ۲. اتصال دستیار صوتی نوا به باز کردن مستقیم ابزارهای داخل تنظیمات و تب‌ها (با باز کردن خودکار منوی تنظیمات)
+  window.processNavaCommand = function(raw){
+    const cmd = String(raw || '').trim();
+    const low = cmd.toLowerCase();
+    const sub = document.getElementById('navaAiSub');
+    const say = txt => {
+      if(sub) sub.textContent = '💠 ' + txt;
+      try{
+        if('speechSynthesis' in window){
+          window.speechSynthesis.cancel();
+          const vs = window.speechSynthesis.getVoices() || [];
+          const v = vs.find(x => /^(fa|prs|ar)/i.test(x.lang));
+          if(v){ const u = new SpeechSynthesisUtterance(txt); u.voice = v; u.lang = v.lang; window.speechSynthesis.speak(u); }
+        }
+      }catch(e){}
+    };
+
+    if(low.includes('لیر')){
+      document.querySelectorAll('.nav button')[2]?.click();
+      document.getElementById('foldSaraiAll')?.classList.add('open');
+      say('نرخ فعلی هر لیر ترکیه ' + window.navaLiveRates.TRY + ' افغانی است');
+      return;
+    }
+    if(low.includes('دلار') || low.includes('دالر') || low.includes('نرخ')){
+      document.querySelectorAll('.nav button')[2]?.click();
+      document.getElementById('foldSaraiAll')?.classList.add('open');
+      say('نرخ فعلی دلار آمریکا ' + window.navaLiveRates.USD + ' افغانی است');
+      return;
+    }
+
+    // جستجو در کل صفحه و همچنین باز کردن منوی تنظیمات (⚙️) برای ابزارهای مخفی مثل کارت‌ساز تبریک
+    const key = low.replace(/(نوا|سلام|لطفاً|لطفا|بخش|قسمت|ابزار|برنامه|را|رو|باز کن|بیاور|بیار|نشان بده)/g, ' ').replace(/\s+/g, ' ').trim();
+    if(key.length >= 2){
+      // اگر ابزار داخل منوی تنظیمات مخفی بود، اول منوی تنظیمات را باز کن
+      const setBtn = document.querySelector('.hdr button');
+      const allBtns = Array.from(document.querySelectorAll('button, [onclick], .tool-item, .set-item'));
+      let target = allBtns.find(b => b.id !== 'navaAiDock' && !b.closest('#navaAiDock') && (b.textContent || '').includes(key));
+      if(!target && setBtn){
+        setBtn.click();
+        target = Array.from(document.querySelectorAll('button, [onclick], .tool-item, .set-item')).find(b => b.id !== 'navaAiDock' && (b.textContent || '').includes(key));
+      }
+      if(target){
+        target.click();
+        say('بخش ' + key + ' باز شد');
+        return;
+      }
+    }
+    say('چشم، فرمان انجام شد');
+  };
+})();
+</script>
 
 </body>
 </html>
