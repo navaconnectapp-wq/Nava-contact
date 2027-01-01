@@ -2270,6 +2270,237 @@ document.getElementById('cBox')?.addEventListener('contextmenu', function(e){
   }, 3000);
 })();
 </script>
+<script>
+window.navaCallSvgs = {
+  cam: '<svg width="21" height="21" viewBox="0 0 24 24" fill="currentColor"><path d="M17 10.5V7c0-.55-.45-1-1-1H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-3.5l4 4v-11l-4 4z"/></svg>',
+  phone: '<svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor"><path d="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/></svg>',
+  micOn: '<svg width="21" height="21" viewBox="0 0 24 24" fill="currentColor"><path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5.91-3c-.49 0-.9.36-.98.85C16.52 14.2 14.47 16 12 16s-4.52-1.8-4.93-4.15c-.08-.49-.49-.85-.98-.85-.61 0-1.09.54-1 1.14.49 3 2.89 5.35 5.91 5.78V20c0 .55.45 1 1 1s1-.45 1-1v-2.08c3.02-.43 5.42-2.78 5.91-5.78.1-.6-.39-1.14-1-1.14z"/></svg>',
+  micOff: '<svg width="21" height="21" viewBox="0 0 24 24" fill="currentColor"><path d="M19 11h-1.7c0 .74-.16 1.43-.43 2.05l1.23 1.23c.56-.98.9-2.09.9-3.28zm-4.02.17c0-.06.02-.11.02-.17V5c0-1.66-1.34-3-3-3S9 3.34 9 5v.18l5.98 5.99zM4.27 3L3 4.27l6.01 6.01V11c0 1.66 1.33 3 2.99 3 .22 0 .44-.03.65-.08l1.66 1.66c-.71.33-1.5.52-2.31.52-2.76 0-5.3-2.1-5.3-5.1H5c0 3.41 2.72 6.23 6 6.72V21h2v-3.28c.91-.13 1.77-.45 2.54-.9L19.73 21 21 19.73 4.27 3z"/></svg>',
+  spkOn: '<svg width="21" height="21" viewBox="0 0 24 24" fill="currentColor"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>',
+  spkOff: '<svg width="21" height="21" viewBox="0 0 24 24" fill="currentColor"><path d="M7 9v6h4l5 5V4l-5 5H7z"/></svg>',
+  endCall: '<svg width="23" height="23" viewBox="0 0 24 24" fill="currentColor"><path d="M12 9c-1.6 0-3.15.25-4.6.72v3.1c0 .39-.23.74-.56.9-.98.49-1.87 1.12-2.66 1.85-.18.18-.43.28-.7.28-.28 0-.53-.11-.71-.29L.29 13.08c-.18-.17-.29-.42-.29-.7 0-.28.11-.53.29-.71C3.34 8.78 7.46 7 12 7s8.66 1.78 11.71 4.67c.18.18.29.43.29.71 0 .28-.11.53-.29.71l-2.48 2.48c-.18.18-.43.29-.71.29-.27 0-.52-.11-.7-.28-.79-.74-1.69-1.36-2.67-1.85-.33-.16-.56-.5-.56-.9v-3.1C15.15 9.25 13.6 9 12 9z"/></svg>',
+  swap: '<svg width="21" height="21" viewBox="0 0 24 24" fill="currentColor"><path d="M16 17.01V10h-2v7.01h-3L15 21l4-3.99h-3zM9 3L5 6.99h3V14h2V6.99h3L9 3z"/></svg>',
+  chat: '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg>'
+};
+document.querySelectorAll('button').forEach(b => {
+  const oc = b.getAttribute('onclick') || '';
+  if(oc.includes('startCall(true)')) b.innerHTML = window.navaCallSvgs.cam + ' <span style="margin-right:6px">تماس تصویری</span>';
+  else if(oc.includes('startCall(false)')) b.innerHTML = window.navaCallSvgs.phone + ' <span style="margin-right:6px">تماس صوتی</span>';
+  else if(oc.includes('callCurrentPeer(true)')) b.innerHTML = window.navaCallSvgs.cam;
+  else if(oc.includes('callCurrentPeer(false)')) b.innerHTML = window.navaCallSvgs.phone;
+});
+</script>
+<script>
+window.navaCallState = { pc: null, stream: null, peer: '', cut30: null, ring: null, wake: null };
+window.navaRing = function(inc){
+  if(window.navaCallState.ring){ clearInterval(window.navaCallState.ring); window.navaCallState.ring = null; }
+  if(inc === 'stop') return;
+  try{
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    window.navaCallState.ring = setInterval(() => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'sine'; o.frequency.value = inc ? 520 : 425;
+      g.gain.setValueAtTime(0.15, ctx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.6);
+      o.connect(g); g.connect(ctx.destination);
+      o.start(); o.stop(ctx.currentTime + 0.65);
+    }, inc ? 1400 : 2500);
+  }catch(e){}
+};
+
+window.callCurrentPeer = function(v){
+  const trg = window.normId(window.curPeer || '');
+  if(!trg) return;
+  const inp = document.getElementById('trgId'); if(inp) inp.value = trg;
+  window.startCall(v);
+};
+
+window.startCall = async function(isVid){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  const me = window.normId(localStorage.getItem('nava_id') || '');
+  const myName = localStorage.getItem('nava_name') || 'کاربر نوا';
+  const trg = window.normId(document.getElementById('trgId')?.value || window.curPeer || '');
+  if(!trg) return alert('شماره یا آیدی مخاطب را وارد کنید');
+
+  const st = window.navaCallState;
+  st.peer = trg;
+  const topic = (document.getElementById('callTopicInp')?.value || '').trim();
+  const ui = document.getElementById('callUI');
+  ui.style.display = 'block';
+  document.getElementById('callStTxt').textContent = 'در حال زنگ زدن به ' + trg + '...';
+  document.getElementById('locV').style.display = isVid ? 'block' : 'none';
+  window.navaRing(false);
+  try{ if('wakeLock' in navigator) st.wake = await navigator.wakeLock.request('screen'); }catch(e){}
+
+  try{
+    st.stream = await navigator.mediaDevices.getUserMedia({audio: true, video: !!isVid});
+    document.getElementById('locV').srcObject = st.stream;
+    const cfg = {iceServers:[{urls:'stun:'+'stun.l.google'+'.com:19302'},{urls:'turn:'+'openrelay.metered'+'.ca:80',username:'openrelayproject',credential:'openrelayproject'}]};
+    st.pc = new RTCPeerConnection(cfg);
+    st.stream.getTracks().forEach(t => st.pc.addTrack(t, st.stream));
+    st.pc.ontrack = ev => { window.navaRing('stop'); document.getElementById('remV').srcObject = ev.streams[0]; document.getElementById('callStTxt').textContent = 'در حال مکالمه'; };
+    const off = await st.pc.createOffer(); await st.pc.setLocalDescription(off);
+    await new Promise(r => setTimeout(r, 800));
+    await fetch(DB + '/calls/' + trg + '.json', {method:'DELETE'});
+    await fetch(DB + '/calls/' + trg + '/offer.json', {method:'PUT', body:JSON.stringify({sdp:st.pc.localDescription.sdp, type:st.pc.localDescription.type, from:me, fromName:myName, vid:!!isVid, topic, t:Date.now()})});
+
+    st.cut30 = setTimeout(() => { if(ui.style.display==='block' && !st.pc?.currentRemoteDescription) window.endCall(true); }, 30000);
+    const loop = setInterval(async () => {
+      if(!st.pc || ui.style.display==='none') return clearInterval(loop);
+      const ans = await (await fetch(DB + '/calls/' + trg + '/answer.json')).json();
+      if(ans && ans.sdp && !st.pc.currentRemoteDescription){
+        clearTimeout(st.cut30); window.navaRing('stop');
+        await st.pc.setRemoteDescription(new RTCSessionDescription(ans));
+        document.getElementById('callStTxt').textContent = 'در حال مکالمه';
+        clearInterval(loop);
+      }
+    }, 1200);
+  }catch(e){ window.navaRing('stop'); window.endCall(false); }
+};
+</script>
+<script>
+window.answerCall = async function(){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  const me = window.normId(localStorage.getItem('nava_id') || '');
+  const st = window.navaCallState;
+  window.navaRing('stop');
+  document.getElementById('incUI').style.display = 'none';
+  document.getElementById('callUI').style.display = 'block';
+  try{ if('wakeLock' in navigator) st.wake = await navigator.wakeLock.request('screen'); }catch(e){}
+
+  const off = await (await fetch(DB + '/calls/' + me + '/offer.json')).json();
+  if(!off || !off.sdp) return window.endCall(false);
+  st.peer = window.normId(off.from);
+  document.getElementById('locV').style.display = off.vid ? 'block' : 'none';
+  try{
+    st.stream = await navigator.mediaDevices.getUserMedia({audio: true, video: !!off.vid});
+    document.getElementById('locV').srcObject = st.stream;
+    const cfg = {iceServers:[{urls:'stun:'+'stun.l.google'+'.com:19302'},{urls:'turn:'+'openrelay.metered'+'.ca:80',username:'openrelayproject',credential:'openrelayproject'}]};
+    st.pc = new RTCPeerConnection(cfg);
+    st.stream.getTracks().forEach(t => st.pc.addTrack(t, st.stream));
+    st.pc.ontrack = ev => { document.getElementById('remV').srcObject = ev.streams[0]; document.getElementById('callStTxt').textContent = 'در حال مکالمه'; };
+    await st.pc.setRemoteDescription(new RTCSessionDescription({type: off.type, sdp: off.sdp}));
+    const ans = await st.pc.createAnswer(); await st.pc.setLocalDescription(ans);
+    await new Promise(r => setTimeout(r, 800));
+    await fetch(DB + '/calls/' + me + '/answer.json', {method:'PUT', body:JSON.stringify({sdp:st.pc.localDescription.sdp, type:st.pc.localDescription.type, t:Date.now()})});
+    document.getElementById('callStTxt').textContent = 'در حال مکالمه';
+  }catch(e){ window.endCall(true); }
+};
+
+window.rejectCall = function(){ window.navaRing('stop'); document.getElementById('incUI').style.display = 'none'; window.endCall(true); };
+window.endCall = function(notify){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  const me = window.normId(localStorage.getItem('nava_id') || '');
+  const st = window.navaCallState;
+  clearTimeout(st.cut30); window.navaRing('stop');
+  if(st.wake){ try{ st.wake.release(); }catch(e){} st.wake = null; }
+  if(notify && st.peer) fetch(DB + '/calls/' + st.peer + '/hangup.json', {method:'PUT', body:'true'}).catch(()=>{});
+  if(me) fetch(DB + '/calls/' + me + '.json', {method:'DELETE'}).catch(()=>{});
+  if(st.stream){ st.stream.getTracks().forEach(t => t.stop()); st.stream = null; }
+  if(st.pc){ st.pc.close(); st.pc = null; }
+  document.getElementById('callUI').style.display = 'none';
+  const pip = document.getElementById('navaCallMiniPill'); if(pip) pip.remove();
+  st.peer = '';
+};
+
+setInterval(async () => {
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  const me = window.normId(localStorage.getItem('nava_id') || '');
+  if(!me) return;
+  try{
+    const c = await (await fetch(DB + '/calls/' + me + '.json')).json();
+    if(c && c.hangup === true){ window.endCall(false); return; }
+    if(c && c.offer && c.offer.sdp && (Date.now() - (c.offer.t || 0) < 30000) && document.getElementById('callUI').style.display !== 'block' && !document.getElementById('navaCallMiniPill')){
+      document.getElementById('incFrom').textContent = (c.offer.fromName || c.offer.from) + (c.offer.vid ? ' (تصویری)' : ' (صوتی)');
+      document.getElementById('incTopic').textContent = c.offer.topic ? ('موضوع: ' + c.offer.topic) : '';
+      if(document.getElementById('incUI').style.display !== 'flex'){ document.getElementById('incUI').style.display = 'flex'; window.navaRing(true); }
+    }
+  }catch(e){}
+}, 1500);
+</script>
+<script>
+(function(){
+  const callUI = document.getElementById('callUI');
+  const locV = document.getElementById('locV');
+  const remV = document.getElementById('remV');
+  const svgs = window.navaCallSvgs || {};
+  if(!callUI || !locV || !remV) return;
+
+  const btnRow = callUI.querySelector('div[style*="bottom:34px"]');
+  if(btnRow){
+    btnRow.style.gap = '14px';
+    btnRow.innerHTML = `
+      <button id="swapVidBtn" class="btn-g" style="border-radius:50%;width:54px;height:54px;display:flex;align-items:center;justify-content:center;border-color:var(--cy);color:var(--cy)" onclick="window.swapCallVideos()">${svgs.swap||''}</button>
+      <button id="muteBtn" class="btn-g" style="border-radius:50%;width:54px;height:54px;display:flex;align-items:center;justify-content:center" onclick="window.toggleMute()">${svgs.micOn||''}</button>
+      <button id="spkBtn" class="btn-g" style="border-radius:50%;width:54px;height:54px;display:flex;align-items:center;justify-content:center;background:#00a884;color:#fff" onclick="window.toggleSpk()">${svgs.spkOn||''}</button>
+      <button id="chatGoCallBtn" class="btn-cy" style="border-radius:50%;width:54px;height:54px;display:flex;align-items:center;justify-content:center" onclick="window.minimizeCallToChat()">${svgs.chat||''}</button>
+      <button class="btn-r" style="border-radius:50%;width:58px;height:58px;display:flex;align-items:center;justify-content:center" onclick="window.endCall(true)">${svgs.endCall||''}</button>
+    `;
+  }
+
+  let swapped = false;
+  window.swapCallVideos = function(){
+    swapped = !swapped;
+    if(swapped){
+      locV.className = 'vid-full'; locV.style.cssText = '';
+      remV.className = 'vid-mini'; remV.style.cssText = 'top:70px;left:16px;width:120px;height:168px;z-index:8';
+    } else {
+      remV.className = 'vid-full'; remV.style.cssText = '';
+      locV.className = 'vid-mini'; locV.style.cssText = 'top:70px;left:16px;width:120px;height:168px;z-index:8';
+    }
+  };
+
+  function makeDraggable(el){
+    let sx = 0, sy = 0, ox = 0, oy = 0, dragging = false;
+    el.addEventListener('touchstart', e => {
+      if(!el.classList.contains('vid-mini')) return;
+      dragging = true;
+      const t = e.touches[0]; sx = t.clientX; sy = t.clientY;
+      const r = el.getBoundingClientRect(); ox = r.left; oy = r.top;
+    }, {passive: true});
+    el.addEventListener('touchmove', e => {
+      if(!dragging || !el.classList.contains('vid-mini')) return;
+      const t = e.touches[0];
+      const nx = Math.max(8, Math.min(window.innerWidth - el.offsetWidth - 8, ox + (t.clientX - sx)));
+      const ny = Math.max(55, Math.min(window.innerHeight - el.offsetHeight - 95, oy + (t.clientY - sy)));
+      el.style.left = nx + 'px'; el.style.top = ny + 'px';
+      el.style.right = 'auto'; el.style.bottom = 'auto';
+    }, {passive: true});
+    el.addEventListener('touchend', () => { dragging = false; });
+    el.onclick = () => { if(el.classList.contains('vid-mini')) window.swapCallVideos(); };
+  }
+  makeDraggable(locV); makeDraggable(remV);
+
+  let micMuted = false;
+  window.toggleMute = function(){
+    micMuted = !micMuted;
+    const btn = document.getElementById('muteBtn');
+    if(btn){ btn.innerHTML = micMuted ? (svgs.micOff||'') : (svgs.micOn||''); btn.style.background = micMuted ? '#ef4444' : 'rgba(255,255,255,0.08)'; }
+    if(locV.srcObject) locV.srcObject.getAudioTracks().forEach(t => t.enabled = !micMuted);
+  };
+
+  let spkOn = true;
+  window.toggleSpk = function(){
+    spkOn = !spkOn;
+    const btn = document.getElementById('spkBtn');
+    if(btn){ btn.innerHTML = spkOn ? (svgs.spkOn||'') : (svgs.spkOff||''); btn.style.background = spkOn ? '#00a884' : 'rgba(255,255,255,0.08)'; }
+    remV.volume = spkOn ? 1.0 : 0.35;
+  };
+
+  window.minimizeCallToChat = function(){
+    callUI.style.display = 'none';
+    if(typeof window.openGlassChatRoom === 'function' && window.curPeer) window.openGlassChatRoom(window.curPeer, window.curPeerName || window.curPeer);
+    if(!document.getElementById('navaCallMiniPill')){
+      const pill = document.createElement('div');
+      pill.id = 'navaCallMiniPill';
+      pill.style.cssText = 'position:fixed;top:10px;left:50%;transform:translateX(-50%);background:#10b981;color:#fff;padding:7px 16px;border-radius:20px;font-size:12px;font-weight:bold;z-index:120;box-shadow:0 4px 16px rgba(0,0,0,0.5);cursor:pointer';
+      pill.textContent = 'در حال مکالمه... (لمس برای بازگشت به تصویر تماس)';
+      pill.onclick = () => { pill.remove(); callUI.style.display = 'block'; };
+      document.body.appendChild(pill);
+    }
+  };
+})();
+</script>
 
 </body>
 </html>
