@@ -4293,6 +4293,135 @@ window.endC = function(){
   }, 2000);
 })();
 </script>
+<script>
+(function(){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  const myId = String(localStorage.getItem('nava_id') || '').trim().toLowerCase().replace(/^0/, '');
+
+  function cleanId(r){
+    let s = String(r||'').trim().toLowerCase();
+    if(!s) return '';
+    if(s.startsWith('grp_') || s==='nava_bot') return s;
+    if(/[a-z]/.test(s)) return s.replace(/[^a-z0-9_]/g,'');
+    let d = s.replace(/\D/g,'');
+    if(d.startsWith('00')) d = d.slice(2);
+    if((d.startsWith('90')||d.startsWith('98')) && d.length===12) return d.slice(2);
+    if(d.startsWith('93') && d.length===11) return d.slice(2);
+    if(d.startsWith('0') && (d.length===10||d.length===11)) return d.slice(1);
+    return d;
+  }
+  function roomKey(a,b){
+    if(String(a).startsWith('grp_')) return a;
+    if(String(b).startsWith('grp_')) return b;
+    return [cleanId(a), cleanId(b)].sort().join('_');
+  }
+
+  // جلوگیری از انتخاب متن آبی مرورگر هنگام نگه داشتن انگشت روی لیست چت‌ها
+  const st = document.createElement('style');
+  st.textContent = '#chatList .cnt-item, #chatList .cnt-item * { -webkit-user-select: none !important; user-select: none !important; -webkit-touch-callout: none !important; }';
+  document.head.appendChild(st);
+
+  // ۱. تمیز کردن خودکار مخاطبین تکراری و اصلاح نمایش ایمیل‌ها در لیست چت‌ها
+  try{
+    let raw = JSON.parse(localStorage.getItem('n_cnts') || '[]');
+    const unique = [], seen = new Set();
+    raw.forEach(c => {
+      if(!c) return;
+      const cid = cleanId(c.num || c.raw);
+      if(cid && !seen.has(cid)){
+        seen.add(cid);
+        let dispSub = String(c.raw || cid).replace(/gmailcom$/i, '@gmail.com');
+        let dispName = String(c.name || '').replace(/gmailcom/gi, '@gmail.com');
+        unique.push({...c, num: cid, raw: dispSub, name: dispName});
+      }
+    });
+    localStorage.setItem('n_cnts', JSON.stringify(unique));
+    if(typeof window.rndC === 'function') window.rndC();
+  }catch(e){}
+
+  // ۲. منوی نگه داشتن انگشت (Long Press) برای همه ردیف‌ها (هم ناشناس و هم ذخیره‌شده)
+  const chatList = document.getElementById('chatList');
+  let holdTimer = null;
+
+  if(chatList){
+    chatList.addEventListener('contextmenu', e => {
+      const row = e.target.closest('.cnt-item');
+      if(row){ e.preventDefault(); e.stopPropagation(); showUnifiedContactSheet(row); }
+    }, true);
+
+    chatList.addEventListener('touchstart', e => {
+      const row = e.target.closest('.cnt-item');
+      if(!row) return;
+      clearTimeout(holdTimer);
+      holdTimer = setTimeout(() => showUnifiedContactSheet(row), 500);
+    }, {passive: true, capture: true});
+
+    ['touchend','touchmove','touchcancel'].forEach(ev => {
+      chatList.addEventListener(ev, () => clearTimeout(holdTimer), true);
+    });
+  }
+
+  function showUnifiedContactSheet(row){
+    const titleTxt = (row.querySelector('b')?.textContent || '').trim();
+    const subTxt = (row.querySelector('div[style*="direction:ltr"]')?.textContent || '').trim();
+    const cid = cleanId(subTxt || titleTxt);
+    if(!cid) return;
+
+    const isUnknown = titleTxt.includes('ناشناس') || cleanId(titleTxt) === cid;
+    const m = document.getElementById('modalBox');
+    if(!m) return;
+
+    m.style.zIndex = '999999';
+    m.innerHTML = `
+      <div class="box" style="width:100%;max-width:330px;margin:auto;text-align:right">
+        <div class="row" style="margin-bottom:12px">
+          <b style="color:#00f5e4;font-size:14px">${isUnknown ? '❓ شماره / ایمیل ناشناس' : '👤 ' + titleTxt}</b>
+          <button type="button" class="btn-g" onclick="document.getElementById('modalBox').style.display='none'">✕</button>
+        </div>
+        <div style="font-size:12px;color:#94a3b8;margin-bottom:12px;direction:ltr;text-align:center">${subTxt || cid}</div>
+        ${isUnknown
+          ? `<button type="button" id="uSaveBtn" class="btn-gr" style="width:100%;margin-bottom:8px">➕ ذخیره در مخاطبین</button>`
+          : `<button type="button" id="uEditBtn" class="btn-b" style="width:100%;margin-bottom:8px">✏️ تغییر نام مخاطب</button>`
+        }
+        <button type="button" id="uDelBtn" class="btn-r" style="width:100%">🗑️ حذف کامل مخاطب و چت</button>
+      </div>`;
+    m.style.display = 'flex';
+
+    // دکمه ذخیره (برای ناشناس‌ها) یا تغییر نام (برای ذخیره‌شده‌ها)
+    const saveOrEditBtn = document.getElementById('uSaveBtn') || document.getElementById('uEditBtn');
+    if(saveOrEditBtn){
+      saveOrEditBtn.onclick = () => {
+        const promptTitle = isUnknown ? 'نام جدید برای ذخیره این مخاطب بنویسید:' : 'نام جدید مخاطب:';
+        const nw = prompt(promptTitle, isUnknown ? '' : titleTxt);
+        if(nw && nw.trim()){
+          let cnts = JSON.parse(localStorage.getItem('n_cnts') || '[]');
+          const idx = cnts.findIndex(c => cleanId(c.num) === cid);
+          if(idx !== -1){
+            cnts[idx].name = nw.trim();
+          } else {
+            cnts.unshift({name: nw.trim(), num: cid, raw: subTxt || cid, lastT: Date.now()});
+          }
+          localStorage.setItem('n_cnts', JSON.stringify(cnts));
+          row.querySelector('b').textContent = nw.trim();
+          alert(isUnknown ? '✅ مخاطب ذخیره شد' : '✅ نام تغییر کرد');
+        }
+        m.style.display = 'none';
+      };
+    }
+
+    // دکمه حذف کامل (برای همه مخاطبین)
+    document.getElementById('uDelBtn').onclick = async () => {
+      let cnts = JSON.parse(localStorage.getItem('n_cnts') || '[]');
+      cnts = cnts.filter(c => cleanId(c.num) !== cid);
+      localStorage.setItem('n_cnts', JSON.stringify(cnts));
+      await fetch(DB + '/chats/' + roomKey(myId, cid) + '.json', {method: 'DELETE'}).catch(()=>{});
+      row.remove();
+      m.style.display = 'none';
+      alert('🗑️ مخاطب و پیام‌ها حذف شدند');
+    };
+  }
+})();
+</script>
 
 </body>
 </html>
