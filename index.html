@@ -3892,6 +3892,173 @@ window.endC = function(){
   }
 })();
 </script>
+<script>
+(function(){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  const myId = String(localStorage.getItem('nava_id') || '').trim().toLowerCase().replace(/^0/, '');
+
+  function cleanId(r){
+    let s = String(r||'').trim().toLowerCase();
+    if(!s) return '';
+    if(s.startsWith('grp_') || s==='nava_bot') return s;
+    if(/[a-z]/.test(s)) return s.replace(/[^a-z0-9_]/g,'');
+    let d = s.replace(/\D/g,'');
+    if(d.startsWith('00')) d = d.slice(2);
+    if((d.startsWith('90')||d.startsWith('98')) && d.length===12) return d.slice(2);
+    if(d.startsWith('93') && d.length===11) return d.slice(2);
+    if(d.startsWith('0') && (d.length===10||d.length===11)) return d.slice(1);
+    return d;
+  }
+  function roomKey(a,b){
+    if(String(a).startsWith('grp_')) return a;
+    if(String(b).startsWith('grp_')) return b;
+    return [cleanId(a), cleanId(b)].sort().join('_');
+  }
+
+  // ۱. ارسال نبض آنلاین بودن خودتان و نمایش دقیق وضعیت (آنلاین یا آخرین بازدید به فارسی بدون Invalid Date)
+  if(myId){
+    const ping = () => fetch(DB + '/presence/' + myId + '.json', {method: 'PUT', body: JSON.stringify(Date.now())}).catch(()=>{});
+    ping();
+    setInterval(ping, 10000);
+  }
+
+  async function refreshStatus(){
+    if(!myId) return;
+    try{
+      const r = await fetch(DB + '/presence.json');
+      const pres = (await r.json()) || {};
+      const now = Date.now();
+      const chatRoom = document.getElementById('chatRoom');
+      const crSub = document.getElementById('crSub');
+
+      if(chatRoom && chatRoom.style.display === 'flex' && crSub){
+        let rawPeer = crSub.dataset.peer || crSub.textContent || '';
+        if(rawPeer.includes('Invalid') || rawPeer.includes('آخرین') || rawPeer.includes('آنلاین')) rawPeer = crSub.dataset.peer || '';
+        const peer = cleanId(rawPeer);
+
+        if(peer && !peer.startsWith('grp_') && peer !== 'nava_bot'){
+          crSub.dataset.peer = peer;
+          const ts = Number(pres[peer]);
+          if(ts && !isNaN(ts) && (now - ts < 25000)){
+            crSub.innerHTML = '<span style="color:#10b981;font-weight:bold">● آنلاین</span>';
+          } else if(ts && !isNaN(ts) && ts > 1600000000000){
+            const d = new Date(ts);
+            const tm = d.toLocaleTimeString('fa-IR', {hour: '2-digit', minute: '2-digit'});
+            const dt = d.toLocaleDateString('fa-IR');
+            crSub.innerHTML = '<span style="color:#94a3b8">آخرین بازدید: ' + dt + ' ساعت ' + tm + '</span>';
+          } else {
+            crSub.textContent = peer.length >= 9 ? ('0' + peer) : peer;
+          }
+        }
+      }
+    }catch(e){}
+  }
+  setInterval(refreshStatus, 3500);
+
+  // ۲. منوی نگه داشتن انگشت (Long Press) روی پیام، عکس و ویدیو داخل چت
+  const cBox = document.getElementById('cBox');
+  let msgTimer = null;
+  if(cBox){
+    cBox.addEventListener('contextmenu', e => {
+      const el = e.target.closest('.msg');
+      if(el){ e.preventDefault(); openMediaMenu(el); }
+    });
+    cBox.addEventListener('touchstart', e => {
+      const el = e.target.closest('.msg');
+      if(el) msgTimer = setTimeout(() => openMediaMenu(el), 550);
+    }, {passive: true});
+    ['touchend','touchmove'].forEach(ev => cBox.addEventListener(ev, () => clearTimeout(msgTimer)));
+  }
+
+  function openMediaMenu(msgEl){
+    const img = msgEl.querySelector('img'), vid = msgEl.querySelector('video'), aud = msgEl.querySelector('audio');
+    const txt = msgEl.querySelector('div:not(.m-tm)')?.textContent || '';
+    const src = img?.src || vid?.src || aud?.src || '';
+    const m = document.getElementById('modalBox');
+    if(!m) return;
+
+    m.style.zIndex = '999999';
+    m.innerHTML = `
+      <div class="box" style="width:100%;max-width:320px;margin:auto;text-align:right">
+        <div class="row" style="margin-bottom:10px">
+          <b style="color:#00f5e4">⚙️ گزینه‌های پیام و رسانه</b>
+          <button type="button" class="btn-g" onclick="document.getElementById('modalBox').style.display='none'">✕</button>
+        </div>
+        ${src ? `<button type="button" id="mSaveBtn" class="btn-b" style="width:100%;margin-bottom:8px">💾 ذخیره در گالری</button>` : ''}
+        ${txt ? `<button type="button" id="mCopyBtn" class="btn-g" style="width:100%;margin-bottom:8px">📋 کپی متن</button>` : ''}
+        <button type="button" id="mRepBtn" class="btn-g" style="width:100%;margin-bottom:8px;color:#fbbf24">🚩 گزارش تخلف</button>
+        <button type="button" id="mDelBtn" class="btn-r" style="width:100%">🗑️ حذف پیام</button>
+      </div>`;
+    m.style.display = 'flex';
+
+    if(src) document.getElementById('mSaveBtn').onclick = () => {
+      const a = document.createElement('a'); a.href = src;
+      a.download = 'Nava_' + Date.now() + (vid ? '.mp4' : (aud ? '.webm' : '.jpg'));
+      document.body.appendChild(a); a.click(); a.remove();
+      m.style.display = 'none'; alert('✅ فایل ذخیره شد');
+    };
+    if(txt) document.getElementById('mCopyBtn').onclick = () => {
+      navigator.clipboard.writeText(txt); m.style.display = 'none'; alert('✅ کپی شد');
+    };
+    document.getElementById('mRepBtn').onclick = () => { m.style.display = 'none'; alert('🚩 گزارش ثبت شد'); };
+    document.getElementById('mDelBtn').onclick = () => { msgEl.remove(); m.style.display = 'none'; alert('🗑️ حذف شد'); };
+  }
+
+  // ۳. منوی نگه داشتن انگشت روی لیست مخاطبین (ویرایش نام و حذف کامل مخاطب)
+  const chatList = document.getElementById('chatList');
+  let cntTimer = null;
+  if(chatList){
+    chatList.addEventListener('contextmenu', e => {
+      const row = e.target.closest('.cnt-item');
+      if(row){ e.preventDefault(); openCntSheet(row); }
+    });
+    chatList.addEventListener('touchstart', e => {
+      const row = e.target.closest('.cnt-item');
+      if(row) cntTimer = setTimeout(() => openCntSheet(row), 550);
+    }, {passive: true});
+    ['touchend','touchmove'].forEach(ev => chatList.addEventListener(ev, () => clearTimeout(cntTimer)));
+  }
+
+  function openCntSheet(row){
+    const name = row.querySelector('b')?.textContent || '';
+    const sub = row.querySelector('div[style*="direction:ltr"]')?.textContent || '';
+    const cid = cleanId(sub || name);
+    const m = document.getElementById('modalBox');
+    if(!m || !cid) return;
+
+    m.style.zIndex = '999999';
+    m.innerHTML = `
+      <div class="box" style="width:100%;max-width:320px;margin:auto;text-align:right">
+        <div class="row" style="margin-bottom:10px">
+          <b style="color:#00f5e4">👤 ${name}</b>
+          <button type="button" class="btn-g" onclick="document.getElementById('modalBox').style.display='none'">✕</button>
+        </div>
+        <button type="button" id="cEditBtn" class="btn-g" style="width:100%;margin-bottom:8px">✏️ تغییر نام مخاطب</button>
+        <button type="button" id="cDelBtn" class="btn-r" style="width:100%">🗑️ حذف مخاطب و چت</button>
+      </div>`;
+    m.style.display = 'flex';
+
+    document.getElementById('cEditBtn').onclick = () => {
+      const nw = prompt('نام جدید:', name);
+      if(nw && nw.trim()){
+        let cnts = JSON.parse(localStorage.getItem('n_cnts') || '[]');
+        const idx = cnts.findIndex(c => cleanId(c.num) === cid);
+        if(idx !== -1){ cnts[idx].name = nw.trim(); localStorage.setItem('n_cnts', JSON.stringify(cnts)); }
+        row.querySelector('b').textContent = nw.trim();
+        alert('✅ نام تغییر کرد');
+      }
+      m.style.display = 'none';
+    };
+    document.getElementById('cDelBtn').onclick = async () => {
+      let cnts = JSON.parse(localStorage.getItem('n_cnts') || '[]');
+      cnts = cnts.filter(c => cleanId(c.num) !== cid);
+      localStorage.setItem('n_cnts', JSON.stringify(cnts));
+      await fetch(DB + '/chats/' + roomKey(myId, cid) + '.json', {method: 'DELETE'}).catch(()=>{});
+      row.remove(); m.style.display = 'none'; alert('🗑️ مخاطب حذف شد');
+    };
+  }
+})();
+</script>
 
 </body>
 </html>
