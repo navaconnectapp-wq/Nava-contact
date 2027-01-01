@@ -3462,6 +3462,177 @@ window.endC = function(){
   });
 })();
 </script>
+<script>
+(function(){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  const myId = String(localStorage.getItem('nava_id') || '').trim().toLowerCase();
+
+  // ۱. جابه‌جایی آزاد کادر دوربین کوچک با انگشت (Drag) و تغییر اندازه با لمس
+  const locV = document.getElementById('locV');
+  const remV = document.getElementById('remV');
+  let isSwapped = false, dragMoved = false, startX = 0, startY = 0, origL = 0, origT = 0;
+
+  function toggleBigSmallVid(){
+    isSwapped = !isSwapped;
+    if(remV) remV.className = isSwapped ? 'vid-mini' : 'vid-full';
+    if(locV) locV.className = isSwapped ? 'vid-full' : 'vid-mini';
+    [locV, remV].forEach(el => {
+      if(el && el.classList.contains('vid-full')){ el.style.left=''; el.style.top=''; }
+    });
+  }
+
+  [locV, remV].forEach(el => {
+    if(!el) return;
+    el.addEventListener('touchstart', e => {
+      if(!el.classList.contains('vid-mini')) return;
+      dragMoved = false;
+      const t = e.touches[0], r = el.getBoundingClientRect();
+      startX = t.clientX; startY = t.clientY; origL = r.left; origT = r.top;
+    }, {passive: true});
+
+    el.addEventListener('touchmove', e => {
+      if(!el.classList.contains('vid-mini')) return;
+      const t = e.touches[0];
+      if(Math.abs(t.clientX - startX) > 6 || Math.abs(t.clientY - startY) > 6) dragMoved = true;
+      if(dragMoved){
+        e.preventDefault();
+        el.style.setProperty('left', Math.max(8, Math.min(window.innerWidth - 134, origL + (t.clientX - startX))) + 'px', 'important');
+        el.style.setProperty('top', Math.max(50, Math.min(window.innerHeight - 190, origT + (t.clientY - startY))) + 'px', 'important');
+      }
+    }, {passive: false});
+
+    el.onclick = () => { if(!dragMoved) toggleBigSmallVid(); };
+  });
+
+  // ۲. نمایش دقیق مراحل: در حال تماس ← در حال زنگ خوردن ← در حال مکالمه با ثانیه‌شمار
+  let callSec = 0, callTimer = null;
+  function startTalkClock(){
+    if(callTimer) return;
+    callSec = 0;
+    callTimer = setInterval(() => {
+      callSec++;
+      const m = String(Math.floor(callSec / 60)).padStart(2, '0');
+      const s = String(callSec % 60).padStart(2, '0');
+      const st = document.getElementById('callStTxt');
+      if(st) st.textContent = 'در حال مکالمه ⏱️ ' + m + ':' + s;
+    }, 1000);
+  }
+
+  setInterval(async () => {
+    const callUI = document.getElementById('callUI');
+    const st = document.getElementById('callStTxt');
+    if(!callUI || callUI.style.display !== 'block'){
+      if(callTimer){ clearInterval(callTimer); callTimer = null; }
+      return;
+    }
+    if(st && st.textContent.includes('مکالمه')){ startTalkClock(); return; }
+    const trg = String(document.getElementById('trgId')?.value || '').trim().toLowerCase().replace(/^0/, '');
+    if(trg && st && st.textContent.includes('در حال تماس')){
+      try{
+        const r = await fetch(DB + '/calls/' + trg + '/ringing.json');
+        if(await r.json() === true) st.textContent = '🔔 در حال زنگ خوردن...';
+      }catch(e){}
+    }
+  }, 1500);
+
+  // اعلام وضعیت «در حال زنگ خوردن» به تماس‌گیرنده هنگام دریافت تماس ورودی
+  setInterval(async () => {
+    if(myId && document.getElementById('incUI')?.style.display === 'flex'){
+      fetch(DB + '/calls/' + myId + '/ringing.json', {method: 'PUT', body: 'true'}).catch(()=>{});
+    }
+  }, 1500);
+})();
+</script>
+<script>
+(function(){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  const myId = String(localStorage.getItem('nava_id') || '').trim().toLowerCase();
+
+  // ۱. ارسال نبض آنلاین بودن خودتان هر ۱۰ ثانیه
+  if(myId){
+    const ping = () => fetch(DB + '/presence/' + myId + '.json', {method: 'PUT', body: JSON.stringify(Date.now())}).catch(()=>{});
+    ping();
+    setInterval(ping, 10000);
+  }
+
+  // ۲. نمایش چراغ سبز و زمان دقیق آخرین بازدید بالای صفحه چت و لیست چت‌ها
+  async function updatePresenceAndBadges(){
+    if(!myId) return;
+    try{
+      const r = await fetch(DB + '/presence.json');
+      const pres = (await r.json()) || {};
+      const now = Date.now();
+
+      // به‌روزرسانی وضعیت در هدر اتاق چت باز
+      const chatRoom = document.getElementById('chatRoom');
+      const crSub = document.getElementById('crSub');
+      if(chatRoom && chatRoom.style.display === 'flex' && crSub){
+        const peer = String(crSub.dataset.peer || crSub.textContent || '').trim().toLowerCase().replace(/^0/, '');
+        if(peer && !peer.startsWith('grp_') && peer !== 'nava_bot'){
+          crSub.dataset.peer = peer;
+          const last = pres[peer];
+          if(last && (now - last < 25000)){
+            crSub.innerHTML = '<span style="color:#10b981;font-weight:bold">● آنلاین</span>';
+          } else if(last){
+            const tm = new Date(last).toLocaleTimeString('fa-IR', {hour: '2-digit', minute: '2-digit'});
+            const dt = new Date(last).toLocaleDateString('fa-IR');
+            crSub.innerHTML = '<span style="color:#94a3b8">آخرین بازدید: ' + dt + ' ساعت ' + tm + '</span>';
+          }
+        }
+      }
+
+      // اضافه کردن چراغ سبز به مخاطبین آنلاین در لیست چت‌ها
+      document.querySelectorAll('#chatList .cnt-item').forEach(row => {
+        const subTxt = (row.querySelector('div[style*="direction:ltr"]')?.textContent || '').trim().toLowerCase().replace(/^0/, '');
+        const av = row.querySelector('.wa-av');
+        if(!av || !subTxt) return;
+        av.style.position = 'relative';
+        let dot = av.querySelector('.nava-on-dot');
+        if(pres[subTxt] && (now - pres[subTxt] < 25000)){
+          if(!dot){
+            dot = document.createElement('span');
+            dot.className = 'nava-on-dot';
+            dot.style.cssText = 'position:absolute;bottom:1px;right:1px;width:12px;height:12px;border-radius:50%;background:#10b981;border:2px solid #041016;box-shadow:0 0 8px #10b981';
+            av.appendChild(dot);
+          }
+        } else if(dot){ dot.remove(); }
+      });
+
+      // ۳. بررسی پیام‌های جدید و نمایش نقطه قرمز روی تب چت‌ها و بالای صفحه
+      const chatsRes = await fetch(DB + '/chats.json?shallow=true');
+      const rooms = (await chatsRes.json()) || {};
+      let hasNewMsg = false;
+      for(const rk of Object.keys(rooms)){
+        if(!rk.includes(myId)) continue;
+        const mRes = await fetch(DB + '/chats/' + rk + '.json?orderBy="$key"&limitToLast=1');
+        const lastObj = await mRes.json();
+        if(lastObj){
+          const msg = Object.values(lastObj)[0];
+          if(msg && String(msg.from).toLowerCase() !== myId && msg.seen === false){
+            hasNewMsg = true;
+          }
+        }
+      }
+
+      // نمایش نشانگر قرمز روی تب «چت‌ها» و نوار بالای صفحه
+      const chatTabBtn = document.querySelectorAll('.nav button')[0];
+      if(chatTabBtn){
+        let redDot = chatTabBtn.querySelector('.nava-red-alert');
+        if(hasNewMsg){
+          if(!redDot){
+            redDot = document.createElement('span');
+            redDot.className = 'nava-red-alert';
+            redDot.style.cssText = 'display:inline-block;width:9px;height:9px;border-radius:50%;background:#ef4444;box-shadow:0 0 10px #ef4444;margin-right:5px';
+            chatTabBtn.appendChild(redDot);
+          }
+        } else if(redDot){ redDot.remove(); }
+      }
+    }catch(e){}
+  }
+
+  setInterval(updatePresenceAndBadges, 4000);
+})();
+</script>
 
 </body>
 </html>
