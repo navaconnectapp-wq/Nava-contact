@@ -3182,6 +3182,248 @@ window.alert = function(msg){
   }, 1500);
 })();
 </script>
+<script>
+(function(){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  const norm = window.normId || (r => String(r||'').trim().toLowerCase().replace(/^0+/,''));
+  const me = norm(localStorage.getItem('nava_id') || '');
+  let unreadMap = {}, lastDing = '';
+  const missSvg = '<svg width="16" height="16" viewBox="0 0 24 24" fill="#ef4444" style="vertical-align:middle;margin-left:6px"><path d="M19.59 7L12 14.59 6.41 9H11V7H3v8h2v-4.59l7 7 9-9z"/></svg>';
+
+  function playBeep(){
+    try{
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      if(ctx.state === 'suspended') ctx.resume();
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'sine'; o.frequency.setValueAtTime(700, ctx.currentTime);
+      o.frequency.exponentialRampToValueAtTime(1050, ctx.currentTime + 0.16);
+      g.gain.setValueAtTime(0.45, ctx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.35);
+      o.connect(g); g.connect(ctx.destination);
+      o.start(); o.stop(ctx.currentTime + 0.38);
+      if(navigator.vibrate) navigator.vibrate([180, 80, 180]);
+    }catch(e){}
+  }
+
+  // پیدا کردن اتاق چت واقعی بین دو نفر (با تطبیق ۹ رقم آخر شماره)
+  async function findRealRoomKey(peerRaw){
+    const pClean = norm(peerRaw);
+    const tail9 = pClean.slice(-9);
+    try{
+      const all = await (await fetch(DB + '/chats.json?shallow=true')).json() || {};
+      const found = Object.keys(all).find(k => {
+        const parts = k.split('_');
+        return parts.some(x => norm(x) === me) && parts.some(x => norm(x) === pClean || (tail9.length>=8 && norm(x).endsWith(tail9)));
+      });
+      if(found) return found;
+    }catch(e){}
+    return [me, pClean].sort().join('_');
+  }
+
+  const _origOpen = window.openGlassChatRoom;
+  window.openGlassChatRoom = async function(num, name){
+    delete unreadMap[norm(num)];
+    window.activeRoomOverride = await findRealRoomKey(num);
+    if(typeof _origOpen === 'function') _origOpen(num, name);
+  };
+
+  window.loadChat = async function(){
+    if(!me || !window.curPeer) return;
+    const rk = window.activeRoomOverride || await findRealRoomKey(window.curPeer);
+    try{
+      const data = await (await fetch(DB + '/chats/' + rk + '.json')).json() || {};
+      const entries = Object.entries(data).sort((a,b) => (a[1].t||0) - (b[1].t||0));
+      const box = document.getElementById('cBox');
+      if(!box) return;
+      const sig = entries.map(([k,m]) => k + ':' + (m.seen?1:0) + ':' + (m.rx||'')).join('|');
+      if(box.dataset.sig === sig) return;
+      box.dataset.sig = sig;
+
+      box.innerHTML = '';
+      const upd = {}; let needSeen = false;
+      entries.forEach(([k, m]) => {
+        const isMe = norm(m.from) === me;
+        if(!isMe && m.seen !== true){ upd[k+'/seen'] = true; needSeen = true; }
+        const div = document.createElement('div');
+        div.className = 'msg ' + (isMe ? 'me' : 'ot');
+        if(m.reply) div.innerHTML += `<div style="font-size:11px;opacity:.85;border-right:2px solid #00f5e4;padding-right:6px;margin-bottom:4px">↩️ ${m.reply}</div>`;
+        if(m.aud) div.innerHTML += `<audio src="${m.aud}" controls style="max-width:215px;height:38px"></audio>`;
+        if(m.vid) div.innerHTML += `<video src="${m.vid}" controls playsInline style="max-width:215px;border-radius:10px;display:block"></video>`;
+        if(m.img) div.innerHTML += `<img src="${m.img}" style="max-width:215px;border-radius:10px;display:block">`;
+        if(m.txt){
+          if(m.txt.includes('تماس تصویری بی‌پاسخ') || m.txt.includes('تماس صوتی بی‌پاسخ')){
+            const isV = m.txt.includes('تصویری');
+            div.innerHTML += `<span style="display:inline-flex;align-items:center;padding:5px 11px;border-radius:10px;background:rgba(239,68,68,0.16);border:1px solid rgba(239,68,68,0.45);color:#fca5a5;font-size:12px;font-weight:bold">${missSvg}${isV ? 'تماس تصویری بی‌پاسخ' : 'تماس صوتی بی‌پاسخ'}</span>`;
+          } else {
+            div.innerHTML += `<div>${m.txt}</div>`;
+          }
+        }
+        if(m.rx) div.innerHTML += `<div style="font-size:16px;margin-top:4px">${m.rx}</div>`;
+        const tm = m.t ? new Date(m.t).toLocaleTimeString('fa-IR',{hour:'2-digit',minute:'2-digit'}) : '';
+        div.innerHTML += `<div class="m-tm"><span>${tm}</span><span>${isMe ? (m.seen?'✓✓':'✓') : ''}</span></div>`;
+        div.onclick = () => { if(typeof window.openGlassMsgBar==='function') window.openGlassMsgBar(rk, k, m); };
+        box.appendChild(div);
+      });
+      if(needSeen) fetch(DB + '/chats/' + rk + '.json', {method:'PATCH', body:JSON.stringify(upd)}).catch(()=>{});
+      box.scrollTop = box.scrollHeight;
+    }catch(e){}
+  };
+
+  setInterval(async () => {
+    if(!me) return;
+    try{
+      const all = await (await fetch(DB + '/chats.json?shallow=true')).json() || {};
+      const myRooms = Object.keys(all).filter(k => k.split('_').some(p => norm(p) === me));
+      for(const rk of myRooms){
+        const msgs = await (await fetch(DB + '/chats/' + rk + '.json?orderBy="$key"&limitToLast=10')).json();
+        if(!msgs) continue;
+        let unseen = 0, lastM = null, lastK = '';
+        Object.entries(msgs).forEach(([k, m]) => {
+          if(m && norm(m.from) !== me && m.seen !== true){ unseen++; lastM = m; lastK = k; }
+        });
+        if(unseen > 0 && lastM){
+          const sender = norm(lastM.from);
+          const isOpen = (document.getElementById('chatRoom')?.style.display === 'flex' && norm(window.curPeer) === sender);
+          if(!isOpen){
+            unreadMap[sender] = unseen;
+            const localName = typeof window.resolveLocalName === 'function' ? window.resolveLocalName(sender, lastM.fromName || sender) : (lastM.fromName || sender);
+            if(typeof window.bumpContactToTop === 'function') window.bumpContactToTop(sender, localName, lastM.txt || 'پیام جدید');
+            if(lastK !== lastDing){ lastDing = lastK; playBeep(); }
+          }
+        }
+      }
+    }catch(e){}
+  }, 2000);
+
+  const _origRender = window.renderContacts;
+  window.renderContacts = function(){
+    if(typeof _origRender === 'function') _origRender();
+    document.querySelectorAll('#chatList .cnt-item').forEach(row => {
+      const sub = row.querySelector('div[style*="font-size:12px"]')?.textContent || '';
+      const nm = row.querySelector('b')?.textContent || '';
+      let list = []; try{ list = JSON.parse(localStorage.getItem('n_cnts')||'[]'); }catch(e){}
+      const found = list.find(x => x.name === nm || norm(x.num) === norm(sub));
+      const cNum = found ? norm(found.num) : norm(sub);
+      if(cNum && unreadMap[cNum] > 0){
+        row.style.borderColor = '#10b981';
+        const sp = row.querySelector('span');
+        if(sp) sp.outerHTML = `<span style="background:#10b981;color:#03151e;min-width:24px;height:24px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:bold;padding:0 6px">${unreadMap[cNum]}</span>`;
+      }
+    });
+  };
+})();
+</script>
+<style>
+/* ۱. بزرگ‌تر کردن دایره‌های استوری ۲۴ ساعته با حلقه فیروزه‌ای خوش‌رنگ */
+.stories { padding: 14px 16px !important; gap: 14px !important; }
+.st-item { min-width: 74px !important; }
+.st-ring {
+  width: 68px !important;
+  height: 68px !important;
+  padding: 2.5px !important;
+  background: linear-gradient(135deg, #00f5e4, #0ea5e9, #00f5e4) !important;
+  box-shadow: 0 0 14px rgba(0, 245, 228, 0.45) !important;
+}
+.st-av { font-size: 22px !important; }
+
+/* ۲. باکس تبلیغاتی سه‌بعدی بزرگ و برجسته با کادر فیروزه‌ای درخشان */
+#adBanner {
+  padding: 16px 18px !important;
+  margin: 10px 14px 14px !important;
+  border-radius: 22px !important;
+  background: linear-gradient(145deg, rgba(10, 44, 62, 0.96), rgba(4, 18, 28, 0.98)) !important;
+  border: 1.5px solid #00f5e4 !important;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.65), inset 0 1px 6px rgba(0, 245, 228, 0.4), 0 0 18px rgba(0, 245, 228, 0.25) !important;
+}
+
+/* ۳. دکمه + و کارت‌های چت با حاشیه فیروزه‌ای خوش‌رنگ */
+#scrChat button[onclick*="openPlusMenu"] {
+  background: linear-gradient(135deg, #00f5e4, #0284c7) !important;
+  color: #03151e !important;
+  border: 1.5px solid #a5f3fc !important;
+  box-shadow: 0 0 16px rgba(0, 245, 228, 0.5) !important;
+  font-size: 22px !important;
+  min-width: 48px !important;
+}
+.cnt-item {
+  border: 1px solid rgba(0, 245, 228, 0.38) !important;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35), inset 0 0 8px rgba(0, 245, 228, 0.08) !important;
+}
+</style>
+
+<script>
+(function(){
+  // ۱. بازسازی محتوای باکس تبلیغاتی سه‌بعدی بزرگ با بلندگو و دکمه «ثبت تبلیغ شما»
+  const ad = document.getElementById('adBanner');
+  if(ad){
+    ad.innerHTML = `
+      <div style="display:flex;align-items:center;gap:14px;width:100%">
+        <div style="width:54px;height:54px;border-radius:16px;background:linear-gradient(135deg,rgba(0,245,228,0.22),rgba(2,132,199,0.28));border:1.5px solid #00f5e4;display:flex;align-items:center;justify-content:center;font-size:28px;box-shadow:0 0 15px rgba(0,245,228,0.35);flex-shrink:0">📢</div>
+        <div style="flex:1">
+          <div style="font-weight:bold;font-size:15px;color:#00f5e4;margin-bottom:3px">فضای تبلیغاتی ویژه نوا</div>
+          <div style="font-size:12px;color:#cbd5e1;margin-bottom:8px">معرفی صرافی، فروشگاه و کسب‌وکار شما</div>
+          <button class="btn-cy" style="padding:6px 14px;font-size:12px;border-radius:12px;box-shadow:0 0 12px rgba(0,245,228,0.4)" onclick="window.showGlassToast('📢 برای ثبت تبلیغ کسب‌وکار یا صرافی خود در نوا با پشتیبانی در ارتباط باشید.')">ثبت تبلیغ شما 🚀</button>
+        </div>
+      </div>
+    `;
+  }
+
+  // ۲. تایمر قطعی ۳۰ ثانیه‌ای برای قطع خودکار تماس در صورت پاسخ ندادن طرف مقابل
+  let autoCut30Timer = null;
+  const _origStartCall = window.startCall;
+  window.startCall = async function(isVid){
+    if(autoCut30Timer) clearTimeout(autoCut30Timer);
+    if(typeof _origStartCall === 'function') await _origStartCall.apply(this, arguments);
+
+    autoCut30Timer = setTimeout(() => {
+      const ui = document.getElementById('callUI');
+      const st = window.navaCallState || {};
+      const notAnswered = !st.pc || !st.pc.currentRemoteDescription;
+      if(ui && ui.style.display === 'block' && notAnswered){
+        if(typeof window.endCall === 'function') window.endCall(true);
+      }
+    }, 30000);
+  };
+})();
+</script>
+<style>
+.nava-pulse-bars {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 22px;
+  margin-left: 8px;
+  vertical-align: middle;
+}
+.nava-pulse-bars span {
+  width: 3.5px;
+  background: #00f5e4;
+  border-radius: 4px;
+  box-shadow: 0 0 8px #00f5e4;
+  animation: navaWave 1.2s ease-in-out infinite;
+}
+.nava-pulse-bars span:nth-child(1) { height: 8px; animation-delay: 0s; }
+.nava-pulse-bars span:nth-child(2) { height: 16px; animation-delay: 0.2s; }
+.nava-pulse-bars span:nth-child(3) { height: 22px; animation-delay: 0.4s; }
+.nava-pulse-bars span:nth-child(4) { height: 14px; animation-delay: 0.6s; }
+.nava-pulse-bars span:nth-child(5) { height: 9px; animation-delay: 0.8s; }
+@keyframes navaWave {
+  0%, 100% { transform: scaleY(0.55); opacity: 0.7; }
+  50% { transform: scaleY(1.15); opacity: 1; }
+}
+</style>
+
+<script>
+(function(){
+  const hdrTitle = Array.from(document.querySelectorAll('.hdr div')).find(d => (d.textContent || '').includes('نوا (Nava)') && d.children.length === 0);
+  if(hdrTitle && !hdrTitle.querySelector('.nava-pulse-bars')){
+    hdrTitle.style.display = 'flex';
+    hdrTitle.style.alignItems = 'center';
+    hdrTitle.style.justifyContent = 'center';
+    hdrTitle.innerHTML = `<span class="nava-pulse-bars"><span></span><span></span><span></span><span></span><span></span></span><span>نوا (Nava)</span>`;
+  }
+})();
+</script>
 
 </body>
 </html>
