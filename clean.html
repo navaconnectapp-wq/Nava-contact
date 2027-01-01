@@ -1217,6 +1217,165 @@ window.publishGlassStory = async function(){
   window.fetchRates();
 })();
 </script>
+<script>
+(function(){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  const trashSvg = '<svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" style="vertical-align:middle;margin-left:6px"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>';
+
+  // ۱. حذف دکمه تکراری «＋ ابزارها» از بالا سمت چپ (فقط دکمه ＋ کنار کادر جستجو بماند تا دوتایی نشود)
+  const topPlus = document.querySelector('.hdr button[onclick*="openPlusMenu"]');
+  if(topPlus) topPlus.style.visibility = 'hidden';
+
+  // ۲. بازنویسی کامل لیست مخاطبین: کلیک = باز شدن چت | نگه داشتن ۱ ثانیه = پنجره شیشه‌ای تغییر نام، حذف و مسدود کردن
+  window.renderContacts = function(){
+    const q = (document.getElementById('searchInp')?.value || '').trim().toLowerCase();
+    const box = document.getElementById('chatList');
+    if(!box) return;
+    let list = []; try{ list = JSON.parse(localStorage.getItem('n_cnts')||'[]'); }catch(e){}
+    list = list.filter(c => !q || (c.name||'').toLowerCase().includes(q) || (c.num||'').includes(q));
+    box.innerHTML = list.length ? '' : '<div class="card" style="text-align:center;color:var(--mt)">مخاطبی ثبت نشده؛ با دکمه <b>＋</b> کنار جستجو اضافه کنید.</div>';
+
+    list.forEach(c => {
+      const d = document.createElement('div');
+      d.className = 'cnt-item';
+      d.innerHTML = `<div class="wa-av">${(c.name||'?')[0]}</div><div style="flex:1"><b>${c.name}</b><div style="font-size:12px;color:var(--mt);direction:ltr;text-align:right">${c.num}</div></div><span style="color:var(--cy)">💬</span>`;
+
+      let pressTimer = null, longPressed = false;
+      const startHold = () => {
+        longPressed = false;
+        pressTimer = setTimeout(() => {
+          longPressed = true;
+          if(navigator.vibrate) navigator.vibrate(40);
+          window.openContactManageModal(c);
+        }, 850); // نگه داشتن انگشت به مدت حدود ۱ ثانیه
+      };
+      const cancelHold = () => clearTimeout(pressTimer);
+
+      d.addEventListener('touchstart', startHold, {passive:true});
+      d.addEventListener('touchend', cancelHold);
+      d.addEventListener('touchmove', cancelHold);
+      d.addEventListener('mousedown', startHold);
+      d.addEventListener('mouseup', cancelHold);
+
+      d.onclick = () => {
+        if(longPressed) return;
+        window.openGlassChatRoom(c.num, c.name);
+      };
+      box.appendChild(d);
+    });
+  };
+
+  // پنجره شیشه‌ای مدیریت مخاطب (تغییر نام، حذف با سطل زباله استاندارد، کپی شماره)
+  window.openContactManageModal = function(c){
+    const m = document.getElementById('modalBox');
+    m.innerHTML = `<div class="card" style="width:100%;max-width:340px;display:flex;flex-direction:column;gap:10px;border:1.5px solid var(--cy)">
+      <b style="color:var(--cy);font-size:15px">👤 مدیریت مخاطب: ${c.name}</b>
+      <div style="font-size:12px;color:var(--mt);direction:ltr;text-align:center">${c.num}</div>
+      <input class="inp" id="editCntNameInp" value="${c.name}" placeholder="نام جدید مخاطب">
+      <button class="btn-cy" onclick="window.saveCntRename('${c.num}')">✏️ ذخیره نام جدید</button>
+      <button class="btn-g" onclick="navigator.clipboard?.writeText('${c.num}');document.getElementById('modalBox').style.display='none'">📋 کپی شماره / آیدی</button>
+      <button class="btn-r" onclick="window.deleteCntGlass('${c.num}')">${trashSvg} حذف کامل مخاطب</button>
+      <button class="btn-g" onclick="document.getElementById('modalBox').style.display='none'">انصراف</button>
+    </div>`;
+    m.style.display = 'flex';
+  };
+
+  window.saveCntRename = function(num){
+    const nw = (document.getElementById('editCntNameInp')?.value || '').trim();
+    if(!nw) return;
+    let l = []; try{ l = JSON.parse(localStorage.getItem('n_cnts')||'[]'); }catch(e){}
+    l = l.map(x => x.num === num ? {...x, name: nw} : x);
+    localStorage.setItem('n_cnts', JSON.stringify(l));
+    document.getElementById('modalBox').style.display = 'none';
+    window.renderContacts();
+  };
+
+  window.deleteCntGlass = function(num){
+    let l = []; try{ l = JSON.parse(localStorage.getItem('n_cnts')||'[]'); }catch(e){}
+    localStorage.setItem('n_cnts', JSON.stringify(l.filter(x => x.num !== num)));
+    document.getElementById('modalBox').style.display = 'none';
+    window.renderContacts();
+  };
+
+  // باز کردن قطعی پنجره چت با مخاطب
+  window.openGlassChatRoom = function(num, name){
+    const room = document.getElementById('chatRoom');
+    if(!room) return;
+    window.curPeer = window.normId ? window.normId(num) : num;
+    window.curPeerName = name || window.curPeer;
+    const t = document.getElementById('crTitle');
+    if(t) t.textContent = window.curPeerName;
+    room.style.display = 'flex';
+    if(typeof loadChat === 'function') loadChat();
+  };
+
+  window.renderContacts();
+})();
+</script>
+<script>
+(function(){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  let saraiRates = { USD: 66.80, EUR: 70.60, TRY: 1.30, SAR: 17.80, PKR1000: 241, IRR1000: 0.86 };
+  let worldRates = { USD: 66.60, EUR: 70.40, TRY: 1.28, GBP: 84.50, SAR: 17.76, AED: 18.13, CAD: 47.80, AUD: 43.20, CHF: 75.10, RUB: 0.68, PKR1000: 240, IRR1000: 0.85 };
+
+  // قفل کردن fetchRates تا دیگر ساختار کشویی را با جدول باز جایگزین نکند
+  window.fetchRates = async function(){
+    try{
+      const sr = await (await fetch(DB + '/sarai_rates.json')).json();
+      if(sr && sr.USD) saraiRates = Object.assign(saraiRates, sr);
+    }catch(e){}
+    try{
+      const u = 'https://' + 'open.er-api' + '.com/v6/latest/USD';
+      const d = await (await fetch(u)).json();
+      if(d && d.rates && d.rates.AFN){
+        const a = d.rates.AFN;
+        worldRates.USD = +a.toFixed(2);
+        ['EUR','TRY','GBP','SAR','AED','CAD','AUD','CHF','RUB'].forEach(k => {
+          if(d.rates[k]) worldRates[k] = +(a / d.rates[k]).toFixed(2);
+        });
+        if(d.rates.PKR) worldRates.PKR1000 = Math.round((a / d.rates.PKR) * 1000);
+      }
+    }catch(e){}
+
+    const rGrid = document.getElementById('ratesGrid');
+    if(!rGrid) return;
+    rGrid.style.display = 'block';
+    rGrid.innerHTML = `
+      <div class="fold-hdr" onclick="const b=document.getElementById('saraiBody');b.style.display=b.style.display==='none'?'grid':'none'">
+        <span>🏛️ نرخ سرای شهزاده کابل (دستی / مدیر)</span><span>▼</span>
+      </div>
+      <div id="saraiBody" style="display:none;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">
+        <div class="card" style="margin:0;padding:8px">🇺🇸 دلار کابل: <b style="color:var(--cy)">${saraiRates.USD}</b></div>
+        <div class="card" style="margin:0;padding:8px">🇹🇷 لیر کابل: <b style="color:var(--cy)">${saraiRates.TRY}</b></div>
+        <div class="card" style="margin:0;padding:8px">🇪🇺 یورو کابل: <b style="color:var(--cy)">${saraiRates.EUR}</b></div>
+        <div class="card" style="margin:0;padding:8px">🇸🇦 ریال کابل: <b style="color:var(--cy)">${saraiRates.SAR}</b></div>
+        <div class="card" style="margin:0;padding:8px">🇵🇰 هزار کلدار: <b style="color:var(--cy)">${saraiRates.PKR1000}</b></div>
+        <div class="card" style="margin:0;padding:8px">🇮🇷 هزار تومان: <b style="color:var(--cy)">${saraiRates.IRR1000}</b></div>
+      </div>
+
+      <div class="fold-hdr" onclick="const b=document.getElementById('worldBody');b.style.display=b.style.display==='none'?'grid':'none'">
+        <span>🌍 نرخ جهانی ۱۲ ارز معتبر (آپدیت ۲۴ ساعته)</span><span>▼</span>
+      </div>
+      <div id="worldBody" style="display:none;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:6px">
+        <div class="card" style="margin:0;padding:8px;font-size:12px">🇺🇸 دلار آمریکا: <b style="color:var(--cy)">${worldRates.USD}</b></div>
+        <div class="card" style="margin:0;padding:8px;font-size:12px">🇪🇺 یورو اروپا: <b style="color:var(--cy)">${worldRates.EUR}</b></div>
+        <div class="card" style="margin:0;padding:8px;font-size:12px">🇹🇷 لیر ترکیه: <b style="color:var(--cy)">${worldRates.TRY}</b></div>
+        <div class="card" style="margin:0;padding:8px;font-size:12px">🇬🇧 پوند انگلیس: <b style="color:var(--cy)">${worldRates.GBP}</b></div>
+        <div class="card" style="margin:0;padding:8px;font-size:12px">🇸🇦 ریال سعودی: <b style="color:var(--cy)">${worldRates.SAR}</b></div>
+        <div class="card" style="margin:0;padding:8px;font-size:12px">🇦🇪 درهم امارات: <b style="color:var(--cy)">${worldRates.AED}</b></div>
+        <div class="card" style="margin:0;padding:8px;font-size:12px">🇨🇦 دلار کانادا: <b style="color:var(--cy)">${worldRates.CAD}</b></div>
+        <div class="card" style="margin:0;padding:8px;font-size:12px">🇦🇺 دلار استرالیا: <b style="color:var(--cy)">${worldRates.AUD}</b></div>
+        <div class="card" style="margin:0;padding:8px;font-size:12px">🇨🇭 فرانک سوئیس: <b style="color:var(--cy)">${worldRates.CHF}</b></div>
+        <div class="card" style="margin:0;padding:8px;font-size:12px">🇷🇺 روبل روسیه: <b style="color:var(--cy)">${worldRates.RUB}</b></div>
+        <div class="card" style="margin:0;padding:8px;font-size:12px">🇵🇰 هزار کلدار: <b style="color:var(--cy)">${worldRates.PKR1000}</b></div>
+        <div class="card" style="margin:0;padding:8px;font-size:12px">🇮🇷 هزار تومان: <b style="color:var(--cy)">${worldRates.IRR1000}</b></div>
+      </div>
+    `;
+  };
+
+  window.fetchRates();
+})();
+</script>
 
 </body>
 </html>
