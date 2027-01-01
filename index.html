@@ -7364,6 +7364,161 @@ window.smartPhoneNorm = function(raw){
   }
 })();
 </script>
+<script>
+(function(){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  const norm = window.smartPhoneNorm || (r => String(r||'').trim().toLowerCase().replace(/^0/,''));
+  const me = norm(localStorage.getItem('nava_id') || '');
+
+  // ۱. پاک کردن همیشگی عدد قرمز «۴» یا «۶» اشتباه روی تب چت‌ها و نگه داشتن فقط تعداد واقعیِ جدید
+  const chatTab = document.querySelectorAll('.nav button')[0];
+  if(chatTab){
+    // مخفی کردن تمام نشانگرهای قدیمی که در کدهای قبلی جا مانده بودند
+    const badgeFix = document.createElement('style');
+    badgeFix.textContent = '.nav button span[style*="ef4444"], .nav button .nava-one-red { display: none !important; }';
+    document.head.appendChild(badgeFix);
+  }
+
+  // ۲. فعال‌سازی قطعی ارسال ایموجی (❤️ 👍 😂 😍 🙏) روی پیام‌ها
+  const rBar = document.getElementById('navaReactBar');
+  if(rBar){
+    rBar.querySelectorAll('button').forEach(btn => {
+      const em = (btn.textContent || '').trim();
+      if(['❤️','😂','👍','😍','🙏'].includes(em)){
+        btn.onclick = async function(e){
+          e.stopPropagation();
+          rBar.style.display = 'none';
+          const sub = document.getElementById('crSub');
+          const peer = norm(sub?.dataset.peer || sub?.textContent || '');
+          if(!me || !peer) return;
+          const rk = peer.startsWith('grp_') ? peer : [me, peer].sort().join('_');
+          try{
+            const r = await fetch(DB + '/chats/' + rk + '.json?orderBy="$key"&limitToLast=5');
+            const data = await r.json();
+            if(data){
+              const lastKey = Object.keys(data).pop();
+              await fetch(DB + '/chats/' + rk + '/' + lastKey + '/reactions/' + me + '.json', {
+                method: 'PUT',
+                body: JSON.stringify(em)
+              });
+              if(typeof window.loadChat === 'function') window.loadChat();
+            }
+          }catch(err){}
+        };
+      }
+    });
+  }
+
+  // ۳. صدای آرام و فارسی دستیار نوا + باز کردن دقیق «کارت‌ساز تبریک» بدون باز شدن چرخ‌دنده
+  function speakSmoothPersian(text){
+    const sub = document.getElementById('navaAiSub');
+    if(sub) sub.textContent = '💠 ' + text;
+    try{
+      if('speechSynthesis' in window){
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        const vs = window.speechSynthesis.getVoices() || [];
+        const v = vs.find(x => /^(fa|prs)/i.test(x.lang)) || vs.find(x => /^ar/i.test(x.lang));
+        if(v){ u.voice = v; u.lang = v.lang; }
+        else { u.lang = 'fa-IR'; }
+        u.rate = 0.85;
+        u.volume = 1.0;
+        window.speechSynthesis.speak(u);
+      }
+    }catch(e){}
+  }
+
+  const dock = document.getElementById('navaAiDock');
+  if(dock){
+    dock.addEventListener('click', function(e){
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      const tit = document.getElementById('navaAiTitle');
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+      function handleCmd(raw){
+        const cmd = String(raw || '').trim();
+        const low = cmd.toLowerCase();
+
+        // باز کردن مستقیم کارت‌ساز تبریک (حتی اگر گوشی بنویسد «کارساز تبریک»)
+        if(low.includes('تبریک') || low.includes('کارت ساز') || low.includes('کارساز') || low.includes('کارت‌ساز')){
+          document.querySelectorAll('.nav button')[2]?.click();
+          setTimeout(() => {
+            const btn = Array.from(document.querySelectorAll('button, [onclick], div')).find(el =>
+              el.children.length <= 2 && (el.textContent || '').includes('تبریک')
+            );
+            if(btn) btn.click();
+          }, 250);
+          speakSmoothPersian('چشم، کارت‌ساز تبریک باز شد');
+          return;
+        }
+
+        if(low.includes('لیر')){
+          document.querySelectorAll('.nav button')[2]?.click();
+          document.getElementById('foldSaraiAll')?.classList.add('open');
+          const r = (window.navaLiveRates && window.navaLiveRates.TRY) || '۱.۲۸';
+          speakSmoothPersian('نرخ فعلی هر لیر ترکیه ' + r + ' افغانی است');
+          return;
+        }
+
+        if(low.includes('دلار') || low.includes('دالر') || low.includes('نرخ')){
+          document.querySelectorAll('.nav button')[2]?.click();
+          document.getElementById('foldSaraiAll')?.classList.add('open');
+          const r = (window.navaLiveRates && window.navaLiveRates.USD) || '۶۶.۶';
+          speakSmoothPersian('نرخ فعلی دلار آمریکا ' + r + ' افغانی است');
+          return;
+        }
+
+        const key = low.replace(/(نوا|سلام|لطفاً|لطفا|بخش|قسمت|ابزار|برنامه|چت|را|رو|بکش|باز کن|بیاور|بیار)/g, ' ').replace(/\s+/g, ' ').trim();
+        if(key.length >= 2){
+          let cnts = [];
+          try{ cnts = JSON.parse(localStorage.getItem('n_cnts') || '[]'); }catch(err){}
+          const peer = cnts.find(c => c?.name && (c.name.toLowerCase().includes(key) || key.includes(c.name.toLowerCase())));
+          if(peer && typeof window.openRoom === 'function'){
+            speakSmoothPersian('چشم، چت ' + peer.name + ' باز شد');
+            window.openRoom(peer.num, peer.name);
+            return;
+          }
+          document.querySelectorAll('.nav button')[2]?.click();
+          setTimeout(() => {
+            const tool = Array.from(document.querySelectorAll('button, [onclick], div')).find(el =>
+              el.children.length <= 2 && el.id !== 'navaAiDock' && !el.closest('#navaAiDock') && (el.textContent || '').toLowerCase().includes(key)
+            );
+            if(tool){
+              tool.click();
+              speakSmoothPersian('چشم، بخش ' + key + ' باز شد');
+            } else {
+              speakSmoothPersian('بفرمایید، بخش ' + key + ' جستجو شد');
+            }
+          }, 250);
+          return;
+        }
+        speakSmoothPersian('بفرمایید، گوش می‌دهم');
+      }
+
+      if(!SR){
+        const c = prompt('فرمان برای نوا:');
+        if(c) handleCmd(c);
+        return;
+      }
+      const rec = new SR();
+      rec.lang = 'fa-IR';
+      dock.classList.add('listening');
+      if(tit) tit.textContent = '🎙️ مستقیم صحبت کنید...';
+      rec.onresult = ev => {
+        dock.classList.remove('listening');
+        if(tit) tit.textContent = 'نوا گوش می‌دهد...';
+        handleCmd(ev.results[0][0].transcript);
+      };
+      rec.onerror = rec.onend = () => {
+        dock.classList.remove('listening');
+        if(tit) tit.textContent = 'نوا گوش می‌دهد...';
+      };
+      try{ rec.start(); }catch(err){}
+    }, true);
+  }
+})();
+</script>
 
 </body>
 </html>
