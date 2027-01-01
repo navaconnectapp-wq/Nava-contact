@@ -3633,6 +3633,188 @@ window.endC = function(){
   setInterval(updatePresenceAndBadges, 4000);
 })();
 </script>
+<script>
+(function(){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  const myId = String(localStorage.getItem('nava_id') || '').trim().toLowerCase().replace(/^0/, '');
+  const myName = localStorage.getItem('nava_name') || 'کاربر نوا';
+  let activeChat = null, replyQuote = null, lastChatHash = '', selKey = null, selData = null;
+
+  function cleanId(r){
+    let s = String(r||'').trim().toLowerCase();
+    if(!s) return '';
+    if(s.startsWith('grp_') || s==='nava_bot') return s;
+    if(/[a-z]/.test(s)) return s.replace(/[^a-z0-9_]/g,'');
+    let d = s.replace(/\D/g,'');
+    if(d.startsWith('00')) d = d.slice(2);
+    if((d.startsWith('90')||d.startsWith('98')) && d.length===12) return d.slice(2);
+    if(d.startsWith('93') && d.length===11) return d.slice(2);
+    if(d.startsWith('0') && (d.length===10||d.length===11)) return d.slice(1);
+    return d;
+  }
+  function roomKey(a,b){
+    if(String(a).startsWith('grp_')) return a;
+    if(String(b).startsWith('grp_')) return b;
+    return [cleanId(a), cleanId(b)].sort().join('_');
+  }
+
+  // ۱. زنده کردن منوی سه نقطه (⋮) و ایموجی (😊)
+  window.tgChatMenu = function(e){
+    if(e) e.stopPropagation();
+    const m = document.getElementById('chatMenu');
+    if(m) m.style.display = (m.style.display === 'flex') ? 'none' : 'flex';
+  };
+  window.tgEmoji = function(e){
+    if(e) e.stopPropagation();
+    const ep = document.getElementById('emojiPop');
+    if(!ep) return;
+    if(!ep.innerHTML){
+      ep.innerHTML = ['❤️','😂','👍','🙏','🔥','😍','👏','🌹','😊','😭','👌','🎉','💯','🤝','🥰','😎']
+        .map(x => '<button type="button" onclick="insEmoji(\''+x+'\')">'+x+'</button>').join('');
+    }
+    ep.style.display = (ep.style.display === 'grid') ? 'none' : 'grid';
+  };
+  window.insEmoji = function(x){ const i = document.getElementById('mInp'); if(i){ i.value += x; i.focus(); } };
+
+  // ۲. زنده کردن ریپلای (پاسخ) و منوی واکنش روی پیام‌ها
+  window.setReply = function(txt){
+    replyQuote = String(txt||'').slice(0, 55);
+    document.getElementById('replyTxt').textContent = '↩️ ' + replyQuote;
+    document.getElementById('replyBar').style.display = 'flex';
+    document.getElementById('mInp')?.focus();
+  };
+  window.cancelReply = function(){ replyQuote = null; document.getElementById('replyBar').style.display = 'none'; };
+  window.triggerBarReply = function(){
+    document.getElementById('navaReactBar').style.display = 'none';
+    if(!selData) return;
+    window.setReply(selData.txt || (selData.img ? '📷 تصویر' : (selData.aud ? '🎤 پیام صوتی' : 'پیام')));
+  };
+  window.applyMsgReaction = async function(emoji){
+    document.getElementById('navaReactBar').style.display = 'none';
+    if(!activeChat || !selKey || !myId) return;
+    const url = DB + '/chats/' + roomKey(myId, activeChat) + '/' + selKey + '/reactions/' + myId + '.json';
+    if(selData?.reactions?.[myId] === emoji) await fetch(url, {method:'DELETE'});
+    else await fetch(url, {method:'PUT', body: JSON.stringify(emoji)});
+    lastChatHash = ''; window.loadChat();
+  };
+  window.triggerBarZoom = function(){
+    document.getElementById('navaReactBar').style.display = 'none';
+    if(selData?.img){
+      const m = document.getElementById('modalBox');
+      m.innerHTML = '<div style="position:relative;max-width:95vw;margin:auto"><button class="btn-r" style="position:absolute;top:10px;right:10px" onclick="document.getElementById(\'modalBox\').style.display=\'none\'">✕</button><img src="'+selData.img+'" style="max-width:100%;max-height:85vh;border-radius:16px"></div>';
+      m.style.display = 'flex';
+    }
+  };
+
+  // ۳. باز کردن چت و نمایش کامل پیام‌ها (متن، عکس، صدا، ویدیو، ریپلای، لایک)
+  window.openRoom = function(rawNum, name){
+    const num = cleanId(rawNum);
+    if(!num) return;
+    activeChat = num; lastChatHash = '';
+    document.getElementById('crTitle').textContent = name || rawNum;
+    document.getElementById('crSub').textContent = rawNum;
+    document.getElementById('crPeerAv').textContent = (name||rawNum||'ن')[0];
+    document.getElementById('chatRoom').style.display = 'flex';
+    window.loadChat();
+  };
+  window.closeRoom = function(){ activeChat = null; window.cancelReply(); document.getElementById('chatRoom').style.display = 'none'; };
+
+  window.loadChat = async function(){
+    if(!activeChat || !myId) return;
+    try{
+      const r = await fetch(DB + '/chats/' + roomKey(myId, activeChat) + '.json');
+      const data = await r.json();
+      const b = document.getElementById('cBox');
+      if(!b) return;
+      if(!data){ b.innerHTML = '<div style="text-align:center;color:#94a3b8;margin-top:30px">هنوز پیامی نیست</div>'; return; }
+      const entries = Object.entries(data).sort((a,b)=>(a[1].t||0)-(b[1].t||0));
+      const hash = entries.map(e=>e[0]+':'+(e[1].seen?1:0)+':'+JSON.stringify(e[1].reactions||'')).join('|');
+      if(hash === lastChatHash) return;
+      lastChatHash = hash; b.innerHTML = '';
+
+      entries.forEach(([k,m])=>{
+        const isMe = cleanId(m.from) === myId;
+        const div = document.createElement('div');
+        div.className = 'msg ' + (isMe ? 'me' : 'ot');
+        div.onclick = function(e){
+          e.stopPropagation(); selKey = k; selData = m;
+          const bar = document.getElementById('navaReactBar');
+          if(bar){
+            document.getElementById('navaZoomPicBtn').style.display = m.img ? 'inline-flex' : 'none';
+            bar.style.display = 'flex';
+            const rc = div.getBoundingClientRect();
+            bar.style.top = (rc.top > 65 ? rc.top - 52 : rc.bottom + 8) + 'px';
+            bar.style.left = '50%'; bar.style.transform = 'translateX(-50%)';
+          }
+        };
+        if(m.reply){ const rq = document.createElement('div'); rq.style.cssText='font-size:11px;background:rgba(0,0,0,0.25);border-right:2.5px solid #00f5e4;padding:4px 8px;border-radius:8px;margin-bottom:5px;color:#cbd5e1'; rq.textContent='↩️ '+m.reply; div.appendChild(rq); }
+        if(m.img){ const im = document.createElement('img'); im.src = m.img; im.style.cssText='max-width:210px;border-radius:10px;display:block;margin-bottom:4px'; div.appendChild(im); }
+        if(m.vid){ const vd = document.createElement('video'); vd.src = m.vid; vd.controls = true; vd.style.cssText='max-width:210px;border-radius:10px;display:block;margin-bottom:4px'; div.appendChild(vd); }
+        if(m.aud){ const au = document.createElement('audio'); au.src = m.aud; au.controls = true; au.style.cssText='max-width:210px;height:36px;display:block;margin-bottom:4px'; div.appendChild(au); }
+        if(m.txt){ const td = document.createElement('div'); td.textContent = m.txt; div.appendChild(td); }
+        if(m.reactions){ const rx = document.createElement('div'); rx.className='nava-msg-reactions'; rx.textContent = Object.values(m.reactions).join(' '); div.appendChild(rx); }
+        const tm = m.t ? new Date(m.t).toLocaleTimeString('fa-IR',{hour:'2-digit',minute:'2-digit'}) : '';
+        const td2 = document.createElement('div'); td2.className = 'm-tm'; td2.innerHTML = '<span>'+tm+'</span>' + (isMe ? (m.seen?'<span class="tk-r">✓✓</span>':'<span class="tk-s">✓</span>') : '');
+        div.appendChild(td2); b.appendChild(div);
+      });
+      b.scrollTop = b.scrollHeight;
+    }catch(e){}
+  };
+
+  window.sndMsg = async function(){
+    if(!activeChat || !myId) return;
+    const inp = document.getElementById('mInp'), txt = (inp?.value || '').trim();
+    if(!txt) return;
+    inp.value = ''; const rq = replyQuote; window.cancelReply();
+    const body = {from: myId, fromName: myName, to: activeChat, txt, t: Date.now(), seen: false};
+    if(rq) body.reply = rq;
+    await fetch(DB + '/chats/' + roomKey(myId, activeChat) + '.json', {method:'POST', body: JSON.stringify(body)});
+    lastChatHash = ''; window.loadChat();
+  };
+
+  // ۴. زنده کردن ارسال عکس/ویدیو (📷) و ضبط صدای ویس (🎤)
+  window.sndChatImg = function(inp){
+    const f = inp.files && inp.files[0]; if(!f || !activeChat) return; inp.value = '';
+    const r = new FileReader();
+    r.onload = async e => {
+      const isVid = f.type.startsWith('video');
+      const payload = {from: myId, fromName: myName, to: activeChat, t: Date.now(), seen: false};
+      if(isVid) payload.vid = e.target.result; else payload.img = e.target.result;
+      await fetch(DB + '/chats/' + roomKey(myId, activeChat) + '.json', {method:'POST', body: JSON.stringify(payload)});
+      lastChatHash = ''; window.loadChat();
+    };
+    r.readAsDataURL(f);
+  };
+  document.getElementById('chatPicInp')?.setAttribute('accept', 'image/*,video/*');
+
+  let vRec = null, vChunks = [], isRec = false;
+  window.toggleVoiceRec = async function(){
+    const btn = document.getElementById('navaVoiceBtn');
+    if(isRec && vRec){ vRec.stop(); return; }
+    try{
+      const s = await navigator.mediaDevices.getUserMedia({audio: true});
+      vChunks = []; vRec = new MediaRecorder(s); isRec = true;
+      if(btn){ btn.style.background = '#ef4444'; btn.style.color = '#fff'; }
+      vRec.ondataavailable = e => { if(e.data.size > 0) vChunks.push(e.data); };
+      vRec.onstop = () => {
+        isRec = false; s.getTracks().forEach(t=>t.stop());
+        if(btn){ btn.style.background = ''; btn.style.color = ''; }
+        const rd = new FileReader();
+        rd.onloadend = async () => {
+          if(activeChat){
+            await fetch(DB + '/chats/' + roomKey(myId, activeChat) + '.json', {method:'POST', body: JSON.stringify({from: myId, fromName: myName, to: activeChat, aud: rd.result, t: Date.now(), seen: false})});
+            lastChatHash = ''; window.loadChat();
+          }
+        };
+        rd.readAsDataURL(new Blob(vChunks, {type: 'audio/webm'}));
+      };
+      vRec.start();
+    }catch(e){ alert('دسترسی میکروفون داده نشد'); }
+  };
+
+  setInterval(()=>{ if(activeChat) window.loadChat(); }, 2500);
+})();
+</script>
 
 </body>
 </html>
