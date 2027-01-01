@@ -866,6 +866,173 @@ window.fetchRates();
   }
 })();
 </script>
+<script>
+const worldCurrencies = [
+  {code:'USD', name:'🇺🇸 دلار آمریکا', def:66.60},
+  {code:'EUR', name:'🇪🇺 یورو اروپا', def:70.40},
+  {code:'TRY', name:'🇹🇷 لیر ترکیه', def:1.28},
+  {code:'GBP', name:'🇬🇧 پوند انگلیس', def:84.50},
+  {code:'SAR', name:'🇸🇦 ریال سعودی', def:17.76},
+  {code:'AED', name:'🇦🇪 درهم امارات', def:18.13},
+  {code:'CAD', name:'🇨🇦 دلار کانادا', def:47.80},
+  {code:'AUD', name:'🇦🇺 دلار استرالیا', def:43.20},
+  {code:'CHF', name:'🇨🇭 فرانک سوئیس', def:75.10},
+  {code:'RUB', name:'🇷🇺 روبل روسیه', def:0.68},
+  {code:'PKR', name:'🇵🇰 ۱۰۰۰ کلدار', def:240.0, mul:1000},
+  {code:'IRR', name:'🇮🇷 ۱۰۰۰ تومان', def:0.85, fixed:true}
+];
+
+window.navaRatesMap = {};
+worldCurrencies.forEach(c => window.navaRatesMap[c.code] = c.def);
+
+window.fetchRates = async function(){
+  try{
+    const url = 'https://' + 'open.er-api' + '.com/v6/latest/USD';
+    const res = await fetch(url);
+    const data = await res.json();
+    if(data && data.rates && data.rates.AFN){
+      const afn = data.rates.AFN;
+      worldCurrencies.forEach(c => {
+        if(c.fixed) return;
+        if(c.code === 'USD') window.navaRatesMap.USD = +afn.toFixed(2);
+        else if(data.rates[c.code]){
+          const val = (afn / data.rates[c.code]) * (c.mul || 1);
+          window.navaRatesMap[c.code] = c.mul ? Math.round(val) : +val.toFixed(2);
+        }
+      });
+    }
+  }catch(e){}
+
+  const grid = document.getElementById('ratesGrid');
+  if(grid){
+    grid.innerHTML = worldCurrencies.map(c =>
+      `<div class="card" style="margin:0;padding:8px 10px;display:flex;justify-content:space-between;align-items:center">
+        <span>${c.name}</span>
+        <b style="color:var(--cy)">${window.navaRatesMap[c.code]}</b>
+      </div>`
+    ).join('');
+  }
+
+  const sel = document.getElementById('fxCur');
+  if(sel){
+    const prev = sel.value || 'USD';
+    sel.innerHTML = worldCurrencies.map(c => `<option value="${c.code}">${c.name}</option>`).join('');
+    sel.value = prev;
+  }
+  window.calcFx();
+};
+
+window.calcFx = function(){
+  const amt = parseFloat(document.getElementById('fxAmt')?.value) || 0;
+  const code = document.getElementById('fxCur')?.value || 'USD';
+  const curObj = worldCurrencies.find(x => x.code === code);
+  const unitRate = (window.navaRatesMap[code] || 66.6) / (curObj?.mul || 1);
+  const out = document.getElementById('fxRes');
+  if(out) out.textContent = Math.round(amt * unitRate).toLocaleString('fa-IR') + ' افغانی';
+};
+
+window.fetchRates();
+setInterval(window.fetchRates, 86400000);
+</script>
+<script>
+function playSoftChime(){
+  try{
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = ctx.createOscillator(), g = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(587.33, ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.14);
+    g.gain.setValueAtTime(0.12, ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.24);
+    osc.connect(g); g.connect(ctx.destination);
+    osc.start(); osc.stop(ctx.currentTime + 0.25);
+  }catch(e){}
+}
+
+window.triggerVoice = function(){
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const sub = document.getElementById('navaAiSub');
+  const tit = document.getElementById('navaAiTitle');
+
+  function executeMasterCmd(raw){
+    const cmd = String(raw || '').trim();
+    const low = cmd.replace(/[\s‌]+/g, '').toLowerCase();
+    playSoftChime();
+
+    // فرمان‌های بیرون از برنامه (گوگل، یوتیوب، نقشه، واتساپ)
+    if(low.includes('گوگل') || low.includes('جستجو')){
+      const q = cmd.replace(/(نوا|در گوگل|گوگل|جستجو کن|بگرد)/g, '').trim();
+      if(sub) sub.textContent = '💠 جستجو در گوگل...';
+      window.open('https://google.com' + encodeURIComponent(q || cmd), '_blank');
+      return;
+    }
+    if(low.includes('یوتیوب')){
+      const q = cmd.replace(/(نوا|یوتیوب|باز کن)/g, '').trim();
+      if(sub) sub.textContent = '💠 باز کردن یوتیوب...';
+      window.open('https://youtube.com' + encodeURIComponent(q || ''), '_blank');
+      return;
+    }
+    if(low.includes('نقشه') || low.includes('آدرس')){
+      const q = cmd.replace(/(نوا|نقشه|آدرس|را نشان بده|باز کن)/g, '').trim();
+      if(sub) sub.textContent = '💠 باز کردن نقشه...';
+      window.open('https://google.com' + encodeURIComponent(q || 'Kabul'), '_blank');
+      return;
+    }
+    if(low.includes('واتساپ')){ window.location.href = 'https://wa.me'; return; }
+
+    // نرخ هر ۱۲ ارز جهانی
+    for(const c of worldCurrencies){
+      const shortName = c.name.replace(/[^\u0600-\u06FFa-zA-Z]/g, '').toLowerCase();
+      if(low.includes(shortName.slice(0,3)) || low.includes(c.code.toLowerCase())){
+        window.switchTab(2);
+        if(sub) sub.textContent = '💠 نرخ ' + c.name + ': ' + window.navaRatesMap[c.code] + ' افغانی';
+        return;
+      }
+    }
+
+    // تماس یا باز کردن چت مخاطب
+    const cleanName = cmd.replace(/(نوا|سلام|لطفاً|بخش|چت|صفحه|را|رو|باز کن|بیاور|بکش|زنگ بزن|تماس بگیر|تصویری|صوتی)/g, ' ').replace(/[\s‌]+/g, '').toLowerCase();
+    let cnts = []; try{ cnts = JSON.parse(localStorage.getItem('n_cnts')||'[]'); }catch(e){}
+    const peer = cleanName.length >= 2 ? cnts.find(x => (x.name||'').replace(/[\s‌]+/g,'').toLowerCase().includes(cleanName)) : null;
+
+    if(peer){
+      if(low.includes('زنگ') || low.includes('تماس')){
+        window.switchTab(1);
+        const inp = document.getElementById('trgId'); if(inp) inp.value = peer.num;
+        if(sub) sub.textContent = '💠 در حال تماس با ' + peer.name + '...';
+        setTimeout(() => { if(typeof startCall === 'function') startCall(low.includes('تصویری')); }, 500);
+      } else if(typeof openRoom === 'function'){
+        openRoom(peer.num, peer.name);
+        if(sub) sub.textContent = '💠 چت ' + peer.name + ' باز شد';
+      }
+      return;
+    }
+
+    // تمام بخش‌ها و ابزارهای درون برنامه
+    if(low.includes('استوری') || low.includes('وضعیت')){ window.switchTab(0); if(typeof addMyStory==='function') addMyStory(); return; }
+    if(low.includes('مخاطب')){ window.addNewContact(); return; }
+    if(low.includes('تبریک') || low.includes('کارت')){ window.openCardMaker(); return; }
+    if(low.includes('رسید') || low.includes('حواله')){ window.openReceiptTool(); return; }
+    if(low.includes('اصالت') || low.includes('گوشی') || low.includes('سریال')){ window.openImeiTool(); return; }
+    if(low.includes('مدیر') || low.includes('پنل')){ if(typeof openAdminPanel==='function') openAdminPanel(); return; }
+    if(low.includes('ابزار') || low.includes('منو')){ window.openPlusMenu(); return; }
+    if(low.includes('شب') || low.includes('روز') || low.includes('تاریک')){ window.toggleDrawer(); return; }
+    if(low.includes('شماره') || low.includes('کیبورد')){ window.switchTab(1); return; }
+    if(low.includes('پروفایل') || low.includes('صرافی') || low.includes('ارز')){ window.switchTab(2); return; }
+    if(low.includes('چت') || low.includes('خانه')){ window.switchTab(0); return; }
+
+    if(sub) sub.textContent = '💠 شنیدم: «' + cmd + '»';
+  }
+
+  if(!SR){ const c=prompt('فرمان شما برای نوا:'); if(c) executeMasterCmd(c); return; }
+  const rec = new SR(); rec.lang = 'fa-IR';
+  document.getElementById('navaAiDock')?.classList.add('listening');
+  if(tit) tit.textContent = '🎙️ مستقیم صحبت کنید...';
+  rec.onresult = ev => { document.getElementById('navaAiDock')?.classList.remove('listening'); if(tit) tit.textContent = 'نوا گوش می‌دهد...'; executeMasterCmd(ev.results[0][0].transcript); };
+  rec.onerror = rec.onend = () => { document.getElementById('navaAiDock')?.classList.remove('listening'); if(tit) tit.textContent = 'نوا گوش می‌دهد...'; };
+  try{ rec.start(); }catch(e){}
+};
+</script>
 
 </body>
 </html>
