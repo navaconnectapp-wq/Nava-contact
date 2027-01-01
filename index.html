@@ -3170,6 +3170,178 @@ window.trTextGlobal = async function(txt, toLang){
   };
 })();
 </script>
+<script>
+(function(){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  let ringAudioCtx = null;
+  let outgoingTimer = null;
+  let incomingTimer = null;
+
+  function getRingCtx(){
+    if(!ringAudioCtx){
+      ringAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if(ringAudioCtx.state === 'suspended'){
+      ringAudioCtx.resume();
+    }
+    return ringAudioCtx;
+  }
+
+  // باز کردن قفل صدای گوشی با اولین لمس صفحه
+  document.addEventListener('touchstart', () => { try{ getRingCtx(); }catch(e){} }, {once: true});
+  document.addEventListener('click', () => { try{ getRingCtx(); }catch(e){} }, {once: true});
+
+  // ۱. صدای زنگ ملودیک و مداوم برای تماس ورودی (وقتی کسی به شما زنگ می‌زند)
+  function playIncomingMelody(){
+    try{
+      const ctx = getRingCtx();
+      const now = ctx.currentTime;
+      const notes = [
+        {f: 659.25, t: 0.00, d: 0.16},
+        {f: 880.00, t: 0.17, d: 0.16},
+        {f: 1046.50, t: 0.34, d: 0.18},
+        {f: 880.00, t: 0.54, d: 0.16},
+        {f: 1174.66, t: 0.72, d: 0.45}
+      ];
+      notes.forEach(n => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(n.f, now + n.t);
+        gain.gain.setValueAtTime(0.01, now + n.t);
+        gain.gain.linearRampToValueAtTime(0.95, now + n.t + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + n.t + n.d);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + n.t);
+        osc.stop(now + n.t + n.d + 0.03);
+      });
+      if(navigator.vibrate) navigator.vibrate([700, 350, 700]);
+    }catch(e){}
+  }
+
+  // ۲. صدای بوق انتظار مداوم برای تماس خروجی (وقتی شما زنگ می‌زنید: تووو... تووو...)
+  function playOutgoingBeep(){
+    try{
+      const ctx = getRingCtx();
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(425, now);
+      gain.gain.setValueAtTime(0.01, now);
+      gain.gain.linearRampToValueAtTime(0.55, now + 0.05);
+      gain.gain.setValueAtTime(0.55, now + 1.25);
+      gain.gain.linearRampToValueAtTime(0.001, now + 1.35);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 1.4);
+    }catch(e){}
+  }
+
+  // بازنویسی توابع زنگ مداوم تا زمان پاسخ یا قطع تماس
+  window.startRing = function(){
+    window.stopRing();
+    playIncomingMelody();
+    incomingTimer = setInterval(() => {
+      const incVisible = document.getElementById('incUI')?.style.display === 'flex';
+      if(incVisible){
+        playIncomingMelody();
+      } else {
+        window.stopRing();
+      }
+    }, 2300);
+  };
+
+  window.stopRing = function(){
+    if(incomingTimer){ clearInterval(incomingTimer); incomingTimer = null; }
+    if(navigator.vibrate) navigator.vibrate(0);
+  };
+
+  window.startDialTone = function(){
+    window.stopDialTone();
+    playOutgoingBeep();
+    outgoingTimer = setInterval(() => {
+      const stTxt = document.getElementById('callStTxt')?.textContent || '';
+      const callVisible = document.getElementById('callUI')?.style.display === 'block';
+      if(callVisible && stTxt.includes('در حال تماس')){
+        playOutgoingBeep();
+      } else {
+        window.stopDialTone();
+      }
+    }, 3200);
+  };
+
+  window.stopDialTone = function(){
+    if(outgoingTimer){ clearInterval(outgoingTimer); outgoingTimer = null; }
+  };
+
+  // اتصال قطعی بوق انتظار به دکمه تماس و قطع خودکار هنگام وصل شدن
+  const origGoCall = window.goCall;
+  if(typeof origGoCall === 'function'){
+    window.goCall = async function(v){
+      window.startDialTone();
+      return origGoCall.apply(this, arguments);
+    };
+  }
+
+  // پایش وضعیت صفحه تماس ورودی و مکالمه برای قطع و وصل دقیق زنگ
+  setInterval(() => {
+    const incUI = document.getElementById('incUI');
+    if(incUI && incUI.style.display === 'flex' && !incomingTimer){
+      window.startRing();
+    }
+    const stTxt = document.getElementById('callStTxt')?.textContent || '';
+    if(stTxt.includes('مکالمه')){
+      window.stopDialTone();
+      window.stopRing();
+    }
+  }, 600);
+
+  // ۳. اصلاح دکمه بازگشت به چت (💬) در شماره‌گیر و در حین تماس
+  const callTabBtns = document.querySelectorAll('#t-call .btns button');
+  if(callTabBtns[2]){
+    callTabBtns[2].onclick = function(e){
+      e.stopPropagation();
+      const raw = (document.getElementById('trgId')?.value || '').trim();
+      if(!raw){
+        document.querySelectorAll('.nav button')[0]?.click();
+        return;
+      }
+      let cnts = [];
+      try{ cnts = JSON.parse(localStorage.getItem('n_cnts') || '[]'); }catch(err){}
+      const found = cnts.find(c => c.num === raw || c.raw === raw);
+      if(typeof window.openRoom === 'function'){
+        window.openRoom(raw, found ? found.name : raw);
+      }
+    };
+  }
+
+  // دکمه 💬 روی نوار تماس: کوچک کردن تماس در بالا و باز کردن اتاق چت همان شخص
+  window.tgMinCall = function(e){
+    if(e && e.stopPropagation) e.stopPropagation();
+    const callUI = document.getElementById('callUI');
+    if(!callUI) return;
+    if(callUI.style.height === '88px'){
+      callUI.style.height = '100%';
+      callUI.style.borderBottom = 'none';
+    } else {
+      callUI.style.height = '88px';
+      callUI.style.borderBottom = '2px solid #00f5e4';
+      const target = (document.getElementById('trgId')?.value || '').trim();
+      if(target && typeof window.openRoom === 'function'){
+        let cnts = [];
+        try{ cnts = JSON.parse(localStorage.getItem('n_cnts') || '[]'); }catch(err){}
+        const found = cnts.find(c => c.num === target || c.raw === target);
+        window.openRoom(target, found ? found.name : target);
+      } else {
+        document.querySelectorAll('.nav button')[0]?.click();
+      }
+    }
+  };
+})();
+</script>
 
 </body>
 </html>
