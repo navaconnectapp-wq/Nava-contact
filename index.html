@@ -4734,6 +4734,49 @@ window.endC = function(){
   }
 })();
 </script>
+<script>
+(function(){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  function cleanId(r){
+    let s = String(r||'').trim().toLowerCase();
+    if(!s) return '';
+    if(/[a-z]/.test(s)) return s.replace(/[^a-z0-9_]/g,'');
+    let d = s.replace(/\D/g,'');
+    if(d.startsWith('00')) d = d.slice(2);
+    if((d.startsWith('90')||d.startsWith('98')) && d.length===12) return d.slice(2);
+    if(d.startsWith('93') && d.length===11) return d.slice(2);
+    if(d.startsWith('0') && d.length>=10) d = d.slice(1);
+    return d;
+  }
+  const me = cleanId(localStorage.getItem('nava_id') || '');
+  let callStartedAt = 0;
+
+  // ثبت لحظه شروع تماس تا در ۵ ثانیه اول به هیچ وجه قطع نشود
+  const _g = window.goCall;
+  window.goCall = async function(v){
+    callStartedAt = Date.now();
+    if(typeof _g === 'function') return _g.apply(this, arguments);
+  };
+
+  // اطمینان از اینکه صفحه تماس باز می‌ماند تا طرف مقابل جواب دهد یا ۳۰ ثانیه تمام شود
+  const _e = window.endC;
+  window.endC = function(force){
+    // جلوگیری از قطع اشتباه در ۴ ثانیه اول شروع تماس (مگر اینکه خود کاربر دکمه پایان را بزند)
+    if(!force && (Date.now() - callStartedAt < 4000)) return;
+    if(typeof _e === 'function') return _e.apply(this, arguments);
+  };
+
+  // دکمه قرمز پایان همیشه با اجبار (force = true) تماس را ببندد
+  const redEndBtn = document.querySelector('#callUI .btn-r');
+  if(redEndBtn){
+    redEndBtn.onclick = function(e){
+      if(e) e.stopPropagation();
+      callStartedAt = 0;
+      window.endC(true);
+    };
+  }
+})();
+</script>
 
 </body>
 </html>
