@@ -6032,6 +6032,220 @@ window.smartPhoneNorm = function(raw){
   }
 })();
 </script>
+<script>
+// ۱. موتور جهانی استانداردسازی شماره تمام کشورهای دنیا (E.164)
+window.smartPhoneNorm = function(raw){
+  let s = String(raw || '').trim();
+  if(!s) return '';
+  if(s.startsWith('grp_') || s === 'nava_bot') return s;
+
+  // تبدیل ارقام فارسی و عربی به انگلیسی
+  s = s.replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d))
+       .replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))
+       .toLowerCase();
+
+  if(/[a-z]/.test(s)) return s.replace(/[^a-z0-9_]/g, '');
+
+  const hasPlus = s.startsWith('+') || s.startsWith('00');
+  let d = s.replace(/\D/g, '');
+  if(d.startsWith('00')) d = d.slice(2);
+
+  // حذف صفر اول برای شماره‌های داخلی (مثل 0538 یا 078 یا 0912)
+  if(!hasPlus && d.startsWith('0') && d.length >= 9){
+    return d.slice(1);
+  }
+
+  // استخراج شماره اصلی از پیش‌شماره تمام کشورهای دنیا (آمریکا/کانادا 1، روسیه/قزاقستان 7، و کدهای ۲ و ۳ رقمی جهان)
+  if(hasPlus || d.length > 10){
+    if((d.startsWith('1') || d.startsWith('7')) && d.length === 11) return d.slice(1);
+    const cc2 = /^(20|27|30|31|32|33|34|36|39|40|41|43|44|45|46|47|48|49|51|52|53|54|55|56|57|58|60|61|62|63|64|65|66|81|82|84|86|90|91|92|93|94|95|98)/;
+    if(cc2.test(d) && d.length >= 11) return d.slice(2);
+    if(d.length >= 12) return d.slice(3); // پیش‌شماره‌های ۳ رقمی (مثل 971 امارات، 992 تاجیکستان، 358 فنلاند و...)
+  }
+
+  if(d.startsWith('0')) d = d.slice(1);
+  return d;
+};
+
+// ۲. اصلاح نمایش جهت شماره‌ها (چپ به راست) و ادغام مخاطبین تکراری از سراسر جهان
+(function(){
+  const st = document.createElement('style');
+  st.textContent = '#chatList .cnt-item div[style*="direction:ltr"], #chatList .cnt-item small { direction: ltr !important; unicode-bidi: isolate !important; text-align: right !important; display: inline-block; }';
+  document.head.appendChild(st);
+
+  try{
+    let cnts = JSON.parse(localStorage.getItem('n_cnts') || '[]');
+    const merged = [], map = new Map();
+    cnts.forEach(c => {
+      if(!c) return;
+      const key = window.smartPhoneNorm(c.num || c.raw);
+      if(!key) return;
+      if(map.has(key)){
+        const old = map.get(key);
+        if(old.name.includes('ناشناس') && c.name && !c.name.includes('ناشناس')) old.name = c.name;
+      } else {
+        const obj = {...c, num: key};
+        map.set(key, obj);
+        merged.push(obj);
+      }
+    });
+    localStorage.setItem('n_cnts', JSON.stringify(merged));
+    if(typeof window.rndC === 'function') window.rndC();
+  }catch(e){}
+})();
+</script>
+<script>
+(function(){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  const norm = window.smartPhoneNorm;
+  const me = norm(localStorage.getItem('nava_id') || '');
+  let lastRenderSig = '';
+
+  // ۱. نمایش کامل پیام‌های صوتی، ویدیویی و متنی در چت (با پشتیبانی از شماره با صفر و بدون صفر)
+  window.loadChat = async function(){
+    const subEl = document.getElementById('crSub');
+    const titleEl = document.getElementById('crTitle');
+    let rawPeer = subEl?.dataset.peer || subEl?.textContent || '';
+    if(!rawPeer || rawPeer.includes('آنلاین') || rawPeer.includes('بازدید')){
+      try{
+        const cnts = JSON.parse(localStorage.getItem('n_cnts') || '[]');
+        const f = cnts.find(c => (c.name||'').trim() === (titleEl?.textContent||'').trim());
+        if(f) rawPeer = f.num;
+      }catch(e){}
+    }
+    const peer = norm(rawPeer);
+    if(!me || !peer) return;
+
+    const pZero = (peer.length >= 8 && !peer.startsWith('grp_') && peer !== 'nava_bot') ? ('0' + peer) : peer;
+    const rk1 = peer.startsWith('grp_') ? peer : [me, peer].sort().join('_');
+    const rk2 = peer.startsWith('grp_') ? peer : [me, pZero].sort().join('_');
+
+    try{
+      const [d1, d2] = await Promise.all([
+        fetch(DB + '/chats/' + rk1 + '.json').then(r => r.json()).catch(() => null),
+        rk1 !== rk2 ? fetch(DB + '/chats/' + rk2 + '.json').then(r => r.json()).catch(() => null) : Promise.resolve(null)
+      ]);
+      const all = Object.assign({}, d2 || {}, d1 || {});
+      const b = document.getElementById('cBox');
+      if(!b) return;
+
+      const entries = Object.entries(all).sort((a,b) => (a[1].t||0) - (b[1].t||0));
+      const sig = entries.map(e => e[0] + ':' + (e[1].seen?1:0)).join('|');
+      if(sig === lastRenderSig) return;
+      lastRenderSig = sig;
+      b.innerHTML = '';
+
+      entries.forEach(([k, m]) => {
+        const isMe = norm(m.from) === me;
+        const div = document.createElement('div');
+        div.className = 'msg ' + (isMe ? 'me' : 'ot');
+
+        if(m.reply){
+          const rq = document.createElement('div');
+          rq.style.cssText = 'font-size:11px;background:rgba(0,0,0,0.25);border-right:2px solid #00f5e4;padding:3px 7px;border-radius:6px;margin-bottom:4px;color:#cbd5e1';
+          rq.textContent = '↩️ ' + m.reply;
+          div.appendChild(rq);
+        }
+        if(m.aud){
+          const au = document.createElement('audio');
+          au.src = m.aud; au.controls = true;
+          au.style.cssText = 'max-width:215px;height:38px;display:block;margin-bottom:4px';
+          div.appendChild(au);
+        }
+        if(m.img){
+          const im = document.createElement('img');
+          im.src = m.img; im.style.cssText = 'max-width:210px;border-radius:10px;display:block;margin-bottom:4px';
+          div.appendChild(im);
+        }
+        if(m.vid){
+          const vd = document.createElement('video');
+          vd.src = m.vid; vd.controls = true; vd.style.cssText = 'max-width:210px;border-radius:10px;display:block;margin-bottom:4px';
+          div.appendChild(vd);
+        }
+        if(m.txt){
+          const td = document.createElement('div');
+          td.textContent = m.txt;
+          div.appendChild(td);
+        }
+
+        const tm = m.t ? new Date(m.t).toLocaleTimeString('fa-IR',{hour:'2-digit',minute:'2-digit'}) : '';
+        const td2 = document.createElement('div');
+        td2.className = 'm-tm';
+        td2.innerHTML = '<span>' + tm + '</span>' + (isMe ? (m.seen ? '<span class="tk-r">✓✓</span>' : '<span class="tk-s">✓</span>') : '');
+        div.appendChild(td2);
+        b.appendChild(div);
+      });
+      b.scrollTop = b.scrollHeight;
+    }catch(e){}
+  };
+
+  // ۲. نشانگر سبز روی اسم فرستنده + انتقال فوری به بالای لیست + یک دایره قرمز روی برنامه
+  setInterval(async () => {
+    if(!me) return;
+    try{
+      const r = await fetch(DB + '/chats.json?shallow=true');
+      const rooms = (await r.json()) || {};
+      const unreadPerUser = {};
+      let totalUnread = 0;
+
+      for(const rk of Object.keys(rooms)){
+        const parts = rk.split('_').map(norm);
+        if(!parts.includes(me)) continue;
+        const mRes = await fetch(DB + '/chats/' + rk + '.json?orderBy="$key"&limitToLast=10');
+        const msgs = await mRes.json();
+        if(!msgs) continue;
+        Object.values(msgs).forEach(m => {
+          const sender = norm(m?.from);
+          if(m && sender && sender !== me && m.seen !== true){
+            unreadPerUser[sender] = (unreadPerUser[sender] || 0) + 1;
+            totalUnread++;
+          }
+        });
+      }
+
+      const chatList = document.getElementById('chatList');
+      if(chatList){
+        Array.from(chatList.querySelectorAll('.cnt-item')).forEach(row => {
+          const subTxt = row.querySelector('div[style*="direction:ltr"], small')?.textContent || '';
+          const cid = norm(subTxt);
+          const count = unreadPerUser[cid] || 0;
+          let greenTag = row.querySelector('.nava-sender-green');
+
+          if(count > 0){
+            if(!greenTag){
+              greenTag = document.createElement('span');
+              greenTag.className = 'nava-sender-green';
+              greenTag.style.cssText = 'background:#10b981;color:#041216;font-size:11px;font-weight:bold;padding:3px 9px;border-radius:12px;margin-right:auto;box-shadow:0 0 10px rgba(16,185,129,0.75)';
+              row.appendChild(greenTag);
+            }
+            greenTag.textContent = count + ' جدید';
+            if(chatList.firstElementChild !== row) chatList.insertBefore(row, chatList.firstElementChild);
+          } else if(greenTag){
+            greenTag.remove();
+          }
+        });
+      }
+
+      const chatTab = document.querySelectorAll('.nav button')[0];
+      if(chatTab){
+        chatTab.querySelectorAll('.nava-red-alert, .nava-tab-badge, .nava-clean-tab-bdg, .nava-one-red').forEach(el => el.remove());
+        if(totalUnread > 0){
+          const redBadge = document.createElement('span');
+          redBadge.className = 'nava-one-red';
+          redBadge.style.cssText = 'background:#ef4444;color:#fff;font-size:11px;font-weight:bold;padding:1px 7px;border-radius:10px;margin-right:5px;box-shadow:0 0 8px rgba(239,68,68,0.7)';
+          redBadge.textContent = totalUnread;
+          chatTab.appendChild(redBadge);
+        }
+      }
+
+      if('setAppBadge' in navigator){
+        if(totalUnread > 0) navigator.setAppBadge(totalUnread).catch(()=>{});
+        else navigator.clearAppBadge().catch(()=>{});
+      }
+    }catch(e){}
+  }, 2500);
+})();
+</script>
 
 </body>
 </html>
