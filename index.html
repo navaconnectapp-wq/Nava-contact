@@ -3102,6 +3102,74 @@ window.trTextGlobal = async function(txt, toLang){
   });
 })();
 </script>
+<script>
+(function(){
+  // ۱. اتصال مستقیم و قطعی دکمه‌های تماس داخل صفحه چت (صوتی و تصویری)
+  const crHdr = document.querySelector('.cr-hdr');
+  if(crHdr){
+    const audioBtn = crHdr.querySelector('.hdr-call-a');
+    const videoBtn = crHdr.querySelector('.hdr-call-v');
+
+    function startDirectChatCall(isVideo){
+      // گرفتن شماره/آیدی مخاطب از زیرعنوان بالای چت یا متغیر activeChat
+      const subTxt = (document.getElementById('crSub')?.textContent || '').trim();
+      const target = (typeof activeChat !== 'undefined' && activeChat) ? activeChat : subTxt;
+      
+      if(!target || target === 'گروه نوا'){
+        alert('تماس در این صفحه در دسترس نیست');
+        return;
+      }
+      const inp = document.getElementById('trgId');
+      if(inp) inp.value = target;
+      if(typeof window.goCall === 'function'){
+        window.goCall(isVideo);
+      }
+    }
+
+    if(audioBtn){
+      audioBtn.onclick = function(e){ e.stopPropagation(); startDirectChatCall(false); };
+    }
+    if(videoBtn){
+      videoBtn.onclick = function(e){ e.stopPropagation(); startDirectChatCall(true); };
+    }
+  }
+
+  // ۲. حل مشکل بی‌واکنش ماندن دکمه «از دفترچه تلفن» در مرورگر و WebView
+  window.pickFromPhoneBook = async function(){
+    if('contacts' in navigator && 'ContactsManager' in window){
+      try{
+        const picked = await navigator.contacts.select(['name', 'tel'], {multiple: true});
+        if(!picked || !picked.length) return;
+        let cnts = [];
+        try{ cnts = JSON.parse(localStorage.getItem('n_cnts') || '[]'); }catch(e){}
+        let added = 0;
+        picked.forEach(p => {
+          const nm = (p.name && p.name[0]) ? p.name[0].trim() : '';
+          (p.tel || []).forEach(t => {
+            const clean = String(t).replace(/\D/g, '').replace(/^00/, '').replace(/^(90|98|93)(?=\d{9,10}$)/, '').replace(/^0/, '');
+            if(clean.length >= 7 && !cnts.some(c => c.num === clean)){
+              cnts.unshift({name: nm || t, num: clean, raw: t, lastT: Date.now()});
+              added++;
+            }
+          });
+        });
+        if(added > 0){
+          localStorage.setItem('n_cnts', JSON.stringify(cnts));
+          alert('✅ ' + added + ' مخاطب از دفترچه تلفن اضافه شد');
+          location.reload();
+        } else {
+          alert('این مخاطبین قبلاً در نوا ذخیره شده‌اند');
+        }
+        return;
+      }catch(err){}
+    }
+    // اگر مرورگر اجازه دسترسی مستقیم به دفترچه تلفن نداد:
+    alert('⚠️ مرورگر گوشی اجازه دسترسی مستقیم به دفترچه تلفن را نمی‌دهد؛ لطفاً شماره و نام را در کادر بالا وارد و ذخیره کنید.');
+    const numInp = document.getElementById('cNum');
+    if(numInp) numInp.focus();
+  };
+})();
+</script>
 
 </body>
 </html>
