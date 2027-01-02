@@ -7887,6 +7887,108 @@ button, .cnt-item, .st-item, .nav-btn, input, [onclick] {
   });
 })();
 </script>
+<style>
+  body, .card, .hdr, .nav, .cnt-item, button, b, span, div {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+  input, textarea, #cBox div {
+    -webkit-user-select: text;
+    user-select: text;
+  }
+</style>
+<script>
+(function(){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  const norm = window.normId || (r => String(r||'').trim().toLowerCase().replace(/^0+/,''));
+  const me = norm(localStorage.getItem('nava_id') || '');
+
+  // ۱. جلوگیری از باز شدن منوی سفید کپی/جستجوی کروم هنگام لمس طولانی روی بدنه برنامه
+  document.addEventListener('contextmenu', e => {
+    if(!e.target.closest('input, textarea')) e.preventDefault();
+  });
+
+  // ۲. نمایش عکس پروفایل ذخیره‌شده در دایره پروفایل
+  function applySavedAvatar(){
+    const avData = localStorage.getItem('nava_avatar');
+    const avBox = document.querySelector('#scrProf .wa-av') || Array.from(document.querySelectorAll('#scrProf div')).find(d => d.offsetWidth >= 50 && d.offsetWidth <= 85 && d.offsetHeight >= 50 && d.offsetHeight <= 85 && getComputedStyle(d).borderRadius.includes('50'));
+    if(avBox){
+      if(avData){
+        avBox.innerHTML = `<img src="${avData}" style="width:100%;height:100%;object-fit:cover;border-radius:50%">`;
+      } else {
+        const nm = localStorage.getItem('nava_name') || 'ن';
+        avBox.textContent = nm[0] || 'ن';
+      }
+    }
+  }
+  setInterval(applySavedAvatar, 800);
+
+  // ۳. ارتقای پنجره ویرایش پروفایل با امکان انتخاب و ذخیره عکس پروفایل
+  document.addEventListener('click', e => {
+    const btn = e.target.closest('button');
+    if(!btn || !(btn.textContent || '').includes('ویرایش')) return;
+
+    const curName = localStorage.getItem('nava_name') || 'کاربر نوا';
+    const curAv = localStorage.getItem('nava_avatar') || '';
+    const m = document.getElementById('modalBox');
+    m.innerHTML = `<div class="card" style="width:100%;max-width:345px;border:1.5px solid #00f5e4;text-align:center">
+      <b style="color:#00f5e4;font-size:15px;display:block;margin-bottom:12px">✏️ ویرایش پروفایل نوا</b>
+      <div id="avPreviewBox" style="width:76px;height:76px;border-radius:50%;margin:0 auto 10px;border:2px solid #00f5e4;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:bold;color:#00f5e4;overflow:hidden;background:rgba(0,245,228,0.1)">
+        ${curAv ? `<img src="${curAv}" style="width:100%;height:100%;object-fit:cover">` : (curName[0] || 'ن')}
+      </div>
+      <input type="file" id="profAvFileInp" accept="image/*" style="display:none">
+      <div class="row" style="justify-content:center;gap:8px;margin-bottom:12px">
+        <button type="button" class="btn-g" style="padding:7px 12px;font-size:12px;border-color:#00f5e4;color:#00f5e4" onclick="document.getElementById('profAvFileInp').click()">📷 انتخاب عکس</button>
+        ${curAv ? `<button type="button" class="btn-r" style="padding:7px 12px;font-size:12px" id="remProfAvBtn">حذف عکس</button>` : ''}
+      </div>
+      <div style="text-align:right;font-size:12px;color:var(--mt)">نام نمایشی شما:</div>
+      <input class="inp" id="editProfNameInp" value="${curName}" style="margin:6px 0 14px">
+      <div class="row">
+        <button type="button" class="btn-cy" style="flex:1" id="saveProfEditBtn">ذخیره تغییرات ✓</button>
+        <button type="button" class="btn-r" style="flex:1" onclick="document.getElementById('modalBox').style.display='none'">بستن</button>
+      </div>
+    </div>`;
+    m.style.display = 'flex';
+
+    let newAvatarBase64 = curAv;
+    document.getElementById('profAvFileInp').onchange = ev => {
+      const f = ev.target.files?.[0];
+      if(!f) return;
+      const img = new Image();
+      img.onload = () => {
+        const cv = document.createElement('canvas');
+        cv.width = 180; cv.height = 180;
+        cv.getContext('2d').drawImage(img, 0, 0, 180, 180);
+        newAvatarBase64 = cv.toDataURL('image/jpeg', 0.78);
+        document.getElementById('avPreviewBox').innerHTML = `<img src="${newAvatarBase64}" style="width:100%;height:100%;object-fit:cover">`;
+      };
+      img.src = URL.createObjectURL(f);
+    };
+
+    const remBtn = document.getElementById('remProfAvBtn');
+    if(remBtn) remBtn.onclick = () => {
+      newAvatarBase64 = '';
+      document.getElementById('avPreviewBox').textContent = (document.getElementById('editProfNameInp')?.value || 'ن')[0];
+    };
+
+    document.getElementById('saveProfEditBtn').onclick = () => {
+      const newName = (document.getElementById('editProfNameInp')?.value || '').trim();
+      if(newName){
+        localStorage.setItem('nava_name', newName);
+        document.querySelectorAll('#scrProf b, #scrProf h3').forEach(el => {
+          if((el.textContent || '').trim() === curName) el.textContent = newName;
+        });
+      }
+      if(newAvatarBase64) localStorage.setItem('nava_avatar', newAvatarBase64);
+      else localStorage.removeItem('nava_avatar');
+      applySavedAvatar();
+      if(me) fetch(`${DB}/users/${me}.json`, { method: 'PATCH', body: JSON.stringify({ name: newName || curName, avatar: newAvatarBase64 }) }).catch(()=>{});
+      m.style.display = 'none';
+    };
+  }, true);
+})();
+</script>
 
 </body>
 </html>
