@@ -6008,6 +6008,144 @@ button, .cnt-item, .st-item, .nav-btn, input, [onclick] {
   };
 })();
 </script>
+<script>
+(function(){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  const norm = window.normId || (r => String(r||'').trim().toLowerCase().replace(/^0+/,''));
+  const me = norm(localStorage.getItem('nava_id') || '');
+
+  // ۱. قطع مطلق صدای بوق تکراری «توتو» (فقط در لحظه ارسال دستی پیام صدا بدهد)
+  let allowBeepUntil = 0;
+  document.addEventListener('click', e => {
+    if(e.target.closest('#sendBtn, [onclick*="send"]')) allowBeepUntil = Date.now() + 1500;
+  }, true);
+
+  const origPlay = HTMLAudioElement.prototype.play;
+  HTMLAudioElement.prototype.play = function(){
+    if(!this.loop && Date.now() > allowBeepUntil) return Promise.resolve();
+    return origPlay.apply(this, arguments);
+  };
+  if(window.AudioContext || window.webkitAudioContext){
+    const OrigAC = window.AudioContext || window.webkitAudioContext;
+    const origCreateOsc = OrigAC.prototype.createOscillator;
+    OrigAC.prototype.createOscillator = function(){
+      const osc = origCreateOsc.apply(this, arguments);
+      const origStart = osc.start;
+      osc.start = function(){
+        if(Date.now() > allowBeepUntil && !document.getElementById('incCallBox')?.offsetParent) return;
+        return origStart.apply(this, arguments);
+      };
+      return osc;
+    };
+  }
+
+  // ۲. اصلاح باز شدن فوری گروه‌ها (grp_...) و پشتیبانی نوا + صفر کردن دایره سبز پیام خوانده‌شده
+  const _origOpenRoom = window.openGlassChatRoom;
+  window.openGlassChatRoom = async function(num, name){
+    const rawId = String(num || '').trim();
+    const isGroup = rawId.startsWith('grp_') || (name || '').includes('👥');
+
+    // صفر کردن فوری عدد سبز پیام نخوانده روی همین مخاطب/گروه
+    document.querySelectorAll('.cnt-item').forEach(row => {
+      if((row.textContent || '').includes(name || rawId)){
+        row.querySelectorAll('span, div').forEach(b => {
+          if(/^\d+$/.test((b.textContent || '').trim()) && b.offsetWidth < 36) b.style.display = 'none';
+        });
+      }
+    });
+
+    if(isGroup){
+      window.curPeer = rawId;
+      window.curPeerName = name || rawId;
+      window.curRoomKey = rawId;
+      document.getElementById('crTitle').textContent = window.curPeerName;
+      document.getElementById('crSub').textContent = 'گروه گفتگوی نوا';
+      document.getElementById('chatRoom').style.display = 'flex';
+      const box = document.getElementById('cBox');
+      box.innerHTML = '';
+      const msgs = await (await fetch(`${DB}/chats/${rawId}.json`)).json().catch(()=>null) ||
+                   await (await fetch(`${DB}/groups/${rawId}/msgs.json`)).json().catch(()=>null) || {};
+      const list = Object.values(msgs).filter(m => m && (m.txt || m.img || m.aud));
+      if(!list.length){
+        box.innerHTML = '<div style="text-align:center;color:var(--mt);font-size:12px;margin-top:24px">هنوز پیامی در این گروه ارسال نشده است</div>';
+      } else {
+        box.innerHTML = list.sort((a,b)=>(a.t||0)-(b.t||0)).map(m => {
+          const mine = norm(m.from) === me;
+          return `<div style="align-self:${mine?'flex-start':'flex-end'};background:${mine?'rgba(0,245,228,0.16)':'rgba(255,255,255,0.08)'};padding:8px 12px;border-radius:14px;max-width:80%;margin:4px 0;font-size:13px">
+            ${!mine ? `<div style="font-size:10px;color:var(--cy);margin-bottom:2px">${m.fromName || m.from}</div>` : ''}
+            ${m.img ? `<img src="${m.img}" style="max-width:100%;border-radius:10px;margin-bottom:4px">` : ''}
+            <div>${m.txt || ''}</div>
+          </div>`;
+        }).join('');
+        box.scrollTop = box.scrollHeight;
+      }
+      return;
+    }
+
+    if(typeof _origOpenRoom === 'function') await _origOpenRoom(num, name);
+  };
+
+  // ۳. قفل کردن ترتیب لیست چت تا بالا و پایین نپرد
+  setInterval(() => {
+    const seen = new Set();
+    document.querySelectorAll('.cnt-item').forEach(el => {
+      if((el.textContent || '').toLowerCase().includes('invaliddate')) el.style.display = 'none';
+      const title = (el.querySelector('b, strong, div')?.textContent || '').trim();
+      if(title === 'frotan'){
+        if(seen.has('frotan')) el.style.display = 'none';
+        else seen.add('frotan');
+      }
+    });
+  }, 600);
+})();
+</script>
+
+<script>
+(function(){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  const norm = window.normId || (r => String(r||'').trim().toLowerCase().replace(/^0+/,''));
+  const me = norm(localStorage.getItem('nava_id') || '');
+
+  window.showStoryViewersList = async function(storyTimeKey){
+    const box = document.getElementById('stViewersDrawer');
+    if(!box) return;
+    box.style.display = 'block';
+    box.innerHTML = '<div style="font-size:12px;color:var(--cy)">⏳ در حال بارگیری اسامی...</div>';
+    try{
+      // خواندن تمام بازدیدهای استوری‌های من از سرور
+      const allMyViews = await (await fetch(`${DB}/story_views/${me}.json`)).json() || {};
+      const exactBucket = allMyViews[String(storyTimeKey)] || {};
+      let viewers = Object.entries(exactBucket).map(([uid, info]) => ({ uid, ...(info || {}) }));
+
+      // اگر با کلید دقیق نبود، از آخرین استوری‌های ثبت‌شده بخوان
+      if(!viewers.length){
+        Object.values(allMyViews).forEach(bucket => {
+          if(bucket && typeof bucket === 'object'){
+            Object.entries(bucket).forEach(([uid, info]) => {
+              if(!viewers.some(x => x.uid === uid)) viewers.push({ uid, ...(info || {}) });
+            });
+          }
+        });
+      }
+
+      if(!viewers.length){
+        box.innerHTML = '<div style="font-size:12px;color:var(--mt)">هنوز بازدیدکننده‌ای ثبت نشده است.</div>';
+      } else {
+        box.innerHTML = `<div style="font-size:12px;color:#00f5e4;margin-bottom:6px;font-weight:bold">👁️ مشاهده‌شده توسط (${viewers.length} نفر):</div>` +
+          viewers.map(v => {
+            const label = (typeof window.resolveLocalName === 'function') ? window.resolveLocalName(v.uid, v.name || v.uid) : (v.name || v.uid);
+            return `<div class="row" style="font-size:12px;padding:5px 0;border-bottom:1px solid rgba(255,255,255,0.08)">
+              <span>👤 ${label}</span>
+              <span style="color:var(--mt);font-size:11px">${v.time || 'امروز'}</span>
+            </div>`;
+          }).join('');
+      }
+    }catch(e){
+      box.innerHTML = '<div style="font-size:12px;color:#fca5a5">خطا در دریافت اطلاعات از سرور</div>';
+    }
+  };
+})();
+</script>
 
 </body>
 </html>
