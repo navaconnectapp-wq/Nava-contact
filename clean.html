@@ -4952,6 +4952,32 @@ button, .cnt-item, .st-item, .nav-btn, input, [onclick] {
   }
 })();
 </script>
+<script>
+(function(){
+  const norm = window.normId || (r => String(r||'').trim().toLowerCase().replace(/^0+/,''));
+  
+  // تابع تطبیق قطعی ۹ رقم آخر برای جلوگیری از تکراری شدن مخاطب یا ناشناس
+  window.matchNavaPhone9 = function(a, b){
+    const na = norm(a), nb = norm(b);
+    if(!na || !nb) return false;
+    if(na === nb) return true;
+    const ta = na.replace(/\D/g, '').slice(-9);
+    const tb = nb.replace(/\D/g, '').slice(-9);
+    return ta.length >= 8 && ta === tb;
+  };
+
+  // یکدست‌سازی نام مخاطب در همه بخش‌ها (تماس، پیام، استوری و رسید)
+  const _origResolve = window.resolveLocalName;
+  window.resolveLocalName = function(rawId, fallbackName){
+    let list = [];
+    try{ list = JSON.parse(localStorage.getItem('n_cnts') || '[]'); }catch(e){}
+    const hit = list.find(c => window.matchNavaPhone9(c.num, rawId));
+    if(hit && hit.name) return hit.name;
+    if(typeof _origResolve === 'function') return _origResolve(rawId, fallbackName);
+    return fallbackName || rawId;
+  };
+})();
+</script>
 
 </body>
 </html>
