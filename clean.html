@@ -5238,6 +5238,170 @@ button, .cnt-item, .st-item, .nav-btn, input, [onclick] {
   };
 })();
 </script>
+<script>
+(function(){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  const norm = window.normId || (r => String(r||'').trim().toLowerCase().replace(/^0+/,''));
+  const me = norm(localStorage.getItem('nava_id') || '');
+  let talkSec = 0, talkInt = null, peerIsRinging = false, lastCheckedPeer = '';
+
+  function fmt(s){
+    return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+  }
+
+  // ثبت آنلاین بودن خود کاربر در شبکه و ارسال تأییدیه زنگ‌خور واقعی هنگام دریافت تماس
+  setInterval(() => {
+    if(me) fetch(DB + '/online_status/' + me + '.json', { method: 'PUT', body: JSON.stringify(Date.now()) }).catch(()=>{});
+    const incBox = document.getElementById('incCallBox') || Array.from(document.querySelectorAll('div')).find(d => d.offsetParent && (d.textContent||'').includes('تماس ورودی'));
+    if(incBox && me){
+      fetch(DB + '/ring_ack/' + me + '.json', { method: 'PUT', body: JSON.stringify(Date.now()) }).catch(()=>{});
+    }
+  }, 2500);
+
+  async function checkRealRingStatus(peerId){
+    if(!peerId) return;
+    try{
+      const [lastOnline, ackTime] = await Promise.all([
+        fetch(DB + '/online_status/' + peerId + '.json').then(r => r.json()).catch(()=>0),
+        fetch(DB + '/ring_ack/' + peerId + '.json').then(r => r.json()).catch(()=>0)
+      ]);
+      const now = Date.now();
+      // تنها زمانی «در حال زنگ خوردن» واقعی نشان می‌دهد که طرف مقابل در ۱۵ ثانیه اخیر آنلاین باشد یا تأییدیه زنگ فرستاده باشد
+      peerIsRinging = Boolean((lastOnline && (now - lastOnline < 15000)) || (ackTime && (now - ackTime < 12000)));
+    }catch(e){ peerIsRinging = false; }
+  }
+
+  setInterval(() => {
+    const box = Array.from(document.querySelectorAll('div, span')).find(el => {
+      if(el.offsetParent === null || el.offsetHeight > 75) return false;
+      const t = el.textContent || '';
+      return t.includes('در حال زنگ زدن') || t.includes('در حال تماس') || t.includes('در حال مکالمه') || t.includes('در حال زنگ خوردن');
+    });
+
+    if(!box){
+      clearInterval(talkInt); talkInt = null; talkSec = 0; peerIsRinging = false; lastCheckedPeer = '';
+      return;
+    }
+
+    const rawTxt = box.textContent || '';
+    const trg = norm(window.curPeer || '');
+    const peerLabel = (typeof window.resolveLocalName === 'function') ? window.resolveLocalName(trg, window.curPeerName || trg) : (window.curPeerName || trg);
+
+    // حالت ۳: وقتی مکالمه وصل شد -> تایمر زنده با فونت واضح روشن شود
+    if(rawTxt.includes('در حال مکالمه')){
+      let badge = document.getElementById('navaLiveCallTimer');
+      if(!badge){
+        badge = document.createElement('span');
+        badge.id = 'navaLiveCallTimer';
+        badge.style.cssText = 'color:#00f5e4;font-weight:bold;margin-right:8px;direction:ltr;display:inline-block;font-size:15px';
+        badge.textContent = '• 00:00';
+        box.appendChild(badge);
+      }
+      if(!talkInt){
+        talkSec = 0;
+        talkInt = setInterval(() => {
+          talkSec++;
+          const b = document.getElementById('navaLiveCallTimer');
+          if(b) b.textContent = '• ' + fmt(talkSec);
+        }, 1000);
+      }
+      return;
+    }
+
+    // بررسی واقعی وضعیت گوشی طرف مقابل
+    if(trg && trg !== lastCheckedPeer){
+      lastCheckedPeer = trg;
+      checkRealRingStatus(trg);
+    }
+
+    if(peerIsRinging){
+      box.textContent = '🔔 در حال زنگ خوردن • ' + peerLabel;
+    } else {
+      box.textContent = '📡 در حال تماس با ' + peerLabel + '...';
+      if(trg && Math.random() < 0.35) checkRealRingStatus(trg);
+    }
+  }, 500);
+})();
+</script>
+<script>
+(function(){
+  let stAutoTimer = null;
+
+  window.viewUserStories = function(uName, arr, idx){
+    clearTimeout(stAutoTimer);
+    if(window._stAutoT) clearTimeout(window._stAutoT);
+
+    const m = document.getElementById('modalBox');
+    if(idx < 0) idx = 0;
+    if(idx >= arr.length){ m.style.display = 'none'; return; }
+    const st = arr[idx];
+
+    const isVideo = Boolean(st.media && st.mType === 'video');
+    let mediaHtml = '';
+    if(isVideo){
+      mediaHtml = `<video id="navaStoryVid" src="${st.media}" controls autoplay playsinline style="width:100%;max-height:280px;border-radius:12px;margin:10px 0;background:#000"></video>`;
+    } else if(st.media){
+      mediaHtml = `<img src="${st.media}" style="width:100%;max-height:280px;object-fit:contain;border-radius:12px;margin:10px 0;pointer-events:none">`;
+    }
+
+    m.innerHTML = `<div id="navaStoryCard" class="card" style="width:100%;max-width:355px;text-align:center;border:1.5px solid var(--cy);overflow:hidden;touch-action:pan-y">
+      <div style="display:flex;gap:4px;margin-bottom:10px">
+        ${arr.map((_, i) => `<div style="flex:1;height:4px;background:rgba(255,255,255,0.18);border-radius:4px;overflow:hidden">
+          <div id="stSeg_${i}" style="height:100%;width:${i < idx ? '100%' : '0%'};background:#00f5e4"></div>
+        </div>`).join('')}
+      </div>
+      <div class="row"><b style="color:var(--cy)">📢 استوری ${uName}</b><span style="font-size:12px;color:var(--gr)">${idx+1} از ${arr.length}</span></div>
+      <div id="navaStoryTouchArea" style="position:relative">
+        ${mediaHtml}
+        <p style="margin:10px 0;font-size:14px">${st.txt || ''}</p>
+      </div>
+      <div style="font-size:11px;color:var(--mt);margin-bottom:8px">👈 برای بعدی به چپ بکشید یا ضربه بزنید • برای قبلی به راست 👉</div>
+      <div class="row">
+        <button type="button" class="btn-g" style="flex:1;padding:7px" onclick='window.viewUserStories(${JSON.stringify(uName)}, ${JSON.stringify(arr)}, ${idx-1})'>➔ قبلی</button>
+        <button type="button" class="btn-r" style="flex:1;padding:7px" onclick="clearTimeout(window._stAutoT);document.getElementById('modalBox').style.display='none'">بستن</button>
+        <button type="button" class="btn-cy" style="flex:1;padding:7px" onclick='window.viewUserStories(${JSON.stringify(uName)}, ${JSON.stringify(arr)}, ${idx+1})'>بعدی ➔</button>
+      </div>
+    </div>`;
+    m.style.display = 'flex';
+
+    // پشتیبانی کامل از کشیدن انگشت (Swipe چپ و راست) و ضربه به چپ/راست صفحه
+    const card = document.getElementById('navaStoryCard');
+    let startX = 0;
+    card.addEventListener('touchstart', e => { startX = e.touches[0].clientX; }, { passive: true });
+    card.addEventListener('touchend', e => {
+      const diff = e.changedTouches[0].clientX - startX;
+      if(Math.abs(diff) > 45){
+        if(diff < 0) window.viewUserStories(uName, arr, idx + 1); // کشیدن به چپ -> بعدی
+        else window.viewUserStories(uName, arr, idx - 1); // کشیدن به راست -> قبلی
+      }
+    }, { passive: true });
+
+    const touchArea = document.getElementById('navaStoryTouchArea');
+    touchArea.addEventListener('click', e => {
+      if(e.target.tagName === 'VIDEO') return;
+      const rect = touchArea.getBoundingClientRect();
+      const clickX = e.clientX - rect.left;
+      if(clickX < rect.width * 0.45) window.viewUserStories(uName, arr, idx + 1); // ضربه سمت چپ -> بعدی
+      else window.viewUserStories(uName, arr, idx - 1); // ضربه سمت راست -> قبلی
+    });
+
+    const curSeg = document.getElementById('stSeg_' + idx);
+    if(isVideo){
+      const vid = document.getElementById('navaStoryVid');
+      if(vid){
+        vid.ontimeupdate = () => {
+          if(curSeg && vid.duration) curSeg.style.width = Math.min(100, (vid.currentTime / vid.duration) * 100) + '%';
+        };
+        vid.onended = () => window.viewUserStories(uName, arr, idx + 1);
+      }
+    } else {
+      setTimeout(() => { if(curSeg){ curSeg.style.transition = 'width 5s linear'; curSeg.style.width = '100%'; } }, 40);
+      stAutoTimer = setTimeout(() => window.viewUserStories(uName, arr, idx + 1), 5000);
+      window._stAutoT = stAutoTimer;
+    }
+  };
+})();
+</script>
 
 </body>
 </html>
