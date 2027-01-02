@@ -8138,6 +8138,95 @@ button, .cnt-item, .st-item, .nav-btn, input, [onclick] {
   }
 })();
 </script>
+<script>
+(function(){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  const norm = window.normId || (r => String(r||'').trim().toLowerCase().replace(/^0+/,''));
+  const me = norm(localStorage.getItem('nava_id') || '');
+  const myName = localStorage.getItem('nava_name') || 'کاربر نوا';
+
+  // انتشار ویدیوی استوری با حفظ قطعی صدای ویدیو
+  window.publishGlassStory = async function(){
+    const txt = (document.getElementById('glassStoryInp')?.value || '').trim();
+    const file = document.getElementById('glassStoryFile')?.files?.[0];
+    if(!txt && !file) return;
+
+    const btn = document.querySelector('#modalBox .btn-gr');
+    if(btn){ btn.disabled = true; btn.textContent = '⏳ در حال آپلود با صدا...'; }
+
+    let mediaData = '', mType = '';
+    if(file){
+      if(file.type.startsWith('video')){
+        mType = 'video';
+        mediaData = await new Promise(resolve => {
+          const v = document.createElement('video');
+          v.src = URL.createObjectURL(file);
+          v.playsInline = true;
+          v.onloadedmetadata = () => {
+            const cv = document.createElement('canvas');
+            const sc = Math.min(1, 480 / Math.max(v.videoWidth || 480, v.videoHeight || 480));
+            cv.width = Math.round((v.videoWidth || 360) * sc);
+            cv.height = Math.round((v.videoHeight || 640) * sc);
+            const ctx = cv.getContext('2d');
+
+            // اتصال صدای ویدیو به جریان ضبط تا صدا حذف نشود
+            const stream = cv.captureStream(20);
+            try{
+              const vStream = v.captureStream ? v.captureStream() : (v.mozCaptureStream ? v.mozCaptureStream() : null);
+              if(vStream && vStream.getAudioTracks().length > 0){
+                vStream.getAudioTracks().forEach(tr => stream.addTrack(tr));
+              }
+            }catch(e){}
+
+            const rec = new MediaRecorder(stream, { mimeType: 'video/webm' });
+            const chunks = [];
+            rec.ondataavailable = e => { if(e.data.size > 0) chunks.push(e.data); };
+            rec.onstop = () => {
+              const r = new FileReader();
+              r.onload = () => resolve(r.result);
+              r.readAsDataURL(new Blob(chunks, { type: 'video/webm' }));
+            };
+
+            v.muted = false;
+            v.volume = 1;
+            v.play().catch(()=>{ v.muted = true; v.play(); });
+            rec.start();
+
+            const draw = () => {
+              if(v.paused || v.ended) return;
+              ctx.drawImage(v, 0, 0, cv.width, cv.height);
+              requestAnimationFrame(draw);
+            };
+            draw();
+            setTimeout(() => { if(rec.state !== 'inactive') rec.stop(); v.pause(); }, Math.min((v.duration || 15) * 1000, 15000));
+          };
+        });
+      } else {
+        mType = 'image';
+        mediaData = await new Promise(res => {
+          const img = new Image();
+          img.onload = () => {
+            const cv = document.createElement('canvas');
+            const sc = Math.min(1, 720 / Math.max(img.width, img.height));
+            cv.width = Math.round(img.width * sc); cv.height = Math.round(img.height * sc);
+            cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+            res(cv.toDataURL('image/jpeg', 0.72));
+          };
+          img.src = URL.createObjectURL(file);
+        });
+      }
+    }
+
+    await fetch(`${DB}/stories_list/${me}.json`, {
+      method: 'POST',
+      body: JSON.stringify({ name: myName, txt, media: mediaData, mType, t: Date.now() })
+    }).catch(()=>{});
+
+    document.getElementById('modalBox').style.display = 'none';
+    window.loadGlassStories?.();
+  };
+})();
+</script>
 
 </body>
 </html>
