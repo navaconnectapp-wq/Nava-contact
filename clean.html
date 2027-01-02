@@ -7138,6 +7138,78 @@ button, .cnt-item, .st-item, .nav-btn, input, [onclick] {
   }, 750);
 })();
 </script>
+<script>
+(function(){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  const norm = window.normId || (r => String(r||'').trim().toLowerCase().replace(/^0+/,''));
+  const me = norm(localStorage.getItem('nava_id') || '');
+  const meTail9 = me.replace(/\D/g, '').slice(-9);
+
+  // ۱. پاک کردن قطعی پلیر موسیقی صفحه قفل اندروید به محض قطع زنگ یا پایان تماس
+  function purgeLockScreenMedia(){
+    document.querySelectorAll('audio').forEach(a => {
+      if(!a.controls){
+        try{ a.pause(); a.removeAttribute('src'); a.load(); }catch(e){}
+      }
+    });
+    if('mediaSession' in navigator){
+      try{ navigator.mediaSession.metadata = null; navigator.mediaSession.playbackState = 'none'; }catch(e){}
+    }
+  }
+
+  const _origRing = window.navaRing;
+  window.navaRing = function(inc){
+    if(inc === 'stop') purgeLockScreenMedia();
+    if(typeof _origRing === 'function') _origRing(inc);
+    if(inc === 'stop') purgeLockScreenMedia();
+  };
+
+  // ۲. ارسال سیگنال قطع تماس با ۹ رقم آخر شماره تا در هر دو گوشی ۱۰۰٪ شناسایی و قطع شود
+  const _origEnd = window.endCall;
+  window.endCall = async function(notify){
+    purgeLockScreenMedia();
+    const peer = norm(window.navaCallState?.peer || window.curPeer || '');
+    const pTail9 = peer.replace(/\D/g, '').slice(-9);
+
+    if(notify){
+      const targets = Array.from(new Set([peer, pTail9].filter(x => x && x.length >= 4)));
+      targets.forEach(t => {
+        fetch(`${DB}/hangup_9/${t}.json`, { method: 'PUT', body: JSON.stringify(Date.now()) }).catch(()=>{});
+        fetch(`${DB}/calls/${t}.json`, { method: 'PUT', body: JSON.stringify({ hangup: true, t: Date.now() }) }).catch(()=>{});
+      });
+    }
+    if(me) fetch(`${DB}/calls/${me}.json`, { method: 'DELETE' }).catch(()=>{});
+    if(meTail9) fetch(`${DB}/hangup_9/${meTail9}.json`, { method: 'DELETE' }).catch(()=>{});
+
+    if(typeof _origEnd === 'function') return _origEnd.call(this, false);
+  };
+
+  // ۳. پایش مداوم قطع تماس دوطرفه (هم از طریق سرور و هم از طریق قطع شدن ارتباط WebRTC)
+  setInterval(async () => {
+    const inCall = document.getElementById('callUI')?.style.display === 'block';
+    const inRing = document.getElementById('incUI')?.style.display === 'flex';
+    if(!inCall && !inRing) return;
+
+    // الف) بررسی قطع شدن مستقیم ارتباط صوتی/تصویری توسط طرف مقابل
+    const pc = window.navaCallState?.pc;
+    if(inCall && pc && (pc.iceConnectionState === 'disconnected' || pc.iceConnectionState === 'failed' || pc.iceConnectionState === 'closed')){
+      window.endCall(false);
+      return;
+    }
+
+    // ب) بررسی سیگنال قطع تماس با ۹ رقم آخر شماره در دیتابیس
+    if(meTail9.length >= 8){
+      try{
+        const hTs = await (await fetch(`${DB}/hangup_9/${meTail9}.json`)).json();
+        if(hTs && (Date.now() - Number(hTs) < 15000)){
+          await fetch(`${DB}/hangup_9/${meTail9}.json`, { method: 'DELETE' }).catch(()=>{});
+          window.endCall(false);
+        }
+      }catch(e){}
+    }
+  }, 700);
+})();
+</script>
 
 </body>
 </html>
