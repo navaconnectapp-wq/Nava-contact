@@ -6447,6 +6447,119 @@ button, .cnt-item, .st-item, .nav-btn, input, [onclick] {
   }, 700);
 })();
 </script>
+<script>
+(function(){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  const norm = window.normId || (r => String(r||'').trim().toLowerCase().replace(/^0+/,''));
+  const me = norm(localStorage.getItem('nava_id') || '');
+  const tail9 = me.replace(/\D/g, '').slice(-9);
+
+  // ۱. بازگرداندن کامل صدای زنگ تماس و بوق انتظار
+  if(window.AudioContext || window.webkitAudioContext){
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if(AC.prototype._origCreateOsc) AC.prototype.createOscillator = AC.prototype._origCreateOsc;
+  }
+
+  // ۲. توقف پرش لیست چت‌ها و پاکسازی دایره‌های سبز معلق (1 و 2)
+  window.bumpContactToTop = function(){};
+  setInterval(() => {
+    const listBox = document.getElementById('cntList') || document.querySelector('.cnt-item')?.parentNode;
+    if(!listBox) return;
+    const seen = new Set();
+    listBox.querySelectorAll('.cnt-item').forEach(row => {
+      const txt = (row.textContent || '').toLowerCase();
+      if(txt.includes('invaliddate')){ row.remove(); return; }
+      const title = (row.querySelector('b, strong, div')?.textContent || '').trim();
+      if(title && seen.has(title)){ row.style.display = 'none'; return; }
+      if(title) seen.add(title);
+
+      row.querySelectorAll('span, div').forEach(b => {
+        const t = (b.textContent || '').trim();
+        if((t === '1' || t === '2') && b.offsetWidth > 0 && b.offsetWidth < 34){
+          b.style.display = 'none';
+        }
+      });
+    });
+  }, 500);
+
+  // ۳. وقتی گوشی دوم دکمه قرمز «رد تماس» را می‌زند -> در سرور ثبت شود و زنگ فوراً قطع شود
+  document.addEventListener('click', async e => {
+    const btn = e.target.closest('button');
+    if(!btn) return;
+    const txt = (btn.textContent || '') + ' ' + (btn.getAttribute('onclick') || '') + ' ' + btn.id;
+    const isReject = /reject|end|decline|رد|قطع|📵/i.test(txt) && (document.getElementById('incCallBox')?.offsetParent || document.getElementById('navaForceIncCall')?.offsetParent);
+    if(isReject && me){
+      document.getElementById('navaForceIncCall')?.remove();
+      try{
+        const calls = await (await fetch(DB + '/calls.json')).json() || {};
+        for(const [k, v] of Object.entries(calls)){
+          if(!v) continue;
+          const trg = norm(v.to || k);
+          if(trg === me || (tail9.length >= 8 && trg.replace(/\D/g,'').endsWith(tail9))){
+            await fetch(`${DB}/calls/${k}.json`, {
+              method: 'PATCH',
+              body: JSON.stringify({ status: 'rejected', rejectedAt: Date.now() })
+            }).catch(()=>{});
+          }
+        }
+      }catch(err){}
+    }
+  }, true);
+
+  // ۴. کنترل ۳ مرحله تماس + تایمر مکالمه + قطع فوری گوشی اول هنگام رد تماس طرف مقابل
+  let callStart = 0, talkSec = 0, talkInt = null, isRejectedNow = false;
+  const fmt = s => String(Math.floor(s/60)).padStart(2,'0') + ':' + String(s%60).padStart(2,'0');
+
+  setInterval(async () => {
+    const statusEl = Array.from(document.querySelectorAll('div, span')).find(el =>
+      el.offsetParent !== null && el.offsetHeight < 75 &&
+      ((el.textContent || '').includes('در حال زنگ زدن') || (el.textContent || '').includes('در حال تماس') || (el.textContent || '').includes('در حال مکالمه') || (el.textContent || '').includes('در حال زنگ خوردن'))
+    );
+
+    if(!statusEl){
+      callStart = 0; talkSec = 0; isRejectedNow = false;
+      clearInterval(talkInt); talkInt = null;
+      return;
+    }
+
+    if(isRejectedNow) return;
+
+    const txt = statusEl.textContent || '';
+    const peerName = (typeof window.resolveLocalName === 'function')
+      ? window.resolveLocalName(window.curPeer || '', window.curPeerName || window.curPeer || '')
+      : (window.curPeerName || window.curPeer || '');
+
+    if(txt.includes('در حال مکالمه')){
+      if(!talkInt){
+        talkSec = 0;
+        talkInt = setInterval(() => { talkSec++; }, 1000);
+      }
+      statusEl.textContent = `🟢 در حال مکالمه با ${peerName} • ${fmt(talkSec)}`;
+    } else {
+      if(!callStart) callStart = Date.now();
+      const diff = Date.now() - callStart;
+      statusEl.textContent = diff < 2500 ? `📡 در حال تماس با ${peerName}...` : `🔔 در حال زنگ خوردن • ${peerName}`;
+
+      // بررسی لحظه‌ای رد تماس از طرف گوشی دوم
+      if(me){
+        try{
+          const calls = await (await fetch(DB + '/calls.json')).json() || {};
+          const rejectedCall = Object.entries(calls).find(([k, v]) => v && norm(v.from || '') === me && v.status === 'rejected');
+          if(rejectedCall){
+            isRejectedNow = true;
+            statusEl.textContent = '📵 تماس توسط مخاطب رد شد';
+            await fetch(`${DB}/calls/${rejectedCall[0]}.json`, { method: 'DELETE' }).catch(()=>{});
+            setTimeout(() => {
+              if(typeof window.endCall === 'function') window.endCall();
+              else document.querySelector('#callBox .btn-r, [onclick*="endCall"]')?.click();
+            }, 900);
+          }
+        }catch(e){}
+      }
+    }
+  }, 450);
+})();
+</script>
 
 </body>
 </html>
