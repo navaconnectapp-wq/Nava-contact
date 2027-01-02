@@ -7362,6 +7362,42 @@ button, .cnt-item, .st-item, .nav-btn, input, [onclick] {
   };
 })();
 </script>
+<script>
+(function(){
+  // ۱. قفل کردن کامل پلیر موسیقی صفحه قفل و قطع صددرصدی زنگ هنگام وصل شدن یا قطع شدن مکالمه
+  const origAudioPlay = HTMLAudioElement.prototype.play;
+  HTMLAudioElement.prototype.play = function(){
+    const stTxt = document.getElementById('callStTxt')?.textContent || '';
+    const isTalking = stTxt.includes('در حال مکالمه');
+    const isVoiceMsg = Boolean(this.controls); // فقط پیام‌های صوتی داخل چت مجاز به پخش هستند
+
+    if(!isVoiceMsg && (isTalking || document.getElementById('callUI')?.style.display !== 'block' && document.getElementById('incUI')?.style.display !== 'flex')){
+      try{ this.pause(); this.currentTime = 0; }catch(e){}
+      return Promise.resolve();
+    }
+    return origAudioPlay.apply(this, arguments);
+  };
+
+  // ۲. پایش مداوم: به محض وصل شدن مکالمه یا بسته شدن صفحه تماس، تمام صداهای زنگ و پلیر صفحه قفل نابود شوند
+  setInterval(() => {
+    const stTxt = document.getElementById('callStTxt')?.textContent || '';
+    const callOpen = document.getElementById('callUI')?.style.display === 'block';
+    const incOpen = document.getElementById('incUI')?.style.display === 'flex';
+    const isTalking = stTxt.includes('در حال مکالمه');
+
+    if(isTalking || (!callOpen && !incOpen)){
+      document.querySelectorAll('audio').forEach(a => {
+        if(!a.controls){
+          try{ a.pause(); a.src = ''; a.removeAttribute('src'); a.load(); }catch(e){}
+        }
+      });
+      if('mediaSession' in navigator){
+        try{ navigator.mediaSession.metadata = null; navigator.mediaSession.playbackState = 'none'; }catch(e){}
+      }
+    }
+  }, 300);
+})();
+</script>
 
 </body>
 </html>
