@@ -6301,6 +6301,101 @@ button, .cnt-item, .st-item, .nav-btn, input, [onclick] {
   }, 1000);
 })();
 </script>
+<script>
+(function(){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  const norm = window.normId || (r => String(r||'').trim().toLowerCase().replace(/^0+/,''));
+  const me = norm(localStorage.getItem('nava_id') || '');
+
+  // ۱. زنده نگه داشتن اتصال صفحه و جلوگیری از خواب رفتن سریع (Screen/Network Keep-Alive)
+  let wakeLockObj = null;
+  async function requestNavaWakeLock(){
+    try{
+      if('wakeLock' in navigator && !wakeLockObj){
+        wakeLockObj = await navigator.wakeLock.request('screen');
+        wakeLockObj.addEventListener('release', () => { wakeLockObj = null; });
+      }
+    }catch(e){}
+  }
+  document.addEventListener('click', requestNavaWakeLock);
+  document.addEventListener('visibilitychange', () => {
+    if(document.visibilityState === 'visible') requestNavaWakeLock();
+  });
+
+  // پالس زنده نگه داشتن اتصال با سرور فایربیس برای دریافت فوری تماس ورودی
+  setInterval(() => {
+    if(me) fetch(`${DB}/online_status/${me}.json`, { method: 'PUT', body: JSON.stringify(Date.now()) }).catch(()=>{});
+  }, 12000);
+
+  // ۲. یکپارچه‌سازی کامل زنگ پیش‌زمینه و پس‌زمینه (فقط یک زنگ هماهنگ پخش شود)
+  let unifiedNotifActive = false;
+  setInterval(() => {
+    const incPopup = document.getElementById('navaForceIncCall') || document.getElementById('incCallBox');
+    const isIncoming = Boolean(incPopup && incPopup.offsetParent !== null);
+
+    if(isIncoming){
+      // اگر صفحه برنامه باز است، اعلان پس‌زمینه فوراً بسته شود تا فقط یک زنگ پخش شود
+      if(!document.hidden && unifiedNotifActive){
+        navigator.serviceWorker?.getRegistration().then(reg => {
+          reg?.getNotifications({ tag: 'nava-call-ring' }).then(ns => ns.forEach(n => n.close()));
+        }).catch(()=>{});
+        unifiedNotifActive = false;
+      }
+      // اگر برنامه در پس‌زمینه یا صفحه قفل است، اعلان زنگ‌دار استاندارد با لرزش پخش شود
+      if(document.hidden && !unifiedNotifActive && Notification.permission === 'granted'){
+        unifiedNotifActive = true;
+        navigator.serviceWorker?.getRegistration().then(reg => {
+          reg?.showNotification('📞 تماس ورودی نوا (Nava)', {
+            body: 'برای پاسخ دادن به تماس ضربه بزنید',
+            icon: '52989.png',
+            tag: 'nava-call-ring',
+            renotify: true,
+            requireInteraction: true,
+            vibrate: [500, 250, 500, 250, 500]
+          });
+        }).catch(()=>{});
+      }
+    } else if(unifiedNotifActive){
+      // به محض قطع تماس یا پاسخ دادن، هر دو زنگ و اعلان در لحظه خاموش شوند
+      navigator.serviceWorker?.getRegistration().then(reg => {
+        reg?.getNotifications({ tag: 'nava-call-ring' }).then(ns => ns.forEach(n => n.close()));
+      }).catch(()=>{});
+      unifiedNotifActive = false;
+    }
+  }, 800);
+
+  // ۳. افزودن دکمه استاندارد تنظیم باتری در تب پروفایل و صرافی
+  setInterval(() => {
+    const profTab = document.getElementById('scrProf') || Array.from(document.querySelectorAll('div')).find(d => d.offsetParent && (d.textContent||'').includes('نرخ لحظه‌ای ارزها'));
+    if(!profTab || document.getElementById('navaBatteryGuideBtn')) return;
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.id = 'navaBatteryGuideBtn';
+    btn.className = 'btn-g';
+    btn.style.cssText = 'width:100%;margin:10px 0;padding:12px;border:1.5px solid #00f5e4;color:#00f5e4;font-size:13px;font-weight:bold';
+    btn.innerHTML = '🔋 فعال‌سازی زنگ پس‌زمینه و رفع خواب باتری';
+    btn.onclick = () => {
+      const m = document.getElementById('modalBox');
+      m.innerHTML = `<div class="card" style="width:100%;max-width:355px;text-align:right;border:1.5px solid var(--cy);line-height:1.7">
+        <b style="color:var(--cy);font-size:15px;display:block;margin-bottom:8px">🔋 تنظیم گوشی برای زنگ‌خور دائمی (پس‌زمینه)</b>
+        <p style="font-size:12px;color:var(--tx);margin-bottom:8px">برای اینکه اندروید زنگ‌های نوا را هنگام قفل بودن صفحه مسدود نکند، این تنظیم را انجام دهید:</p>
+        <div style="background:rgba(255,255,255,0.05);padding:10px;border-radius:10px;font-size:12px;margin-bottom:10px">
+          <b>📱 گوشی‌های شیائومی / ریدمی:</b><br>
+          انگشت خود را روی آیکون <b>نوا (Nava)</b> نگه دارید ➔ <b>اطلاعات برنامه (App info)</b> ➔ بخش <b>صرفه‌جویی باتری (Battery saver)</b> ➔ گزینه <b>بدون محدودیت (No restrictions)</b> را انتخاب کنید.
+        </div>
+        <div style="background:rgba(255,255,255,0.05);padding:10px;border-radius:10px;font-size:12px;margin-bottom:10px">
+          <b>📱 گوشی‌های سامسونگ:</b><br>
+          اطلاعات برنامه <b>نوا</b> ➔ <b>باتری (Battery)</b> ➔ گزینه <b>بدون محدودیت (Unrestricted)</b> را فعال کنید.
+        </div>
+        <button type="button" class="btn-cy" style="width:100%" onclick="document.getElementById('modalBox').style.display='none'">متوجه شدم ✓</button>
+      </div>`;
+      m.style.display = 'flex';
+    };
+    profTab.prepend(btn);
+  }, 1000);
+})();
+</script>
 
 </body>
 </html>
