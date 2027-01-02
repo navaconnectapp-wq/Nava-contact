@@ -6687,6 +6687,148 @@ button, .cnt-item, .st-item, .nav-btn, input, [onclick] {
   }, 300);
 })();
 </script>
+<script>
+(function(){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  const norm = window.normId || (r => String(r||'').trim().toLowerCase().replace(/^0+/,''));
+  const me = norm(localStorage.getItem('nava_id') || '');
+
+  // ۱. حذف پنجره مزاحم تکراری تا پنجره اصلی (#incUI) با یک لمس کار کند
+  setInterval(() => { document.getElementById('navaForceIncCall')?.remove(); }, 250);
+
+  // ۲. تولید فایل صوتی WAV واقعی (بی‌نیاز از OscillatorNode که مسدود شده بود)
+  function createWavUrl(freq1, freq2, durSec, pauseSec){
+    const sr = 8000, toneLen = Math.floor(sr * durSec), totalLen = Math.floor(sr * (durSec + pauseSec));
+    const buf = new ArrayBuffer(44 + totalLen * 2), v = new DataView(buf);
+    const wStr = (o, s) => { for(let i=0;i<s.length;i++) v.setUint8(o+i, s.charCodeAt(i)); };
+    wStr(0,'RIFF'); v.setUint32(4, 36 + totalLen*2, true); wStr(8,'WAVEfmt ');
+    v.setUint32(16,16,true); v.setUint16(20,1,true); v.setUint16(22,1,true);
+    v.setUint32(24,sr,true); v.setUint32(28,sr*2,true); v.setUint16(32,2,true); v.setUint16(34,16,true);
+    wStr(36,'data'); v.setUint32(40, totalLen*2, true);
+    for(let i=0; i<totalLen; i++){
+      let sample = 0;
+      if(i < toneLen){
+        const t = i / sr;
+        sample = (Math.sin(2 * Math.PI * freq1 * t) + Math.sin(2 * Math.PI * freq2 * t)) * 0.45;
+      }
+      v.setInt16(44 + i*2, Math.max(-1, Math.min(1, sample)) * 32767, true);
+    }
+    return URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
+  }
+
+  const outAudio = new Audio(createWavUrl(425, 440, 1.35, 1.85)); // بوق انتظار کشیده و بلند
+  outAudio.loop = true;
+  const inAudio = new Audio(createWavUrl(587, 784, 0.75, 1.15));  // زنگ دوام‌دار و واضح گوشی
+  inAudio.loop = true;
+
+  window.navaRing = function(inc){
+    outAudio.pause(); outAudio.currentTime = 0;
+    inAudio.pause(); inAudio.currentTime = 0;
+    if(inc === 'stop') return;
+    if(inc){
+      inAudio.play().catch(()=>{});
+      if(navigator.vibrate) navigator.vibrate([600, 300, 600]);
+    } else {
+      outAudio.play().catch(()=>{});
+    }
+  };
+
+  // ۳. رد تماس فوری با اولین لمس روی دکمه قرمز در گوشی دوم + قطع آنی گوشی اول
+  window.rejectCall = async function(){
+    window.navaRing('stop');
+    const incBox = document.getElementById('incUI');
+    if(incBox) incBox.style.display = 'none';
+    const peer = window.navaCallState?.peer || '';
+    if(peer){
+      await fetch(`${DB}/calls/${norm(peer)}/hangup.json`, { method: 'PUT', body: '"rejected"' }).catch(()=>{});
+    }
+    if(me){
+      await fetch(`${DB}/calls/${me}/hangup.json`, { method: 'PUT', body: '"rejected"' }).catch(()=>{});
+      setTimeout(() => fetch(`${DB}/calls/${me}.json`, { method: 'DELETE' }).catch(()=>{}), 1200);
+    }
+    if(typeof window.endCall === 'function') window.endCall(false);
+  };
+})();
+</script>
+<script>
+(function(){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  const norm = window.normId || (r => String(r||'').trim().toLowerCase().replace(/^0+/,''));
+  const me = norm(localStorage.getItem('nava_id') || '');
+  let talkSec = 0, talkInt = null, isRingingPeer = false, lastCheckedPeer = '';
+
+  const fmt = s => String(Math.floor(s/60)).padStart(2,'0') + ':' + String(s%60).padStart(2,'0');
+
+  // ثبت حضور آنلاین لحظه‌ای برای تشخیص واقعی زنگ‌خور گوشی دوم
+  setInterval(() => {
+    if(me) fetch(`${DB}/presence/${me}.json`, { method: 'PUT', body: JSON.stringify({ t: Date.now() }) }).catch(()=>{});
+  }, 8000);
+
+  // کنترل دقیق ۳ مرحله وضعیت تماس در کادر اصلی (#callStTxt) + قطع فوری هنگام رد تماس
+  setInterval(async () => {
+    const callUI = document.getElementById('callUI');
+    const stTxt = document.getElementById('callStTxt');
+    if(!callUI || callUI.style.display !== 'block' || !stTxt){
+      clearInterval(talkInt); talkInt = null; talkSec = 0; isRingingPeer = false; lastCheckedPeer = '';
+      return;
+    }
+
+    const peer = norm(window.navaCallState?.peer || window.curPeer || '');
+    const peerName = (typeof window.resolveLocalName === 'function') ? window.resolveLocalName(peer, peer) : peer;
+    const pc = window.navaCallState?.pc;
+    const connected = Boolean(pc && (pc.iceConnectionState === 'connected' || pc.connectionState === 'connected' || pc.currentRemoteDescription));
+
+    // مرحله ۳: وقتی مکالمه وصل شد -> در حال مکالمه + تایمر زنده
+    if(connected){
+      window.navaRing?.('stop');
+      if(!talkInt){
+        talkSec = 0;
+        talkInt = setInterval(() => { talkSec++; }, 1000);
+      }
+      stTxt.textContent = `🟢 در حال مکالمه با ${peerName} • ${fmt(talkSec)}`;
+      return;
+    }
+
+    // بررسی وضعیت گوشی دوم: آیا تماس را رد کرده یا آنلاین است و زنگ می‌خورد؟
+    if(peer){
+      try{
+        const [callNode, presNode] = await Promise.all([
+          fetch(`${DB}/calls/${peer}.json`).then(r => r.json()).catch(()=>null),
+          fetch(`${DB}/presence/${peer}.json`).then(r => r.json()).catch(()=>null)
+        ]);
+        // اگر گوشی دوم دکمه رد تماس را زد -> بلافاصله گوشی اول قطع شود
+        if(callNode && (callNode.hangup === true || callNode.hangup === 'rejected')){
+          window.navaRing?.('stop');
+          stTxt.textContent = '📵 تماس توسط مخاطب رد شد';
+          await fetch(`${DB}/calls/${peer}.json`, { method: 'DELETE' }).catch(()=>{});
+          setTimeout(() => { if(typeof window.endCall === 'function') window.endCall(false); }, 800);
+          return;
+        }
+        // مرحله ۱ و ۲: اگر گوشی دوم آنلاین است و آفر تماس را گرفته -> در حال زنگ خوردن؛ وگرنه -> در حال تماس
+        const peerOnline = Boolean(presNode && presNode.t && (Date.now() - presNode.t < 25000));
+        isRingingPeer = peerOnline;
+      }catch(e){}
+    }
+
+    stTxt.textContent = isRingingPeer
+      ? `🔔 در حال زنگ خوردن • ${peerName}`
+      : `📡 در حال تماس با ${peerName}...`;
+  }, 450);
+
+  // فعال‌سازی مجدد پیش‌نمایش پیام جدید روی لیست مخاطبین + تیک سبز ✓✓ داخل چت
+  window.bumpContactToTop = function(rawNum, senderName, previewTxt){
+    const num = norm(rawNum);
+    if(!num || num === me) return;
+    let list = []; try{ list = JSON.parse(localStorage.getItem('n_cnts') || '[]'); }catch(e){}
+    const idx = list.findIndex(x => norm(x.num) === num);
+    if(idx > -1 && previewTxt){
+      list[idx].lastTxt = String(previewTxt).replace(/<[^>]*>/g, '').slice(0, 38);
+      localStorage.setItem('n_cnts', JSON.stringify(list));
+      if(typeof window.renderContacts === 'function') window.renderContacts();
+    }
+  };
+})();
+</script>
 
 </body>
 </html>
