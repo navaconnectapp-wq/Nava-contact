@@ -6829,6 +6829,80 @@ button, .cnt-item, .st-item, .nav-btn, input, [onclick] {
   };
 })();
 </script>
+<script>
+(function(){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  const norm = window.normId || (r => String(r||'').trim().toLowerCase().replace(/^0+/,''));
+  const me = norm(localStorage.getItem('nava_id') || '');
+  const tail9 = me.replace(/\D/g, '').slice(-9);
+
+  // ۱. تخلیه قطعی صدای زنگ (برای اینکه در صفحه قفل و پلیر اندروید گیر نکند)
+  const _origRing = window.navaRing;
+  window.navaRing = function(inc){
+    if(inc === 'stop'){
+      document.querySelectorAll('audio').forEach(a => {
+        if(!a.controls){ try{ a.pause(); a.currentTime = 0; }catch(e){} }
+      });
+      if('mediaSession' in navigator) navigator.mediaSession.playbackState = 'none';
+    }
+    if(typeof _origRing === 'function') _origRing(inc);
+  };
+
+  // ۲. ثبت حضور آنلاین با کلید استاندارد ۹ رقمی تا مرحله «🔔 در حال زنگ خوردن» دقیق کار کند
+  function beat9(){
+    if(me) fetch(`${DB}/presence/${me}.json`, { method: 'PUT', body: JSON.stringify({ t: Date.now() }) }).catch(()=>{});
+    if(tail9.length >= 8) fetch(`${DB}/presence_9/${tail9}.json`, { method: 'PUT', body: JSON.stringify({ t: Date.now() }) }).catch(()=>{});
+  }
+  beat9();
+  setInterval(beat9, 7000);
+
+  // ۳. بررسی لحظه‌ای زنگ‌خور واقعی طرف مقابل (با تطبیق ۹ رقم آخر) + پایش زنگ پس‌زمینه
+  let bgCallNotifActive = false;
+
+  setInterval(async () => {
+    const callUI = document.getElementById('callUI');
+    const stTxt = document.getElementById('callStTxt');
+    const incUI = document.getElementById('incUI');
+
+    // الف) هماهنگی زنگ پس‌زمینه وقتی صفحه قفل یا در پس‌زمینه است
+    const isIncomingNow = Boolean(incUI && incUI.style.display === 'flex');
+    if(isIncomingNow && document.hidden && !bgCallNotifActive && Notification.permission === 'granted'){
+      bgCallNotifActive = true;
+      navigator.serviceWorker?.getRegistration().then(reg => {
+        reg?.showNotification('📞 تماس ورودی نوا (Nava)', {
+          body: (document.getElementById('incFrom')?.textContent || 'تماس جدید') + ' — برای پاسخ ضربه بزنید',
+          icon: '52989.png',
+          tag: 'nava-bg-ring',
+          renotify: true,
+          requireInteraction: true,
+          vibrate: [600, 300, 600, 300, 600]
+        });
+      }).catch(()=>{});
+    } else if((!isIncomingNow || !document.hidden) && bgCallNotifActive){
+      bgCallNotifActive = false;
+      navigator.serviceWorker?.getRegistration().then(reg => {
+        reg?.getNotifications({ tag: 'nava-bg-ring' }).then(ns => ns.forEach(n => n.close()));
+      }).catch(()=>{});
+    }
+
+    // ب) تشخیص دقیق مرحله ۲ («🔔 در حال زنگ خوردن») در گوشی اول
+    if(callUI && callUI.style.display === 'block' && stTxt){
+      const cur = stTxt.textContent || '';
+      if(cur.includes('در حال تماس')){
+        const peer = norm(window.navaCallState?.peer || window.curPeer || '');
+        const pTail9 = peer.replace(/\D/g, '').slice(-9);
+        if(pTail9.length >= 8){
+          const p9 = await (await fetch(`${DB}/presence_9/${pTail9}.json`)).json().catch(()=>null);
+          if(p9 && p9.t && (Date.now() - p9.t < 25000)){
+            const peerName = (typeof window.resolveLocalName === 'function') ? window.resolveLocalName(peer, peer) : peer;
+            stTxt.textContent = `🔔 در حال زنگ خوردن • ${peerName}`;
+          }
+        }
+      }
+    }
+  }, 600);
+})();
+</script>
 
 </body>
 </html>
