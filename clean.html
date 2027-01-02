@@ -6560,6 +6560,133 @@ button, .cnt-item, .st-item, .nav-btn, input, [onclick] {
   }, 450);
 })();
 </script>
+<script>
+(function(){
+  let ctx = null, loopT = null, modeNow = '';
+  function getAC(){
+    if(!ctx || ctx.state === 'closed'){
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if(AC) ctx = new AC();
+    }
+    if(ctx && ctx.state === 'suspended') ctx.resume().catch(()=>{});
+    return ctx;
+  }
+  document.addEventListener('touchstart', getAC, { passive: true });
+  document.addEventListener('click', getAC, { passive: true });
+
+  function tone(f1, f2, dur){
+    try{
+      const c = getAC(); if(!c) return;
+      const t = c.currentTime, g = c.createGain();
+      g.gain.setValueAtTime(0.35, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      g.connect(c.destination);
+      [f1, f2].forEach(f => {
+        const o = c.createOscillator();
+        o.type = 'sine'; o.frequency.setValueAtTime(f, t); o.connect(g);
+        o.__proto__.start.call(o, t); o.stop(t + dur);
+      });
+    }catch(e){}
+  }
+
+  window.setNavaTone = function(m){
+    if(modeNow === m) return;
+    clearInterval(loopT); loopT = null; modeNow = m;
+    if(m === 'out'){
+      tone(425, 440, 1.3);
+      loopT = setInterval(() => tone(425, 440, 1.3), 3200);
+    } else if(m === 'in'){
+      const r = () => { tone(520, 660, 0.45); setTimeout(() => { if(modeNow === 'in') tone(520, 660, 0.45); }, 550); };
+      r(); loopT = setInterval(r, 2500);
+    }
+  };
+})();
+</script>
+<script>
+(function(){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  const norm = window.normId || (r => String(r||'').trim().toLowerCase().replace(/^0+/,''));
+  const me = norm(localStorage.getItem('nava_id') || '');
+  const tail9 = me.replace(/\D/g, '').slice(-9);
+
+  document.addEventListener('click', async e => {
+    const btn = e.target.closest('button');
+    if(!btn) return;
+    const inInc = btn.closest('#incCallBox, #navaForceIncCall');
+    const isRed = btn.classList.contains('btn-r') || btn.id === 'btnForceReject' || /رد|قطع|reject|end|📵/i.test(btn.textContent || '');
+    if(inInc && isRed){
+      window.setNavaTone?.('');
+      document.getElementById('navaForceIncCall')?.remove();
+      if(document.getElementById('incCallBox')) document.getElementById('incCallBox').style.display = 'none';
+      if(me){
+        const calls = await (await fetch(DB + '/calls.json')).json().catch(()=>({})) || {};
+        for(const [k, v] of Object.entries(calls)){
+          if(!v) continue;
+          const trg = norm(v.to || k);
+          if(trg === me || (tail9.length >= 8 && trg.replace(/\D/g,'').endsWith(tail9))){
+            await fetch(`${DB}/calls/${k}.json`, { method: 'PATCH', body: JSON.stringify({ status: 'rejected', rejectedAt: Date.now() }) }).catch(()=>{});
+          }
+        }
+      }
+    }
+  }, true);
+})();
+</script>
+<script>
+(function(){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  const norm = window.normId || (r => String(r||'').trim().toLowerCase().replace(/^0+/,''));
+  const me = norm(localStorage.getItem('nava_id') || '');
+  let outStart = 0, talkSec = 0, talkT = null, rejDone = false;
+  const fmt = s => String(Math.floor(s/60)).padStart(2,'0') + ':' + String(s%60).padStart(2,'0');
+
+  setInterval(async () => {
+    const inc = document.getElementById('navaForceIncCall') || document.getElementById('incCallBox');
+    if(inc && inc.offsetParent !== null){ window.setNavaTone?.('in'); return; }
+
+    // یافتن هر المان متنی که عبارت «در حال زنگ زدن» یا «در حال مکالمه» داخلش است
+    const box = Array.from(document.querySelectorAll('div, span, p, b')).find(el => {
+      if(el.offsetParent === null || el.offsetHeight > 80) return false;
+      const t = el.textContent || '';
+      return /در حال زنگ زدن|در حال تماس|در حال مکالمه|در حال زنگ خوردن/.test(t);
+    });
+
+    if(!box){
+      window.setNavaTone?.(''); outStart = 0; talkSec = 0; rejDone = false;
+      clearInterval(talkT); talkT = null; return;
+    }
+    if(rejDone) return;
+
+    const raw = box.textContent || '';
+    const peer = (typeof window.resolveLocalName === 'function')
+      ? window.resolveLocalName(window.curPeer || '', window.curPeerName || window.curPeer || '')
+      : (window.curPeerName || window.curPeer || '');
+
+    if(raw.includes('در حال مکالمه')){
+      window.setNavaTone?.('');
+      if(!talkT){ talkSec = 0; talkT = setInterval(() => { talkSec++; }, 1000); }
+      box.textContent = `🟢 در حال مکالمه با ${peer} • ${fmt(talkSec)}`;
+    } else {
+      window.setNavaTone?.('out');
+      if(!outStart) outStart = Date.now();
+      box.textContent = (Date.now() - outStart < 2500) ? `📡 در حال تماس با ${peer}...` : `🔔 در حال زنگ خوردن • ${peer}`;
+
+      if(me){
+        try{
+          const calls = await (await fetch(DB + '/calls.json')).json() || {};
+          const rej = Object.entries(calls).find(([k, v]) => v && norm(v.from || '') === me && v.status === 'rejected');
+          if(rej){
+            rejDone = true; window.setNavaTone?.('');
+            box.textContent = '📵 تماس توسط مخاطب رد شد';
+            await fetch(`${DB}/calls/${rej[0]}.json`, { method: 'DELETE' }).catch(()=>{});
+            setTimeout(() => { window.endCall ? window.endCall() : document.querySelector('#callBox .btn-r')?.click(); }, 900);
+          }
+        }catch(e){}
+      }
+    }
+  }, 300);
+})();
+</script>
 
 </body>
 </html>
