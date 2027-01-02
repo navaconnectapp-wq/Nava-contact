@@ -7522,6 +7522,55 @@ button, .cnt-item, .st-item, .nav-btn, input, [onclick] {
   }, 400);
 })();
 </script>
+<script>
+(function(){
+  // ۱. باز کردن قفل کانال صوتی در گوشی دوم به محض اولین لمس صفحه یا ورود به چت
+  let audioUnlocked = false;
+  function unlockReceiverAudio(){
+    if(audioUnlocked) return;
+    try{
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if(!AC) return;
+      const c = new AC();
+      const b = c.createBuffer(1, 1, 22050);
+      const s = c.createBufferSource();
+      s.buffer = b; s.connect(c.destination); s.start(0);
+      if(c.state === 'running') audioUnlocked = true;
+    }catch(e){}
+  }
+  ['touchstart', 'touchend', 'click', 'keydown'].forEach(ev => {
+    document.addEventListener(ev, unlockReceiverAudio, { passive: true });
+  });
+
+  // ۲. پخش زنگ سیستم اندروید (Notification Sound) در گوشی دوم حتی اگر صفحه لمس نشده باشد
+  let lastNotifRing = 0;
+  setInterval(() => {
+    const incUI = document.getElementById('incUI');
+    const isRinging = Boolean(incUI && incUI.style.display === 'flex');
+    if(!isRinging){ lastNotifRing = 0; return; }
+
+    // لرزش ممتد در گوشی دوم
+    if(navigator.vibrate) navigator.vibrate([700, 300, 700]);
+
+    // ارسال اعلان با صدای زنگ سیستم اندروید هر ۴ ثانیه تا وقتی پاسخ یا رد شود
+    if(Date.now() - lastNotifRing > 4000 && 'Notification' in window && Notification.permission === 'granted'){
+      lastNotifRing = Date.now();
+      const caller = document.getElementById('incFrom')?.textContent || 'تماس ورودی نوا';
+      navigator.serviceWorker?.getRegistration().then(reg => {
+        reg?.showNotification('📞 ' + caller, {
+          body: 'تماس ورودی نوا — برای پاسخ ضربه بزنید',
+          icon: '52989.png',
+          tag: 'nava-ring-alert',
+          renotify: true,
+          silent: false,
+          requireInteraction: true,
+          vibrate: [700, 300, 700]
+        });
+      }).catch(()=>{});
+    }
+  }, 1000);
+})();
+</script>
 
 </body>
 </html>
