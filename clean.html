@@ -4703,6 +4703,92 @@ window.navaAssetStandards = {
   fetch(DB + '/asset_registry_v2/MOB-862851077603002.json', { method: 'DELETE' }).catch(()=>{});
 })();
 </script>
+<script>
+(function(){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  const norm = window.normId || (r => String(r||'').trim().toLowerCase().replace(/^0+/,''));
+  const me = norm(localStorage.getItem('nava_id') || '');
+  const _origOpen = window.openImeiTool;
+
+  window.openImeiTool = function(){
+    if(typeof _origOpen === 'function') _origOpen();
+    const tabRow = document.getElementById('tabImCheck')?.parentNode;
+    if(tabRow && !document.getElementById('tabImMine')){
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.id = 'tabImMine';
+      btn.className = 'btn-g';
+      btn.style.cssText = 'flex:1;padding:7px;font-size:11px';
+      btn.textContent = '📂 کالاهای من';
+      btn.onclick = window.loadMyRegisteredAssets;
+      tabRow.appendChild(btn);
+
+      const pane = document.createElement('div');
+      pane.id = 'imeiPaneMine';
+      pane.style.display = 'none';
+      pane.innerHTML = `<div id="myAssetsListBox" style="max-height:240px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;margin-bottom:10px"></div>
+        <button type="button" class="btn-r" style="width:100%" onclick="document.getElementById('modalBox').style.display='none'">بستن</button>`;
+      tabRow.parentNode.appendChild(pane);
+    }
+  };
+
+  const _origSwitch = window.switchImeiTab;
+  window.switchImeiTab = function(t){
+    if(typeof _origSwitch === 'function') _origSwitch(t);
+    const pMine = document.getElementById('imeiPaneMine');
+    const tMine = document.getElementById('tabImMine');
+    if(pMine) pMine.style.display = 'none';
+    if(tMine) tMine.className = 'btn-g';
+  };
+
+  window.loadMyRegisteredAssets = async function(){
+    ['imeiPaneCheck', 'imeiPaneReg'].forEach(id => { const el = document.getElementById(id); if(el) el.style.display = 'none'; });
+    ['tabImCheck', 'tabImReg'].forEach(id => { const el = document.getElementById(id); if(el) el.className = 'btn-g'; });
+    document.getElementById('imeiPaneMine').style.display = 'block';
+    document.getElementById('tabImMine').className = 'btn-cy';
+
+    const box = document.getElementById('myAssetsListBox');
+    box.innerHTML = '<div style="text-align:center;color:var(--cy);font-size:12px">⏳ در حال بارگیری کالاهای ثبت‌شده شما...</div>';
+
+    try{
+      const all = await (await fetch(DB + '/asset_registry_v2.json')).json() || {};
+      const mine = Object.entries(all).filter(([k, v]) => v && norm(v.ownerId) === me);
+      if(!mine.length){
+        box.innerHTML = '<div style="text-align:center;color:var(--mt);font-size:12px;padding:14px">هنوز هیچ کالا یا گوشی به نام شما ثبت نشده است.</div>';
+        return;
+      }
+      box.innerHTML = mine.map(([fullKey, item]) => {
+        const isStolen = item.status === 'stolen';
+        return `<div style="padding:10px;border-radius:12px;background:rgba(255,255,255,0.04);border:1px solid ${isStolen ? '#ef4444' : 'var(--bdr)'};text-align:right">
+          <div class="row" style="margin-bottom:4px">
+            <b style="font-size:13px;color:var(--tx)">${item.model}</b>
+            <span style="font-size:11px;padding:2px 8px;border-radius:8px;background:${isStolen ? 'rgba(239,68,68,0.2)' : 'rgba(16,185,129,0.2)'};color:${isStolen ? '#fca5a5' : '#a7f3d0'}">${isStolen ? '🚨 سرقتی' : '✅ سالم'}</span>
+          </div>
+          <div style="font-size:11px;color:var(--mt);direction:ltr;text-align:right;margin-bottom:8px">شناسه: ${item.serial}</div>
+          <div style="display:flex;gap:6px">
+            <button type="button" class="btn-g" style="flex:1;padding:6px;font-size:11px" onclick="window.toggleAssetStatus('${fullKey}','${isStolen ? 'safe' : 'stolen'}')">${isStolen ? '✅ تغییر به سالم' : '🚨 اعلام سرقتی'}</button>
+            <button type="button" class="btn-r" style="padding:6px 10px;font-size:11px" onclick="window.deleteMyAsset('${fullKey}')">🗑️ حذف</button>
+          </div>
+        </div>`;
+      }).join('');
+    }catch(e){ box.textContent = 'خطا در اتصال به سرور'; }
+  };
+
+  window.toggleAssetStatus = async function(fullKey, nextStatus){
+    const rec = await (await fetch(DB + '/asset_registry_v2/' + fullKey + '.json')).json();
+    if(!rec || norm(rec.ownerId) !== me) return;
+    rec.status = nextStatus;
+    rec.date = new Date().toLocaleDateString('fa-IR');
+    await fetch(DB + '/asset_registry_v2/' + fullKey + '.json', { method: 'PUT', body: JSON.stringify(rec) }).catch(()=>{});
+    window.loadMyRegisteredAssets();
+  };
+
+  window.deleteMyAsset = async function(fullKey){
+    await fetch(DB + '/asset_registry_v2/' + fullKey + '.json', { method: 'DELETE' }).catch(()=>{});
+    window.loadMyRegisteredAssets();
+  };
+})();
+</script>
 
 </body>
 </html>
