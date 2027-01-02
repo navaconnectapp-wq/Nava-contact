@@ -3510,6 +3510,394 @@ window.alert = function(msg){
   });
 })();
 </script>
+<style>
+/* ۱. درشت و فیروزه‌ای کردن دکمه + کنار جستجو */
+#scrChat button[onclick*="openPlusMenu"] {
+  width: 48px !important;
+  height: 48px !important;
+  min-width: 48px !important;
+  padding: 0 !important;
+  font-size: 26px !important;
+  border-radius: 16px !important;
+  border: 2px solid #00f5e4 !important;
+  background: linear-gradient(145deg, #00f5e4, #0284c7) !important;
+  color: #03151e !important;
+  box-shadow: 0 0 16px rgba(0, 245, 228, 0.55) !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+
+/* ۲. جلوگیری کامل از منوی کپی و جستجوی کروم روی هدر و اسم مخاطب */
+.hdr, #crTitle, #crSub, .cnt-item, .st-item {
+  -webkit-user-select: none !important;
+  user-select: none !important;
+  -webkit-touch-callout: none !important;
+}
+
+/* ۳. نشانگر تعداد استوری و دکمه کوچک + گوشه وضعیت من */
+.st-ring { position: relative !important; }
+.st-badge-cnt {
+  position: absolute; top: -4px; right: -4px;
+  background: #10b981; color: #03151e; font-size: 11px; font-weight: bold;
+  min-width: 20px; height: 20px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  border: 2px solid #041016; z-index: 3;
+}
+.st-badge-add {
+  position: absolute; bottom: -2px; left: -2px;
+  background: #00f5e4; color: #03151e; font-size: 14px; font-weight: bold;
+  width: 21px; height: 21px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  border: 2px solid #041016; z-index: 3;
+}
+</style>
+
+<script>
+(function(){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  const norm = window.normId || (r => String(r||'').trim().toLowerCase().replace(/^0+/,''));
+  const me = norm(localStorage.getItem('nava_id') || '');
+  const myName = localStorage.getItem('nava_name') || 'کاربر نوا';
+
+  // ذخیره چند استوری برای هر نفر در ۲۴ ساعت
+  window.publishGlassStory = async function(){
+    const txt = (document.getElementById('glassStoryInp')?.value || '').trim();
+    const file = document.getElementById('glassStoryFile')?.files?.[0];
+    if(!txt && !file) return;
+    document.getElementById('modalBox').style.display = 'none';
+
+    const pushStory = async (mediaData, mediaType) => {
+      await fetch(DB + '/stories_list/' + me + '.json', {
+        method: 'POST',
+        body: JSON.stringify({name: myName, txt, media: mediaData || '', mType: mediaType || '', t: Date.now()})
+      }).catch(()=>{});
+      window.loadGlassStories();
+    };
+
+    if(file){
+      const rd = new FileReader();
+      rd.onload = () => pushStory(rd.result, file.type.startsWith('video') ? 'video' : 'image');
+      rd.readAsDataURL(file);
+    } else {
+      pushStory('', '');
+    }
+  };
+
+  // نمایش یک دایره واحد برای «وضعیت من» با شمارنده تعداد استوری‌ها
+  window.loadGlassStories = async function(){
+    const bar = document.getElementById('storyBar');
+    if(!bar) return;
+    try{
+      const all = await (await fetch(DB + '/stories_list.json')).json() || {};
+      const now = Date.now();
+      const validByUser = {};
+      Object.entries(all).forEach(([uid, items]) => {
+        if(!items) return;
+        const arr = Object.values(items).filter(x => x && (x.txt || x.media) && (now - (x.t||0) < 86400000));
+        if(arr.length) validByUser[norm(uid)] = arr;
+      });
+
+      const myList = validByUser[me] || [];
+      bar.innerHTML = '';
+
+      // دایره اول: فقط «وضعیت من» (بدون تکرار نام)
+      const myDiv = document.createElement('div');
+      myDiv.className = 'st-item';
+      if(myList.length === 0){
+        myDiv.innerHTML = `<div class="st-ring"><div class="st-av">＋</div></div><div style="font-size:11px;margin-top:4px">وضعیت من</div>`;
+        myDiv.onclick = () => window.addMyStory();
+      } else {
+        const last = myList[myList.length - 1];
+        const thumb = (last.media && last.mType !== 'video') ? `<img src="${last.media}" style="width:100%;height:100%;object-fit:cover;border-radius:50%">` : (last.mType==='video'?'🎬':(myName[0]||'ن'));
+        myDiv.innerHTML = `<div class="st-ring">
+          <span class="st-badge-cnt">${myList.length}</span>
+          <span class="st-badge-add" onclick="event.stopPropagation();window.addMyStory()">+</span>
+          <div class="st-av">${thumb}</div>
+        </div><div style="font-size:11px;margin-top:4px">وضعیت من</div>`;
+        myDiv.onclick = () => window.viewUserStories(myName, myList, 0);
+      }
+      bar.appendChild(myDiv);
+
+      // دایره سایر مخاطبین با شمارشگر تعداد استوری
+      Object.entries(validByUser).forEach(([uid, arr]) => {
+        if(uid === me) return;
+        const last = arr[arr.length - 1];
+        const uName = (typeof window.resolveLocalName === 'function') ? window.resolveLocalName(uid, last.name || uid) : (last.name || uid);
+        const thumb = (last.media && last.mType !== 'video') ? `<img src="${last.media}" style="width:100%;height:100%;object-fit:cover;border-radius:50%">` : (uName[0]||'ن');
+        const d = document.createElement('div'); d.className = 'st-item';
+        d.innerHTML = `<div class="st-ring"><span class="st-badge-cnt">${arr.length}</span><div class="st-av">${thumb}</div></div><div style="font-size:11px;margin-top:4px">${uName}</div>`;
+        d.onclick = () => window.viewUserStories(uName, arr, 0);
+        bar.appendChild(d);
+      });
+    }catch(e){}
+  };
+
+  window.viewUserStories = function(uName, arr, idx){
+    const st = arr[idx];
+    if(!st){ document.getElementById('modalBox').style.display='none'; return; }
+    const m = document.getElementById('modalBox');
+    let mediaHtml = '';
+    if(st.media && st.mType === 'video') mediaHtml = `<video src="${st.media}" controls autoplay style="width:100%;max-height:260px;border-radius:12px;margin:10px 0"></video>`;
+    else if(st.media) mediaHtml = `<img src="${st.media}" style="width:100%;max-height:260px;object-fit:contain;border-radius:12px;margin:10px 0">`;
+    m.innerHTML = `<div class="card" style="width:100%;max-width:350px;text-align:center;border:1.5px solid var(--cy)">
+      <div class="row"><b style="color:var(--cy)">📢 استوری ${uName}</b><span style="font-size:12px;color:var(--gr)">${idx+1} از ${arr.length}</span></div>
+      ${mediaHtml}
+      <p style="margin:10px 0;font-size:14px">${st.txt || ''}</p>
+      <div class="row">
+        ${idx + 1 < arr.length ? `<button class="btn-cy" style="flex:1" onclick='window.viewUserStories(${JSON.stringify(uName)}, ${JSON.stringify(arr)}, ${idx+1})'>بعدی ➔</button>` : ''}
+        <button class="btn-r" style="flex:1" onclick="document.getElementById('modalBox').style.display='none'">بستن</button>
+      </div>
+    </div>`;
+    m.style.display = 'flex';
+  };
+
+  document.querySelector('.hdr')?.addEventListener('contextmenu', e => e.preventDefault());
+  window.loadGlassStories();
+})();
+</script>
+<script>
+(function(){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  const norm = window.normId || (r => String(r||'').trim().toLowerCase().replace(/^0+/,''));
+  const me = norm(localStorage.getItem('nava_id') || '');
+  const myName = localStorage.getItem('nava_name') || 'کاربر نوا';
+
+  // بررسی ریاضی استاندارد Luhn برای تشخیص IMEI واقعی از عدد تصادفی
+  function isValidLuhnImei(num){
+    const s = String(num || '').replace(/\D/g, '');
+    if(s.length !== 15 || /^(\d)\1{14}$/.test(s)) return false;
+    let sum = 0;
+    for(let i = 0; i < 15; i++){
+      let d = parseInt(s[i], 10);
+      if(i % 2 === 1){ d *= 2; if(d > 9) d -= 9; }
+      sum += d;
+    }
+    return (sum % 10) === 0;
+  }
+
+  window.openImeiTool = function(){
+    const m = document.getElementById('modalBox');
+    m.innerHTML = `<div class="card" style="width:100%;max-width:355px;border:1.5px solid var(--cy)">
+      <b style="color:var(--cy);font-size:15px;display:block;margin-bottom:8px">🛡️ سامانه ثبت مالکیت و استعلام گوشی (IMEI)</b>
+      <div style="display:flex;gap:6px;margin-bottom:10px">
+        <button class="btn-cy" id="tabImCheck" style="flex:1;padding:7px;font-size:12px" onclick="window.switchImeiTab('check')">🔍 استعلام خرید</button>
+        <button class="btn-g" id="tabImReg" style="flex:1;padding:7px;font-size:12px" onclick="window.switchImeiTab('reg')">📝 ثبت / اعلام سرقت</button>
+      </div>
+
+      <div id="imeiPaneCheck">
+        <input class="inp" id="imCheckInp" type="number" placeholder="شماره ۱۵ رقمی IMEI (*#06#)" style="direction:ltr;text-align:center;margin-bottom:8px">
+        <div id="imCheckOut" style="font-size:13px;line-height:1.6;margin-bottom:10px"></div>
+        <div class="row">
+          <button class="btn-cy" style="flex:1" onclick="window.runImeiCheck()">بررسی واقعی</button>
+          <button class="btn-r" onclick="document.getElementById('modalBox').style.display='none'">بستن</button>
+        </div>
+      </div>
+
+      <div id="imeiPaneReg" style="display:none">
+        <input class="inp" id="imRegNum" type="number" placeholder="شماره ۱۵ رقمی IMEI گوشی شما" style="direction:ltr;text-align:center;margin-bottom:8px">
+        <input class="inp" id="imRegModel" placeholder="مدل گوشی (مثلاً: Samsung A54 / iPhone 13)" style="margin-bottom:8px">
+        <select class="inp" id="imRegStatus" style="margin-bottom:8px">
+          <option value="safe">✅ ثبت مالکیت سالم به نام من</option>
+          <option value="stolen">🚨 اعلام سرقتی / مفقودی گوشی</option>
+        </select>
+        <div id="imRegOut" style="font-size:12px;margin-bottom:10px"></div>
+        <div class="row">
+          <button class="btn-gr" style="flex:1" onclick="window.saveImeiRecord()">ذخیره در سامانه</button>
+          <button class="btn-r" onclick="document.getElementById('modalBox').style.display='none'">بستن</button>
+        </div>
+      </div>
+    </div>`;
+    m.style.display = 'flex';
+  };
+
+  window.switchImeiTab = function(t){
+    document.getElementById('imeiPaneCheck').style.display = t === 'check' ? 'block' : 'none';
+    document.getElementById('imeiPaneReg').style.display = t === 'reg' ? 'block' : 'none';
+    document.getElementById('tabImCheck').className = t === 'check' ? 'btn-cy' : 'btn-g';
+    document.getElementById('tabImReg').className = t === 'reg' ? 'btn-cy' : 'btn-g';
+  };
+
+  window.runImeiCheck = async function(){
+    const im = (document.getElementById('imCheckInp')?.value || '').trim();
+    const out = document.getElementById('imCheckOut');
+    if(!isValidLuhnImei(im)){
+      out.innerHTML = `<div style="padding:8px;border-radius:10px;background:rgba(239,68,68,0.15);border:1px solid #ef4444;color:#fca5a5">❌ <b>شماره نامعتبر است!</b><br>این عدد ۱۵ رقمی با استاندارد جهانی IMEI مطابقت ندارد و جعلی/اشتباه است.</div>`;
+      return;
+    }
+    out.innerHTML = '<span style="color:var(--cy)">⏳ در حال جستجو در پایگاه داده نوا...</span>';
+    try{
+      const rec = await (await fetch(DB + '/imei_registry/' + im + '.json')).json();
+      if(!rec){
+        out.innerHTML = `<div style="padding:8px;border-radius:10px;background:rgba(251,191,36,0.12);border:1px solid #fbbf24;color:#fde68a">⚠️ <b>در سامانه نوا ثبت نشده است</b><br>شماره از نظر ساختار صحیح است، اما هنوز هیچ مالکی در نوا آن را ثبت یا سرقتی اعلام نکرده است.</div>`;
+      } else if(rec.status === 'stolen'){
+        out.innerHTML = `<div style="padding:8px;border-radius:10px;background:rgba(239,68,68,0.22);border:1.5px solid #ef4444;color:#fecaca">🚨 <b>هشدار جدی: این گوشی سرقتی است!</b><br>مدل: ${rec.model || 'نامشخص'}<br>مالک ثبت‌شده: ${rec.ownerName || 'کاربر نوا'}<br>از خرید این دستگاه خودداری کنید.</div>`;
+      } else {
+        out.innerHTML = `<div style="padding:8px;border-radius:10px;background:rgba(16,185,129,0.15);border:1px solid #10b981;color:#a7f3d0">✅ <b>تأیید مالکیت قانونی در نوا</b><br>مدل: ${rec.model || 'ثبت‌شده'}<br>مالک: ${rec.ownerName || 'کاربر نوا'}<br>وضعیت: سالم و بدون گزارش سرقتی</div>`;
+      }
+    }catch(e){ out.textContent = 'خطا در اتصال به سرور'; }
+  };
+
+  window.saveImeiRecord = async function(){
+    const im = (document.getElementById('imRegNum')?.value || '').trim();
+    const model = (document.getElementById('imRegModel')?.value || '').trim();
+    const status = document.getElementById('imRegStatus')?.value || 'safe';
+    const out = document.getElementById('imRegOut');
+    if(!isValidLuhnImei(im)){
+      out.innerHTML = '<span style="color:#ef4444">❌ شماره IMEI واردشده معتبر نیست (۱۵ رقم واقعی با کد *#06# وارد کنید).</span>';
+      return;
+    }
+    const existing = await (await fetch(DB + '/imei_registry/' + im + '.json')).json();
+    if(existing && existing.ownerId && existing.ownerId !== me){
+      out.innerHTML = '<span style="color:#ef4444">⛔ این IMEI قبلاً به نام مالک دیگری ثبت شده است و قابل تغییر نیست!</span>';
+      return;
+    }
+    await fetch(DB + '/imei_registry/' + im + '.json', {
+      method: 'PUT',
+      body: JSON.stringify({imei: im, model: model || 'تلفن همراه', status, ownerId: me, ownerName: myName, t: Date.now()})
+    }).catch(()=>{});
+    out.innerHTML = status === 'stolen'
+      ? '<span style="color:#fca5a5">🚨 وضعیت گوشی شما به عنوان <b>سرقتی</b> در کل شبکه نوا ثبت شد.</span>'
+      : '<span style="color:#10b981">✅ مالکیت گوشی با موفقیت به نام شما در نوا ثبت و قفل شد.</span>';
+  };
+})();
+</script>
+<script>
+(function(){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  const norm = window.normId || (r => String(r||'').trim().toLowerCase().replace(/^0+/,''));
+  const me = norm(localStorage.getItem('nava_id') || '');
+  const myName = localStorage.getItem('nava_name') || 'کاربر نوا';
+
+  window.openReceiptTool = function(){
+    const m = document.getElementById('modalBox');
+    const defTo = window.curPeerName || window.curPeer || '';
+    m.innerHTML = `<div class="card" style="width:100%;max-width:355px;max-height:88vh;overflow-y:auto;border:1.5px solid var(--cy)">
+      <b style="color:var(--cy);font-size:15px;display:block;margin-bottom:8px">🧾 سامانه رسید دیجیتال حواله و معامله نوا</b>
+      <div style="display:flex;gap:6px;margin-bottom:10px">
+        <button class="btn-cy" id="tabRecNew" style="flex:1;padding:7px;font-size:12px" onclick="window.switchRecTab('new')">✍️ صدور رسید جدید</button>
+        <button class="btn-g" id="tabRecChk" style="flex:1;padding:7px;font-size:12px" onclick="window.switchRecTab('chk')">🔍 استعلام کد رسید</button>
+      </div>
+
+      <div id="recPaneNew">
+        <input class="inp" id="recToInp" value="${defTo}" placeholder="نام یا شماره گیرنده (مثلاً: صرافی صداقت / 079...)" style="margin-bottom:8px">
+        <div class="row" style="margin-bottom:8px">
+          <input class="inp" id="recAmtInp" type="number" placeholder="مبلغ" style="flex:1.2">
+          <select class="inp" id="recCurInp" style="flex:1">
+            <option value="دلار آمریکا ($)">🇺🇸 دلار ($)</option>
+            <option value="افغانی (AFN)">🇦🇫 افغانی</option>
+            <option value="لیر ترکیه (₺)">🇹🇷 لیر (₺)</option>
+            <option value="یورو (€)">🇪🇺 یورو (€)</option>
+            <option value="تومان ایران">🇮🇷 تومان</option>
+            <option value="کلدار پاکستان">🇵🇰 کلدار</option>
+          </select>
+        </div>
+        <input class="inp" id="recNoteInp" placeholder="بابت (مثلاً: حواله کابل / خرید گوشی / تسویه)" style="margin-bottom:10px">
+        <canvas id="recCanvas" width="600" height="400" style="display:none"></canvas>
+        <div id="recResultBox" style="margin-bottom:10px"></div>
+        <div class="row">
+          <button class="btn-gr" style="flex:1" onclick="window.issueOfficialReceipt()">✅ ثبت و صدور رسید</button>
+          <button class="btn-r" onclick="document.getElementById('modalBox').style.display='none'">بستن</button>
+        </div>
+      </div>
+
+      <div id="recPaneChk" style="display:none">
+        <input class="inp" id="recCodeInp" placeholder="کد پیگیری را وارد کنید (مثلاً: NV-482910)" style="direction:ltr;text-align:center;margin-bottom:8px">
+        <div id="recVerifyOut" style="font-size:13px;line-height:1.6;margin-bottom:10px"></div>
+        <div class="row">
+          <button class="btn-cy" style="flex:1" onclick="window.verifyReceiptCode()">بررسی اصالت رسید</button>
+          <button class="btn-r" onclick="document.getElementById('modalBox').style.display='none'">بستن</button>
+        </div>
+      </div>
+    </div>`;
+    m.style.display = 'flex';
+  };
+
+  window.switchRecTab = function(t){
+    document.getElementById('recPaneNew').style.display = t === 'new' ? 'block' : 'none';
+    document.getElementById('recPaneChk').style.display = t === 'chk' ? 'block' : 'none';
+    document.getElementById('tabRecNew').className = t === 'new' ? 'btn-cy' : 'btn-g';
+    document.getElementById('tabRecChk').className = t === 'chk' ? 'btn-cy' : 'btn-g';
+  };
+
+  window.issueOfficialReceipt = async function(){
+    const to = (document.getElementById('recToInp')?.value || '').trim();
+    const amt = (document.getElementById('recAmtInp')?.value || '').trim();
+    const cur = document.getElementById('recCurInp')?.value || '';
+    const note = (document.getElementById('recNoteInp')?.value || '').trim() || 'حواله / معامله امن';
+    if(!to || !amt) return alert('نام گیرنده و مبلغ را وارد کنید');
+
+    const code = 'NV-' + Math.floor(100000 + Math.random() * 900000);
+    const dateStr = new Date().toLocaleDateString('fa-IR') + ' - ' + new Date().toLocaleTimeString('fa-IR', {hour:'2-digit', minute:'2-digit'});
+
+    // ثبت قطعی رسید در دیتابیس نوا برای استعلام بعدی
+    await fetch(DB + '/receipts/' + code + '.json', {
+      method: 'PUT',
+      body: JSON.stringify({code, fromName: myName, fromId: me, to, amt, cur, note, date: dateStr, t: Date.now()})
+    }).catch(()=>{});
+
+    // رسم تصویر رسید رسمی با مهر دیجیتال نوا
+    const cv = document.getElementById('recCanvas');
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = '#04141c'; ctx.fillRect(0, 0, 600, 400);
+    ctx.strokeStyle = '#00f5e4'; ctx.lineWidth = 5; ctx.strokeRect(14, 14, 572, 372);
+
+    ctx.fillStyle = '#00f5e4'; ctx.font = 'bold 24px Tahoma'; ctx.textAlign = 'center';
+    ctx.fillText('🧾 رسید دیجیتال و سند حواله نوا (Nava)', 300, 58);
+
+    ctx.fillStyle = '#fbbf24'; ctx.font = 'bold 20px Tahoma';
+    ctx.fillText('کد رهگیری رسمی: ' + code, 300, 98);
+
+    ctx.fillStyle = '#f8fafc'; ctx.font = '18px Tahoma'; ctx.textAlign = 'right';
+    ctx.fillText('فرستنده: ' + myName, 545, 150);
+    ctx.fillText('گیرنده: ' + to, 545, 190);
+    ctx.fillText('مبلغ: ' + Number(amt).toLocaleString('fa-IR') + ' ' + cur, 545, 230);
+    ctx.fillText('بابت: ' + note, 545, 270);
+    ctx.fillText('تاریخ و ساعت: ' + dateStr, 545, 310);
+
+    // مهر سبز تایید دیجیتال
+    ctx.strokeStyle = '#10b981'; ctx.lineWidth = 3;
+    ctx.strokeRect(45, 245, 175, 65);
+    ctx.fillStyle = '#10b981'; ctx.font = 'bold 16px Tahoma'; ctx.textAlign = 'center';
+    ctx.fillText('تأیید شده در شبکه نوا ✓', 132, 283);
+
+    const imgUrl = cv.toDataURL('image/jpeg', 0.88);
+    if(window.curPeer && document.getElementById('chatRoom')?.style.display === 'flex'){
+      document.getElementById('modalBox').style.display = 'none';
+      if(typeof window.sendMsg === 'function') window.sendMsg({img: imgUrl, txt: `🧾 رسید دیجیتال نوا | کد رهگیری: ${code}`});
+    } else {
+      document.getElementById('recResultBox').innerHTML = `
+        <img src="${imgUrl}" style="width:100%;border-radius:12px;border:1px solid var(--cy);margin-bottom:8px">
+        <a href="${imgUrl}" download="${code}.jpg" class="btn-cy" style="display:block;text-align:center;text-decoration:none">⬇️ ذخیره تصویر رسید در گالری</a>
+      `;
+    }
+  };
+
+  window.verifyReceiptCode = async function(){
+    const raw = (document.getElementById('recCodeInp')?.value || '').trim().toUpperCase();
+    const out = document.getElementById('recVerifyOut');
+    if(!raw) return;
+    const code = raw.startsWith('NV-') ? raw : ('NV-' + raw);
+    out.innerHTML = '<span style="color:var(--cy)">⏳ در حال استعلام از سرور نوا...</span>';
+    try{
+      const r = await (await fetch(DB + '/receipts/' + code + '.json')).json();
+      if(!r){
+        out.innerHTML = `<div style="padding:8px;border-radius:10px;background:rgba(239,68,68,0.16);border:1px solid #ef4444;color:#fca5a5">❌ <b>رسید نامعتبر است!</b><br>هیچ تراکنشی با کد <b>${code}</b> در سامانه نوا ثبت نشده است.</div>`;
+      } else {
+        out.innerHTML = `<div style="padding:10px;border-radius:10px;background:rgba(16,185,129,0.15);border:1px solid #10b981;color:#a7f3d0">
+          ✅ <b>سند معتبر و ثبت‌شده در نوا</b><br>
+          کد: <b>${r.code}</b><br>
+          فرستنده: ${r.fromName}<br>
+          گیرنده: ${r.to}<br>
+          مبلغ: <b>${Number(r.amt).toLocaleString('fa-IR')} ${r.cur}</b><br>
+          بابت: ${r.note}<br>
+          زمان ثبت: ${r.date}
+        </div>`;
+      }
+    }catch(e){ out.textContent = 'خطا در ارتباط با سرور'; }
+  };
+})();
+</script>
 
 </body>
 </html>
