@@ -7303,6 +7303,65 @@ button, .cnt-item, .st-item, .nav-btn, input, [onclick] {
   }, 3000);
 })();
 </script>
+<script>
+(function(){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  const norm = window.normId || (r => String(r||'').trim().toLowerCase().replace(/^0+/,''));
+  const me = norm(localStorage.getItem('nava_id') || '');
+  const myName = localStorage.getItem('nava_name') || 'کاربر نوا';
+
+  // ۱. شکار و نابود کردن مستقیم تمام شیءهای Audio (حتی مخفی‌ها) تا پلیر صفحه قفل محو شود
+  const createdAudios = [];
+  const OrigAudio = window.Audio;
+  window.Audio = function(...args){
+    const a = new OrigAudio(...args);
+    createdAudios.push(a);
+    return a;
+  };
+  window.Audio.prototype = OrigAudio.prototype;
+
+  function killAllRingAudio(){
+    createdAudios.forEach(a => {
+      try{ a.pause(); a.src = ''; a.removeAttribute('src'); a.load(); }catch(e){}
+    });
+    document.querySelectorAll('audio').forEach(a => {
+      if(!a.controls){ try{ a.pause(); a.src = ''; a.load(); }catch(e){} }
+    });
+    if('mediaSession' in navigator){
+      try{ navigator.mediaSession.metadata = null; navigator.mediaSession.playbackState = 'none'; }catch(e){}
+    }
+  }
+
+  const _origRing = window.navaRing;
+  window.navaRing = function(inc){
+    if(inc === 'stop'){ killAllRingAudio(); return; }
+    if(typeof _origRing === 'function') _origRing(inc);
+  };
+
+  // ۲. ثبت خودکار «تماس بی‌پاسخ» در چت هنگامی که تماس قبل از وصل شدن قطع یا رد شود
+  const _origEnd = window.endCall;
+  window.endCall = async function(notify){
+    killAllRingAudio();
+    const st = window.navaCallState || {};
+    const peer = norm(st.peer || window.curPeer || '');
+    const stTxt = document.getElementById('callStTxt')?.textContent || '';
+    const wasUnanswered = Boolean(notify && peer && !stTxt.includes('در حال مکالمه'));
+
+    if(wasUnanswered && me){
+      const isVid = Boolean(document.getElementById('locVid')?.srcObject?.getVideoTracks()?.length);
+      const missTxt = isVid ? '📵 تماس تصویری بی‌پاسخ' : '📵 تماس صوتی بی‌پاسخ';
+      const rk = localStorage.getItem('nava_rk_' + me + '_' + peer) || [me, peer].sort().join('_');
+      fetch(`${DB}/chats/${rk}.json`, {
+        method: 'POST',
+        body: JSON.stringify({ from: me, fromName: myName, to: peer, txt: missTxt, t: Date.now(), seen: false })
+      }).catch(()=>{});
+      if(typeof window.loadChat === 'function') setTimeout(() => window.loadChat(), 400);
+    }
+
+    if(typeof _origEnd === 'function') return _origEnd.call(this, notify);
+  };
+})();
+</script>
 
 </body>
 </html>
