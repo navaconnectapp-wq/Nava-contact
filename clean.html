@@ -4879,6 +4879,79 @@ window.navaAssetStandards = {
   };
 })();
 </script>
+<style>
+/* حذف تأخیر ۳۰۰ میلی‌ثانیه‌ای لمس در کل دکمه‌ها، تب‌ها و لیست مخاطبین */
+button, .cnt-item, .st-item, .nav-btn, input, [onclick] {
+  touch-action: manipulation !important;
+  cursor: pointer;
+}
+</style>
+
+<script>
+(function(){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  const norm = window.normId || (r => String(r||'').trim().toLowerCase().replace(/^0+/,''));
+  const me = norm(localStorage.getItem('nava_id') || '');
+
+  // باز شدن آنی و بدون تأخیر صفحه چت در صدم ثانیه
+  window.openGlassChatRoom = async function(num, name){
+    const trg = norm(num);
+    const tail9 = trg.slice(-9);
+    window.curPeer = trg;
+    window.curPeerName = name || num;
+
+    const titleEl = document.getElementById('crTitle');
+    const subEl = document.getElementById('crSub');
+    const roomEl = document.getElementById('chatRoom');
+    const box = document.getElementById('cBox');
+
+    if(titleEl) titleEl.textContent = window.curPeerName;
+    if(subEl) subEl.textContent = 'آنلاین • رمزنگاری‌شده';
+    if(roomEl) roomEl.style.display = 'flex';
+
+    // استفاده فوری از کلید اتاق ذخیره شده در حافظه گوشی
+    const rkCacheKey = 'nava_rk_' + me + '_' + trg;
+    const cachedRk = localStorage.getItem(rkCacheKey) || [me, trg].sort().join('_');
+    window.curRoomKey = cachedRk;
+
+    // نمایش فوری پیام‌های قبلی از حافظه گوشی بدون معطلی
+    const msgCacheKey = 'nava_msgs_' + cachedRk;
+    const savedHtml = localStorage.getItem(msgCacheKey);
+    if(box){
+      box.dataset.sig = '';
+      box.innerHTML = savedHtml || '<div style="text-align:center;color:var(--mt);font-size:12px;margin-top:20px">⏳ در حال دریافت پیام‌ها...</div>';
+      box.scrollTop = box.scrollHeight;
+    }
+
+    if(typeof window.loadChat === 'function') window.loadChat();
+
+    // بررسی تطبیق شماره ۹ رقمی در پس‌زمینه بدون قفل کردن صفحه
+    try{
+      const all = await (await fetch(DB + '/chats.json?shallow=true')).json() || {};
+      const found = Object.keys(all).find(k => {
+        const parts = k.split('_');
+        return parts.some(x => norm(x) === me) && parts.some(x => norm(x) === trg || (tail9.length >= 8 && norm(x).endsWith(tail9)));
+      });
+      if(found && found !== cachedRk){
+        localStorage.setItem(rkCacheKey, found);
+        window.curRoomKey = found;
+        if(box) box.dataset.sig = '';
+        if(typeof window.loadChat === 'function') window.loadChat();
+      }
+    }catch(e){}
+  };
+
+  // ذخیره خودکار چت در حافظه گوشی برای باز شدن فوری در دفعات بعدی
+  const cBoxEl = document.getElementById('cBox');
+  if(cBoxEl){
+    new MutationObserver(() => {
+      if(window.curRoomKey && cBoxEl.children.length > 0 && !cBoxEl.textContent.includes('در حال دریافت پیام‌ها')){
+        try{ localStorage.setItem('nava_msgs_' + window.curRoomKey, cBoxEl.innerHTML); }catch(e){}
+      }
+    }).observe(cBoxEl, { childList: true });
+  }
+})();
+</script>
 
 </body>
 </html>
