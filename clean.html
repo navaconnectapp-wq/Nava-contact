@@ -4531,6 +4531,136 @@ window.sendReceiptToNavaChat = async function(peerNum, peerName, dataUrl){
   };
 })();
 </script>
+<script>
+window.navaAssetStandards = {
+  // ۱. استاندارد جهانی موبایل: ۱۵ رقم + الگوریتم ریاضی Luhn
+  validateMobileImei: function(raw){
+    const s = String(raw || '').replace(/\D/g, '');
+    if(s.length !== 15 || /^(\d)\1{14}$/.test(s)) return { ok: false, msg: 'IMEI موبایل باید دقیقاً ۱۵ رقم واقعی (*#06#) باشد.' };
+    let sum = 0;
+    for(let i = 0; i < 15; i++){
+      let d = parseInt(s[i], 10);
+      if(i % 2 === 1){ d *= 2; if(d > 9) d -= 9; }
+      sum += d;
+    }
+    return (sum % 10) === 0 ? { ok: true, key: 'MOB-' + s } : { ok: false, msg: 'کد کنترلی IMEI اشتباه است؛ این شماره جعلی یا ناقص تایپ شده است.' };
+  },
+
+  // ۲. استاندارد جهانی خودرو و موتورسایکل (ISO 3779): دقیقاً ۱۷ کاراکتر بدون حروف ممنوعه I, O, Q
+  validateVehicleVin: function(raw){
+    const s = String(raw || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if(s.length !== 17) return { ok: false, msg: 'شماره شاسی (VIN) استاندارد موتر و موتورسایکل باید دقیقاً ۱۷ کاراکتر باشد.' };
+    if(/[IOQ]/.test(s)) return { ok: false, msg: 'طبق استاندارد جهانی، حروف I و O و Q در شماره شاسی موتر وجود ندارد.' };
+    if(/^(.)\1{16}$/.test(s)) return { ok: false, msg: 'شماره شاسی واردشده تکراری و نامعتبر است.' };
+    return { ok: true, key: 'VEH-' + s };
+  },
+
+  // ۳. استاندارد شماره سریال لپ‌تاپ و تبلت: ۸ تا ۱۶ کاراکتر ترکیبی غیرتکراری
+  validateLaptopSerial: function(raw){
+    const s = String(raw || '').trim().toUpperCase().replace(/[^A-Z0-9-]/g, '');
+    if(s.length < 8 || s.length > 16) return { ok: false, msg: 'شماره سریال لپ‌تاپ باید بین ۸ تا ۱۶ کاراکتر (حروف و اعداد درج‌شده زیر دستگاه) باشد.' };
+    if(/^(.)\1+$/.test(s)) return { ok: false, msg: 'سریال واردشده تکراری و نامعتبر است.' };
+    return { ok: true, key: 'LAP-' + s };
+  },
+
+  // ۴. استاندارد سایر کالاهای سریال‌دار: حداقل ۶ کاراکتر غیرتکراری
+  validateOtherSerial: function(raw){
+    const s = String(raw || '').trim().toUpperCase().replace(/[^A-Z0-9-]/g, '');
+    if(s.length < 6 || /^(.)\1+$/.test(s)) return { ok: false, msg: 'شناسه یا شماره ثبت کالا باید حداقل ۶ کاراکتر معتبر و غیرتکراری باشد.' };
+    return { ok: true, key: 'OTH-' + s };
+  },
+
+  checkByCat: function(cat, raw){
+    if(cat === 'mobile') return this.validateMobileImei(raw);
+    if(cat === 'car') return this.validateVehicleVin(raw);
+    if(cat === 'laptop') return this.validateLaptopSerial(raw);
+    return this.validateOtherSerial(raw);
+  }
+};
+</script>
+<script>
+(function(){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  const norm = window.normId || (r => String(r||'').trim().toLowerCase().replace(/^0+/,''));
+  const me = norm(localStorage.getItem('nava_id') || '');
+  const myName = localStorage.getItem('nava_name') || 'کاربر نوا';
+
+  // بررسی و استعلام اصالت بر اساس استاندارد هر کالا
+  window.runAssetCheck = async function(){
+    const cat = document.getElementById('imCheckCat')?.value || 'mobile';
+    const raw = document.getElementById('imCheckInp')?.value || '';
+    const out = document.getElementById('imCheckOut');
+    const v = window.navaAssetStandards.checkByCat(cat, raw);
+
+    if(!v.ok){
+      out.innerHTML = `<div style="padding:9px;border-radius:10px;background:rgba(239,68,68,0.16);border:1px solid #ef4444;color:#fca5a5">❌ <b>خطای استاندارد:</b><br>${v.msg}</div>`;
+      return;
+    }
+
+    out.innerHTML = '<span style="color:var(--cy)">⏳ در حال راستی‌آزمایی در پایگاه داده نوا...</span>';
+    try{
+      const rec = await (await fetch(DB + '/asset_registry_v2/' + v.key + '.json')).json();
+      if(!rec){
+        out.innerHTML = `<div style="padding:9px;border-radius:10px;background:rgba(251,191,36,0.12);border:1px solid #fbbf24;color:#fde68a">⚠️ <b>ساختار کد استاندارد است، اما در نوا ثبت نشده است</b><br>شناسه <b>${v.key.slice(4)}</b> هنوز توسط هیچ مالکی در سامانه ثبت یا سرقتی اعلام نشده است.</div>`;
+      } else if(rec.status === 'stolen'){
+        out.innerHTML = `<div style="padding:10px;border-radius:10px;background:rgba(239,68,68,0.24);border:1.5px solid #ef4444;color:#fecaca">🚨 <b>هشدار قطعی: این کالا سرقتی ثبت شده است!</b><br>دستگاه: <b>${rec.model}</b><br>مالک قانونی: ${rec.ownerName}<br>تاریخ ثبت: ${rec.date}<br>از خرید این کالا خودداری کنید.</div>`;
+      } else {
+        const transferBox = (rec.ownerId === me)
+          ? `<div style="margin-top:8px;padding-top:8px;border-top:1px solid rgba(16,185,129,0.35)">
+              <input class="inp" id="trNewOwnerId" placeholder="شماره موبایل یا آیدی خریدار جدید" style="font-size:12px;margin-bottom:6px">
+              <input class="inp" id="trNewOwnerName" placeholder="نام کامل خریدار جدید" style="font-size:12px;margin-bottom:6px">
+              <button type="button" class="btn-cy" style="width:100%;padding:7px;font-size:12px" onclick="window.transferAssetOwner('${v.key}')">🔄 انتقال رسمی مالکیت به خریدار</button>
+             </div>` : '';
+        out.innerHTML = `<div style="padding:10px;border-radius:10px;background:rgba(16,185,129,0.15);border:1px solid #10b981;color:#a7f3d0">✅ <b>مالکیت قانونی و اصالت تأیید شد</b><br>مشخصات: <b>${rec.model}</b><br>مالک فعلی: <b>${rec.ownerName}</b><br>تاریخ ثبت: ${rec.date}${transferBox}</div>`;
+      }
+    }catch(e){ out.textContent = 'خطا در اتصال به سرور'; }
+  };
+
+  // ثبت مالکیت جدید یا اعلام سرقت
+  window.saveAssetRecord = async function(){
+    const cat = document.getElementById('imRegCat')?.value || 'mobile';
+    const raw = document.getElementById('imRegNum')?.value || '';
+    const model = (document.getElementById('imRegModel')?.value || '').trim();
+    const status = document.getElementById('imRegStatus')?.value || 'safe';
+    const out = document.getElementById('imRegOut');
+    const v = window.navaAssetStandards.checkByCat(cat, raw);
+
+    if(!v.ok){ out.innerHTML = `<span style="color:#ef4444">❌ ${v.msg}</span>`; return; }
+    if(!model){ out.innerHTML = '<span style="color:#ef4444">❌ نام و مدل دقیق کالا را وارد کنید.</span>'; return; }
+
+    const existing = await (await fetch(DB + '/asset_registry_v2/' + v.key + '.json')).json();
+    if(existing && existing.ownerId && existing.ownerId !== me){
+      out.innerHTML = '<span style="color:#ef4444">⛔ این شناسه قبلاً به نام مالک دیگری ثبت شده است و بدون انتقال رسمی قابل تغییر نیست!</span>';
+      return;
+    }
+
+    const dateStr = new Date().toLocaleDateString('fa-IR');
+    await fetch(DB + '/asset_registry_v2/' + v.key + '.json', {
+      method: 'PUT',
+      body: JSON.stringify({serial: v.key.slice(4), cat, model, status, ownerId: me, ownerName: myName, date: dateStr, t: Date.now()})
+    }).catch(()=>{});
+
+    out.innerHTML = status === 'stolen'
+      ? '<span style="color:#fca5a5">🚨 گزارش <b>سرقتی / مفقودی</b> با موفقیت در کل شبکه نوا ثبت شد.</span>'
+      : '<span style="color:#10b981">✅ مالکیت کالا با استاندارد جهانی به نام شما ثبت و قفل شد.</span>';
+  };
+
+  // انتقال قانونی مالکیت هنگام فروش کالا
+  window.transferAssetOwner = async function(fullKey){
+    const newId = norm(document.getElementById('trNewOwnerId')?.value || '');
+    const newName = (document.getElementById('trNewOwnerName')?.value || '').trim();
+    if(!newId || !newName) return alert('شماره و نام خریدار جدید را وارد کنید');
+    const rec = await (await fetch(DB + '/asset_registry_v2/' + fullKey + '.json')).json();
+    if(!rec || rec.ownerId !== me) return;
+    rec.ownerId = newId;
+    rec.ownerName = newName;
+    rec.date = new Date().toLocaleDateString('fa-IR') + ' (انتقال‌یافته)';
+    await fetch(DB + '/asset_registry_v2/' + fullKey + '.json', { method: 'PUT', body: JSON.stringify(rec) }).catch(()=>{});
+    alert('✅ مالکیت کالا با موفقیت به نام ' + newName + ' منتقل شد.');
+    window.runAssetCheck();
+  };
+})();
+</script>
 
 </body>
 </html>
