@@ -7808,6 +7808,53 @@ button, .cnt-item, .st-item, .nav-btn, input, [onclick] {
   });
 })();
 </script>
+<script>
+(function(){
+  // تبدیل تمام منوهای کشویی سفید مرورگر (<select>) به پنجره شیشه‌ای استاندارد نوا
+  document.addEventListener('mousedown', e => {
+    const sel = e.target.closest('select');
+    if(!sel || sel.id === 'trLang') return; // زبان مترجم دست نخورد
+    e.preventDefault();
+    sel.blur();
+
+    let pop = document.getElementById('navaGlassSelectModal');
+    if(pop) pop.remove();
+
+    const opts = Array.from(sel.options);
+    pop = document.createElement('div');
+    pop.id = 'navaGlassSelectModal';
+    pop.style.cssText = 'position:fixed;inset:0;background:rgba(2,10,15,0.88);backdrop-filter:blur(10px);z-index:9999;display:flex;align-items:center;justify-content:center;padding:18px';
+
+    pop.innerHTML = `
+      <div class="card" style="width:100%;max-width:355px;border:1.5px solid #00f5e4;box-shadow:0 0 30px rgba(0,245,228,0.25);max-height:78vh;display:flex;flex-direction:column">
+        <div class="row" style="margin-bottom:10px">
+          <b style="color:#00f5e4;font-size:14px">✨ انتخاب گزینه</b>
+          <button type="button" class="btn-r" style="padding:4px 12px;font-size:12px" onclick="document.getElementById('navaGlassSelectModal').remove()">✕</button>
+        </div>
+        <div style="overflow-y:auto;display:flex;flex-direction:column;gap:7px;padding-left:2px">
+          ${opts.map((o, idx) => {
+            const active = idx === sel.selectedIndex;
+            return `<div data-idx="${idx}" style="padding:11px 13px;border-radius:12px;background:${active ? 'rgba(0,245,228,0.18)' : 'rgba(255,255,255,0.05)'};border:1px solid ${active ? '#00f5e4' : 'rgba(255,255,255,0.1)'};color:${active ? '#00f5e4' : '#f1f5f9'};font-size:13px;cursor:pointer;line-height:1.5;display:flex;justify-content:space-between;align-items:center">
+              <span>${o.text}</span>
+              ${active ? '<span>✓</span>' : ''}
+            </div>`;
+          }).join('')}
+        </div>
+      </div>
+    `;
+    document.body.appendChild(pop);
+
+    pop.querySelectorAll('[data-idx]').forEach(item => {
+      item.onclick = () => {
+        sel.selectedIndex = Number(item.dataset.idx);
+        sel.dispatchEvent(new Event('change', { bubbles: true }));
+        pop.remove();
+      };
+    });
+    pop.onclick = ev => { if(ev.target === pop) pop.remove(); };
+  }, true);
+})();
+</script>
 
 </body>
 </html>
