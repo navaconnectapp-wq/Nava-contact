@@ -7596,6 +7596,125 @@ button, .cnt-item, .st-item, .nav-btn, input, [onclick] {
   }, 1500);
 })();
 </script>
+<script>
+(function(){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  const norm = window.normId || (r => String(r||'').trim().toLowerCase().replace(/^0+/,''));
+  const me = norm(localStorage.getItem('nava_id') || '');
+  const meTail9 = me.replace(/\D/g, '').slice(-9);
+
+  // ۱. خلوت کردن نوار بالای صفحه (انتقال دکمه تست صدا به داخل تنظیمات)
+  const testBtn = document.getElementById('btnTestAudioUnlock');
+  if(testBtn) testBtn.style.display = 'none';
+
+  // ۲. ارسال وضعیت تایپ کردن (Typing) هنگام نوشتن در کادر چت
+  let lastTypeSent = 0;
+  document.addEventListener('input', e => {
+    if(e.target && e.target.id === 'msgInp' && window.curPeer && meTail9.length >= 8){
+      const pTail9 = norm(window.curPeer).replace(/\D/g, '').slice(-9);
+      if(pTail9.length >= 8 && Date.now() - lastTypeSent > 2000){
+        lastTypeSent = Date.now();
+        fetch(`${DB}/typing_9/${pTail9}/${meTail9}.json`, { method: 'PUT', body: JSON.stringify(Date.now()) }).catch(()=>{});
+      }
+    }
+  });
+
+  // ۳. نمایش زنده «✍️ در حال نوشتن...»، «🟢 آنلاین» و «آخرین بازدید» زیر نام مخاطب داخل چت
+  setInterval(async () => {
+    const room = document.getElementById('chatRoom');
+    const subEl = document.getElementById('crSub');
+    if(!room || room.style.display !== 'flex' || !subEl || !window.curPeer) return;
+
+    const peer = norm(window.curPeer);
+    if(peer.startsWith('grp_') || peer.includes('support')) return;
+    const pTail9 = peer.replace(/\D/g, '').slice(-9);
+    if(pTail9.length < 8) return;
+
+    try{
+      const [typeTs, pres] = await Promise.all([
+        fetch(`${DB}/typing_9/${meTail9}/${pTail9}.json`).then(r => r.json()).catch(()=>0),
+        fetch(`${DB}/presence_9/${pTail9}.json`).then(r => r.json()).catch(()=>null)
+      ]);
+
+      if(typeTs && (Date.now() - Number(typeTs) < 4000)){
+        subEl.innerHTML = '<span style="color:#00f5e4;font-weight:bold">✍️ در حال نوشتن...</span>';
+      } else if(pres && pres.t && (Date.now() - pres.t < 25000)){
+        subEl.innerHTML = '<span style="color:#10b981">🟢 آنلاین</span>';
+      } else if(pres && pres.t){
+        const d = new Date(pres.t);
+        const tm = d.toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' });
+        subEl.textContent = 'آخرین بازدید امروز ساعت ' + tm;
+      }
+    }catch(e){}
+  }, 1800);
+})();
+</script>
+<script>
+(function(){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  const norm = window.normId || (r => String(r||'').trim().toLowerCase().replace(/^0+/,''));
+  const me = norm(localStorage.getItem('nava_id') || '');
+  const myName = localStorage.getItem('nava_name') || 'کاربر نوا';
+
+  // باز کردن منوی شیشه‌ای ابزار پیام با زدن روی حباب هر پیام داخل چت
+  const cBox = document.getElementById('cBox');
+  if(cBox){
+    cBox.addEventListener('click', e => {
+      if(e.target.closest('img, audio, video, button')) return;
+      const bubble = e.target.closest('div');
+      if(!bubble || bubble === cBox || bubble.parentNode !== cBox) return;
+      const rawTxt = (bubble.innerText || '').replace(/\d{1,2}:\d{2}/g, '').trim();
+      if(!rawTxt || rawTxt.includes('آماده ارسال پیام')) return;
+
+      document.getElementById('navaMsgToolBar')?.remove();
+      const bar = document.createElement('div');
+      bar.id = 'navaMsgToolBar';
+      bar.style.cssText = 'position:fixed;bottom:76px;left:16px;right:16px;background:rgba(4,22,30,0.96);border:1.5px solid #00f5e4;border-radius:16px;padding:10px;display:flex;gap:8px;justify-content:space-around;z-index:9995;box-shadow:0 10px 30px rgba(0,0,0,0.7)';
+      bar.innerHTML = `
+        <button type="button" class="btn-g" style="padding:7px 12px;font-size:12px" id="actReplyMsg">↩️ پاسخ</button>
+        <button type="button" class="btn-g" style="padding:7px 12px;font-size:12px" id="actCopyMsg">📋 کپی</button>
+        <button type="button" class="btn-cy" style="padding:7px 12px;font-size:12px" id="actFwdMsg">↪️ فوروارد</button>
+        <button type="button" class="btn-r" style="padding:7px 10px;font-size:12px" onclick="document.getElementById('navaMsgToolBar').remove()">✕</button>
+      `;
+      document.body.appendChild(bar);
+
+      document.getElementById('actReplyMsg').onclick = () => {
+        bar.remove();
+        const inp = document.getElementById('msgInp');
+        if(inp){ inp.value = `↩️ «${rawTxt.slice(0,30)}...»\n`; inp.focus(); }
+      };
+      document.getElementById('actCopyMsg').onclick = () => {
+        navigator.clipboard?.writeText(rawTxt);
+        bar.innerHTML = '<span style="color:#10b981;font-size:13px">✅ متن پیام کپی شد</span>';
+        setTimeout(() => bar.remove(), 900);
+      };
+      document.getElementById('actFwdMsg').onclick = () => {
+        bar.remove();
+        let list = []; try{ list = JSON.parse(localStorage.getItem('n_cnts') || '[]'); }catch(e){}
+        const m = document.getElementById('modalBox');
+        m.innerHTML = `<div class="card" style="width:100%;max-width:340px;border:1.5px solid var(--cy)">
+          <b style="color:var(--cy);display:block;margin-bottom:10px">↪️ ارسال مجدد پیام به:</b>
+          <div style="max-height:220px;overflow-y:auto">
+            ${list.map(c => `<div class="cnt-item" style="padding:8px;margin-bottom:6px" onclick="window.execForwardMsg('${norm(c.num)}','${c.name}',${JSON.stringify(rawTxt)})"><b>${c.name}</b></div>`).join('')}
+          </div>
+          <button type="button" class="btn-r" style="width:100%;margin-top:8px" onclick="document.getElementById('modalBox').style.display='none'">انصراف</button>
+        </div>`;
+        m.style.display = 'flex';
+      };
+    });
+  }
+
+  window.execForwardMsg = async function(trg, name, txt){
+    document.getElementById('modalBox').style.display = 'none';
+    const rk = localStorage.getItem('nava_rk_' + me + '_' + trg) || [me, trg].sort().join('_');
+    await fetch(`${DB}/chats/${rk}.json`, {
+      method: 'POST',
+      body: JSON.stringify({ from: me, fromName: myName, to: trg, txt: '↪️ فوروارد شده:\n' + txt, t: Date.now(), seen: false })
+    }).catch(()=>{});
+    window.openGlassChatRoom?.(trg, name);
+  };
+})();
+</script>
 
 </body>
 </html>
