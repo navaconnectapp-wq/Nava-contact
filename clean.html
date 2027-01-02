@@ -7989,6 +7989,134 @@ button, .cnt-item, .st-item, .nav-btn, input, [onclick] {
   }, true);
 })();
 </script>
+<script>
+(function(){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  const norm = window.normId || (r => String(r||'').trim().toLowerCase().replace(/^0+/,''));
+  const me = norm(localStorage.getItem('nava_id') || '');
+
+  window.openNavaProfileEditor = function(){
+    const curName = localStorage.getItem('nava_name') || 'کاربر نوا';
+    const curAv = localStorage.getItem('nava_avatar') || '';
+    const m = document.getElementById('modalBox');
+    m.innerHTML = `<div class="card" style="width:100%;max-width:350px;border:1.5px solid #00f5e4;text-align:center">
+      <b style="color:#00f5e4;font-size:15px;display:block;margin-bottom:12px">✏️ ویرایش پروفایل و عکس</b>
+      <div id="avPrevCircle" style="width:82px;height:82px;border-radius:50%;margin:0 auto 10px;border:2px solid #00f5e4;display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:bold;color:#00f5e4;overflow:hidden;background:rgba(0,245,228,0.1)">
+        ${curAv ? `<img src="${curAv}" style="width:100%;height:100%;object-fit:cover">` : (curName[0] || 'ن')}
+      </div>
+      <input type="file" id="inpProfPhoto" accept="image/*" style="display:none">
+      <div class="row" style="justify-content:center;gap:8px;margin-bottom:12px">
+        <button type="button" class="btn-cy" style="padding:7px 14px;font-size:12px" onclick="document.getElementById('inpProfPhoto').click()">📷 انتخاب عکس پروفایل</button>
+        ${curAv ? `<button type="button" class="btn-r" style="padding:7px 12px;font-size:12px" id="btnDelProfPhoto">حذف عکس</button>` : ''}
+      </div>
+      <div style="text-align:right;font-size:12px;color:var(--mt)">نام نمایشی شما:</div>
+      <input class="inp" id="inpProfNewName" value="${curName}" style="margin:6px 0 14px">
+      <div class="row">
+        <button type="button" class="btn-cy" style="flex:1" id="btnSaveProfAll">ذخیره تغییرات ✓</button>
+        <button type="button" class="btn-r" style="flex:1" onclick="document.getElementById('modalBox').style.display='none'">بستن</button>
+      </div>
+    </div>`;
+    m.style.display = 'flex';
+
+    let chosenAv = curAv;
+    document.getElementById('inpProfPhoto').onchange = ev => {
+      const f = ev.target.files?.[0];
+      if(!f) return;
+      const img = new Image();
+      img.onload = () => {
+        const cv = document.createElement('canvas');
+        cv.width = 200; cv.height = 200;
+        cv.getContext('2d').drawImage(img, 0, 0, 200, 200);
+        chosenAv = cv.toDataURL('image/jpeg', 0.8);
+        document.getElementById('avPrevCircle').innerHTML = `<img src="${chosenAv}" style="width:100%;height:100%;object-fit:cover">`;
+      };
+      img.src = URL.createObjectURL(f);
+    };
+
+    const delB = document.getElementById('btnDelProfPhoto');
+    if(delB) delB.onclick = () => {
+      chosenAv = '';
+      document.getElementById('avPrevCircle').textContent = (document.getElementById('inpProfNewName')?.value || 'ن')[0];
+    };
+
+    document.getElementById('btnSaveProfAll').onclick = () => {
+      const nm = (document.getElementById('inpProfNewName')?.value || '').trim();
+      if(nm){
+        localStorage.setItem('nava_name', nm);
+        document.querySelectorAll('#scrProf b, #scrProf h3').forEach(el => {
+          if((el.textContent || '').trim() === curName) el.textContent = nm;
+        });
+      }
+      if(chosenAv) localStorage.setItem('nava_avatar', chosenAv);
+      else localStorage.removeItem('nava_avatar');
+      if(me) fetch(`${DB}/users/${me}.json`, { method: 'PATCH', body: JSON.stringify({ name: nm || curName, avatar: chosenAv }) }).catch(()=>{});
+      m.style.display = 'none';
+    };
+  };
+
+  // اتصال مستقیم دکمه «ویرایش» به پنجره جدید عکس‌دار
+  setInterval(() => {
+    document.querySelectorAll('#scrProf button').forEach(b => {
+      if((b.textContent || '').includes('ویرایش') && !b.dataset.photoBound){
+        b.dataset.photoBound = '1';
+        b.onclick = e => { e.stopImmediatePropagation(); window.openNavaProfileEditor(); };
+      }
+    });
+  }, 500);
+})();
+</script>
+<script>
+(function(){
+  // ۱. بزرگ و تمام‌صفحه کردن خودکار کادر استوری (شبیه واتساپ و اینستاگرام)
+  const mBox = document.getElementById('modalBox');
+  if(mBox){
+    new MutationObserver(() => {
+      const card = mBox.querySelector('.card');
+      const hasStoryHeader = card && (card.querySelector('#stSeg_0') || (card.textContent || '').includes('پاسخ به استوری'));
+      if(card && hasStoryHeader){
+        card.style.maxWidth = '96vw';
+        card.style.width = '96vw';
+        card.style.padding = '12px';
+        const media = card.querySelector('img, video');
+        if(media){
+          media.style.maxHeight = '62vh';
+          media.style.minHeight = '280px';
+          media.style.width = '100%';
+          media.style.objectFit = 'contain';
+        }
+        const vid = card.querySelector('video');
+        if(vid){ vid.muted = false; vid.volume = 1; }
+      }
+    }).observe(mBox, { childList: true, subtree: true });
+  }
+
+  // ۲. حفظ صدای اصلی هنگام انتشار ویدیو در استوری (اتصال AudioTrack به ضبط‌کننده)
+  const _origPub = window.publishGlassStory;
+  window.publishGlassStory = async function(){
+    const file = document.getElementById('glassStoryFile')?.files?.[0];
+    if(file && file.type.startsWith('video') && file.size <= 8 * 1024 * 1024){
+      // برای ویدیوهای تا ۸ مگابایت بدون حذف صدا مستقیم با کیفیت و صدای اصلی منتشر شود
+      const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+      const norm = window.normId || (r => String(r||'').trim().toLowerCase().replace(/^0+/,''));
+      const me = norm(localStorage.getItem('nava_id') || '');
+      const myName = localStorage.getItem('nava_name') || 'کاربر نوا';
+      const txt = (document.getElementById('glassStoryInp')?.value || '').trim();
+      const btn = document.querySelector('#modalBox .btn-gr');
+      if(btn) btn.textContent = '⏳ در حال ارسال ویدیو با صدا...';
+
+      const dataUrl = await new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(file); });
+      await fetch(`${DB}/stories_list/${me}.json`, {
+        method: 'POST',
+        body: JSON.stringify({ name: myName, txt, media: dataUrl, mType: 'video', t: Date.now() })
+      }).catch(()=>{});
+      mBox.style.display = 'none';
+      window.loadGlassStories?.();
+      return;
+    }
+    if(typeof _origPub === 'function') return _origPub.apply(this, arguments);
+  };
+})();
+</script>
 
 </body>
 </html>
