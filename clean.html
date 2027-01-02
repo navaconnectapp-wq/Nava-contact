@@ -4193,6 +4193,161 @@ window.alert = function(msg){
   }
 })();
 </script>
+<style>
+/* جلوگیری از سفید شدن کادرهای متنی توسط AutoFill کروم و حذف حاشیه اضافه رسید */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus {
+  -webkit-text-fill-color: #f1f5f9 !important;
+  -webkit-box-shadow: 0 0 0px 1000px #04151e inset !important;
+  transition: background-color 5000s ease-in-out 0s;
+}
+#recResultBox img {
+  border: none !important;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.55) !important;
+}
+</style>
+
+<script>
+window.navaAllCurrencies = [
+  '🇺🇸 دلار آمریکا ($)', '🇦🇫 افغانی (AFN)', '🇹🇷 لیر ترکیه (₺)', '🇪🇺 یورو اروپا (€)',
+  '🇨🇳 یوان چین (¥)', '🇮🇷 تومان ایران', '🇵🇰 کلدار پاکستان (PKR)', '🇸🇦 ریال سعودی (SAR)',
+  '🇦🇪 درهم امارات (AED)', '🇬🇧 پوند انگلیس (£)', '🇷🇺 روبل روسیه (RUB)', '🇨🇦 دلار کانادا (CAD)',
+  '🇦🇺 دلار استرالیا (AUD)', '🇨🇭 فرانک سوئیس (CHF)', '🇸🇪 کرون سوئد (SEK)', '🇳🇴 کرون نروژ (NOK)',
+  '🇩🇰 کرون دانمارک (DKK)', '🇯🇵 ین ژاپن (JPY)', '🇰🇷 وون کره جنوبی (KRW)', '🇮🇳 روپیه هند (INR)',
+  '🇮🇶 دینار عراق (IQD)', '🇰🇼 دینار کویت (KWD)', '🇶🇦 ریال قطر (QAR)', '🇴🇲 ریال عمان (OMR)',
+  '🇹🇯 سامانی تاجیکستان (TJS)', '🇺🇿 سوم ازبکستان (UZS)', '🇲🇾 رینگیت مالزی (MYR)'
+];
+window._pickedRecCur = window.navaAllCurrencies[0];
+
+window.openGlassCurrencyPicker = function(){
+  let pop = document.getElementById('navaCurDrop');
+  if(pop){ pop.remove(); return; }
+  pop = document.createElement('div');
+  pop.id = 'navaCurDrop';
+  pop.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.82);backdrop-filter:blur(8px);z-index:130;display:flex;align-items:center;justify-content:center;padding:16px';
+  pop.innerHTML = `<div class="card" style="width:100%;max-width:340px;max-height:78vh;display:flex;flex-direction:column;border:1.5px solid var(--cy)">
+    <div class="row" style="margin-bottom:8px"><b style="color:var(--cy)">🌍 انتخاب ارز حواله / معامله</b><button class="btn-g" style="padding:4px 10px" onclick="document.getElementById('navaCurDrop').remove()">✕</button></div>
+    <input class="inp" id="curSearchInp" placeholder="🔍 جستجوی کشور یا ارز (مثلاً: چین، دلار، یورو...)" oninput="window.filterGlassCurs(this.value)" style="margin-bottom:8px;font-size:13px">
+    <div id="curListItems" style="overflow-y:auto;display:flex;flex-direction:column;gap:6px"></div>
+  </div>`;
+  document.body.appendChild(pop);
+  window.filterGlassCurs('');
+};
+
+window.filterGlassCurs = function(q){
+  const box = document.getElementById('curListItems');
+  if(!box) return;
+  const s = (q || '').trim().toLowerCase();
+  const filtered = window.navaAllCurrencies.filter(c => !s || c.toLowerCase().includes(s));
+  box.innerHTML = filtered.map(c => `<button type="button" class="btn-g" style="text-align:right;padding:10px 12px;font-size:13px" onclick="window._pickedRecCur='${c}';document.getElementById('recCurBtn').textContent='${c} ▼';document.getElementById('navaCurDrop').remove()">${c}</button>`).join('');
+};
+</script>
+<script>
+(function(){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  const norm = window.normId || (r => String(r||'').trim().toLowerCase().replace(/^0+/,''));
+  const me = norm(localStorage.getItem('nava_id') || '');
+  const myName = localStorage.getItem('nava_name') || 'کاربر نوا';
+
+  window.openReceiptTool = function(){
+    const m = document.getElementById('modalBox');
+    const defTo = window.curPeerName || window.curPeer || '';
+    m.innerHTML = `<div class="card" style="width:100%;max-width:355px;max-height:88vh;overflow-y:auto;border:1.5px solid var(--cy)">
+      <b style="color:var(--cy);font-size:15px;display:block;margin-bottom:8px">🧾 سامانه رسید دیجیتال حواله و معامله نوا</b>
+      <div style="display:flex;gap:6px;margin-bottom:10px">
+        <button class="btn-cy" id="tabRecNew" style="flex:1;padding:7px;font-size:12px" onclick="window.switchRecTab('new')">✍️ صدور رسید جدید</button>
+        <button class="btn-g" id="tabRecChk" style="flex:1;padding:7px;font-size:12px" onclick="window.switchRecTab('chk')">🔍 استعلام کد رسید</button>
+      </div>
+
+      <div id="recPaneNew">
+        <input class="inp" id="recToInp" autocomplete="off" value="${defTo}" placeholder="نام یا شماره گیرنده" style="margin-bottom:8px">
+        <div class="row" style="margin-bottom:8px">
+          <input class="inp" id="recAmtInp" type="number" placeholder="مبلغ" style="flex:1">
+          <button type="button" class="btn-g" id="recCurBtn" onclick="window.openGlassCurrencyPicker()" style="flex:1.2;padding:11px 8px;font-size:12px;border-color:var(--cy);color:var(--cy)">${window._pickedRecCur} ▼</button>
+        </div>
+        <input class="inp" id="recNoteInp" autocomplete="off" placeholder="بابت (مثلاً: حواله / خرید / تسویه)" style="margin-bottom:10px">
+        <canvas id="recCanvas" width="600" height="400" style="display:none"></canvas>
+        <div id="recResultBox" style="margin-bottom:10px"></div>
+        <div class="row">
+          <button class="btn-gr" style="flex:1" onclick="window.issueOfficialReceipt()">✅ ثبت و صدور رسید</button>
+          <button class="btn-r" onclick="document.getElementById('modalBox').style.display='none'">بستن</button>
+        </div>
+      </div>
+
+      <div id="recPaneChk" style="display:none">
+        <input class="inp" id="recCodeInp" autocomplete="off" placeholder="کد پیگیری (مثلاً: NV-482910)" style="direction:ltr;text-align:center;margin-bottom:8px">
+        <div id="recVerifyOut" style="font-size:13px;line-height:1.6;margin-bottom:10px"></div>
+        <div class="row">
+          <button class="btn-cy" style="flex:1" onclick="window.verifyReceiptCode()">بررسی اصالت رسید</button>
+          <button class="btn-r" onclick="document.getElementById('modalBox').style.display='none'">بستن</button>
+        </div>
+      </div>
+    </div>`;
+    m.style.display = 'flex';
+  };
+
+  window.saveCleanReceiptImg = function(dataUrl, code){
+    const a = document.createElement('a');
+    a.href = dataUrl;
+    a.download = code + '-' + Date.now().toString().slice(-4) + '.jpg';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    const st = document.getElementById('recSaveStatus');
+    if(st) st.innerHTML = '<div style="margin-top:8px;padding:7px;border-radius:10px;background:rgba(16,185,129,0.16);border:1px solid #10b981;color:#a7f3d0;font-size:12px">✅ تصویر رسید با موفقیت در گالری ذخیره شد</div>';
+  };
+
+  window.issueOfficialReceipt = async function(){
+    const to = (document.getElementById('recToInp')?.value || '').trim();
+    const amt = (document.getElementById('recAmtInp')?.value || '').trim();
+    const cur = window._pickedRecCur || '🇺🇸 دلار آمریکا ($)';
+    const note = (document.getElementById('recNoteInp')?.value || '').trim() || 'حواله / معامله امن';
+    if(!to || !amt) return alert('نام گیرنده و مبلغ را وارد کنید');
+
+    const code = 'NV-' + Math.floor(100000 + Math.random() * 900000);
+    const dateStr = new Date().toLocaleDateString('fa-IR') + ' - ' + new Date().toLocaleTimeString('fa-IR', {hour:'2-digit', minute:'2-digit'});
+
+    await fetch(DB + '/receipts/' + code + '.json', {
+      method: 'PUT',
+      body: JSON.stringify({code, fromName: myName, fromId: me, to, amt, cur, note, date: dateStr, t: Date.now()})
+    }).catch(()=>{});
+
+    const cv = document.getElementById('recCanvas');
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = '#04141c'; ctx.fillRect(0, 0, 600, 400);
+    ctx.strokeStyle = '#00f5e4'; ctx.lineWidth = 5; ctx.strokeRect(14, 14, 572, 372);
+
+    ctx.fillStyle = '#00f5e4'; ctx.font = 'bold 24px Tahoma'; ctx.textAlign = 'center';
+    ctx.fillText('🧾 رسید دیجیتال و سند حواله نوا (Nava)', 300, 58);
+    ctx.fillStyle = '#fbbf24'; ctx.font = 'bold 20px Tahoma';
+    ctx.fillText('کد رهگیری رسمی: ' + code, 300, 98);
+
+    ctx.fillStyle = '#f8fafc'; ctx.font = '18px Tahoma'; ctx.textAlign = 'right';
+    ctx.fillText('فرستنده: ' + myName, 545, 150);
+    ctx.fillText('گیرنده: ' + to, 545, 190);
+    ctx.fillText('مبلغ: ' + Number(amt).toLocaleString('fa-IR') + ' ' + cur, 545, 230);
+    ctx.fillText('بابت: ' + note, 545, 270);
+    ctx.fillText('تاریخ و ساعت: ' + dateStr, 545, 310);
+
+    ctx.strokeStyle = '#10b981'; ctx.lineWidth = 3; ctx.strokeRect(45, 245, 175, 65);
+    ctx.fillStyle = '#10b981'; ctx.font = 'bold 16px Tahoma'; ctx.textAlign = 'center';
+    ctx.fillText('تأیید شده در شبکه نوا ✓', 132, 283);
+
+    const imgUrl = cv.toDataURL('image/jpeg', 0.88);
+    if(window.curPeer && document.getElementById('chatRoom')?.style.display === 'flex'){
+      document.getElementById('modalBox').style.display = 'none';
+      if(typeof window.sendMsg === 'function') window.sendMsg({img: imgUrl, txt: `🧾 رسید دیجیتال نوا | کد رهگیری: ${code}`});
+    } else {
+      document.getElementById('recResultBox').innerHTML = `
+        <img src="${imgUrl}" style="width:100%;border-radius:14px;display:block;margin-bottom:8px">
+        <button type="button" class="btn-cy" style="width:100%" onclick="window.saveCleanReceiptImg('${imgUrl}','${code}')">⬇️ ذخیره تصویر رسید در گالری</button>
+        <div id="recSaveStatus"></div>
+      `;
+    }
+  };
+})();
+</script>
 
 </body>
 </html>
