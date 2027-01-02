@@ -5736,6 +5736,26 @@ button, .cnt-item, .st-item, .nav-btn, input, [onclick] {
   };
 })();
 </script>
+<script>
+(function(){
+  const _origOpen = window.openGlassChatRoom;
+  window.openGlassChatRoom = async function(num, name){
+    const isSupport = String(num || '').toLowerCase().includes('support') || String(num || '').toLowerCase().includes('nava') || (name || '').includes('پشتیبانی نوا');
+    if(typeof _origOpen === 'function') await _origOpen(num, name);
+    if(isSupport){
+      const box = document.getElementById('cBox');
+      const sub = document.getElementById('crSub');
+      if(sub) sub.textContent = 'آنلاین • دستیار هوشمند نوا';
+      if(box && (box.textContent.includes('در حال دریافت پیام‌ها') || box.children.length === 0)){
+        box.innerHTML = `<div style="background:rgba(0,245,228,0.12);border:1px solid rgba(0,245,228,0.35);color:#f1f5f9;padding:12px 14px;border-radius:16px 16px 16px 4px;max-width:82%;align-self:flex-start;font-size:13px;line-height:1.7;margin:8px 0">
+          👋 <b>سلام! به پیام‌رسان نوا (Nava) خوش آمدید.</b><br>
+          من دستیار هوشمند و پشتیبانی نوا هستم. هر سوالی درباره تماس، ارسال حواله، استعلام اصالت کالا یا تنظیمات برنامه دارید همین‌جا بنویسید!
+        </div>`;
+      }
+    }
+  };
+})();
+</script>
 
 </body>
 </html>
