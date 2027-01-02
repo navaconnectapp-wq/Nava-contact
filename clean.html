@@ -6251,6 +6251,55 @@ button, .cnt-item, .st-item, .nav-btn, input, [onclick] {
   };
 })();
 </script>
+<script>
+(function(){
+  // ۱. اتصال خودکار manifest-clean.json برای تمام‌صفحه شدن و حذف نوار آدرس کروم
+  if(!document.querySelector('link[rel="manifest"]')){
+    const lnk = document.createElement('link');
+    lnk.rel = 'manifest';
+    lnk.href = 'manifest-clean.json';
+    document.head.appendChild(lnk);
+  }
+  const metaApp = document.createElement('meta');
+  metaApp.name = 'mobile-web-app-capable';
+  metaApp.content = 'yes';
+  document.head.appendChild(metaApp);
+
+  // ۲. ثبت Service Worker و درخواست مجوز اعلان‌های پس‌زمینه
+  let swReg = null;
+  if('serviceWorker' in navigator){
+    navigator.serviceWorker.register('sw-clean.js').then(r => { swReg = r; }).catch(()=>{});
+  }
+  if('Notification' in window && Notification.permission === 'default'){
+    document.addEventListener('click', () => { Notification.requestPermission().catch(()=>{}); }, { once: true });
+  }
+
+  // ۳. هماهنگ‌سازی کامل زنگ پس‌زمینه و پیش‌زمینه (جلوگیری از تداخل دو زنگ)
+  let bgNotifShown = false;
+  setInterval(() => {
+    const incEl = document.getElementById('navaForceIncCall') || document.getElementById('incCallBox');
+    const isRingingNow = Boolean(incEl && incEl.offsetParent !== null);
+
+    if(isRingingNow && document.hidden && !bgNotifShown && swReg && Notification.permission === 'granted'){
+      bgNotifShown = true;
+      swReg.showNotification('📞 تماس ورودی نوا (Nava)', {
+        body: 'یک تماس ورودی دارید — برای پاسخ دادن ضربه بزنید',
+        icon: '52989.png',
+        tag: 'nava-incoming-call',
+        renotify: true,
+        requireInteraction: true,
+        vibrate: [400, 200, 400, 200, 400]
+      }).catch(()=>{});
+    } else if(!isRingingNow || !document.hidden){
+      // به محض باز شدن صفحه یا قطع شدن تماس، اعلان پس‌زمینه را فوراً ببند تا دو زنگ تداخل نکنند
+      if(bgNotifShown && swReg){
+        swReg.getNotifications({ tag: 'nava-incoming-call' }).then(list => list.forEach(n => n.close())).catch(()=>{});
+        bgNotifShown = false;
+      }
+    }
+  }, 1000);
+})();
+</script>
 
 </body>
 </html>
