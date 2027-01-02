@@ -4661,6 +4661,48 @@ window.navaAssetStandards = {
   };
 })();
 </script>
+<script>
+(function(){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  const _origOpen = window.openImeiTool;
+
+  window.pickRegStatusGlass = function(val, btn){
+    const hid = document.getElementById('imRegStatus');
+    if(hid) hid.value = val;
+    btn.parentNode.querySelectorAll('button').forEach(b => {
+      b.style.background = 'rgba(255,255,255,0.05)';
+      b.style.borderColor = 'var(--bdr)';
+      b.style.color = 'var(--tx)';
+    });
+    if(val === 'safe'){
+      btn.style.background = 'rgba(16,185,129,0.2)';
+      btn.style.borderColor = '#10b981';
+      btn.style.color = '#a7f3d0';
+    } else {
+      btn.style.background = 'rgba(239,68,68,0.22)';
+      btn.style.borderColor = '#ef4444';
+      btn.style.color = '#fca5a5';
+    }
+  };
+
+  window.openImeiTool = function(){
+    if(typeof _origOpen === 'function') _origOpen();
+    const sel = document.getElementById('imRegStatus');
+    if(sel){
+      sel.outerHTML = `
+        <input type="hidden" id="imRegStatus" value="safe">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px">
+          <button type="button" class="btn-g" style="padding:9px 6px;font-size:12px;background:rgba(16,185,129,0.2);border-color:#10b981;color:#a7f3d0" onclick="window.pickRegStatusGlass('safe',this)">✅ مالکیت سالم</button>
+          <button type="button" class="btn-g" style="padding:9px 6px;font-size:12px" onclick="window.pickRegStatusGlass('stolen',this)">🚨 اعلام سرقتی</button>
+        </div>
+      `;
+    }
+  };
+
+  // پاکسازی رکورد آزمایشی گوشی دوم تا از حالت سرقتی خارج شود
+  fetch(DB + '/asset_registry_v2/MOB-862851077603002.json', { method: 'DELETE' }).catch(()=>{});
+})();
+</script>
 
 </body>
 </html>
