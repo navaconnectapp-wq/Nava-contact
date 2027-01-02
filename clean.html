@@ -8252,6 +8252,31 @@ button, .cnt-item, .st-item, .nav-btn, input, [onclick] {
   setInterval(updateNetModeBadge, 3000);
 })();
 </script>
+<script>
+(function(){
+  function stopAllStoryVideos(){
+    document.querySelectorAll('#modalBox video, #navaStoryVid').forEach(v => {
+      try{ v.pause(); v.muted = true; v.removeAttribute('src'); v.load(); }catch(e){}
+    });
+  }
+
+  // توقف فوری ویدیو هنگام زدن دکمه «بستن»، «بعدی» یا «قبلی»
+  document.addEventListener('click', e => {
+    const btn = e.target.closest('#modalBox button');
+    if(btn && /بستن|بعدی|قبلی/.test(btn.textContent || '')){
+      stopAllStoryVideos();
+    }
+  }, true);
+
+  // نگهبان خودکار: اگر پنجره استوری بسته شد، هر ویدیویی داخلش هست فوراً قطع شود
+  const mBox = document.getElementById('modalBox');
+  if(mBox){
+    new MutationObserver(() => {
+      if(mBox.style.display === 'none') stopAllStoryVideos();
+    }).observe(mBox, { attributes: true, attributeFilter: ['style'] });
+  }
+})();
+</script>
 
 </body>
 </html>
