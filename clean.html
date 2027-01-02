@@ -4045,6 +4045,154 @@ window.alert = function(msg){
   };
 })();
 </script>
+<script>
+(function(){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  const norm = window.normId || (r => String(r||'').trim().toLowerCase().replace(/^0+/,''));
+  const me = norm(localStorage.getItem('nava_id') || '');
+  const myName = localStorage.getItem('nava_name') || 'کاربر نوا';
+  let stTimer = null;
+
+  // حذف استوری‌های قدیمیِ تک‌نفره که باعث ساخت دایره دوم با نام خودت می‌شدند
+  fetch(DB + '/stories/' + me + '.json', {method: 'DELETE'}).catch(()=>{});
+
+  window.loadGlassStories = async function(){
+    const bar = document.getElementById('storyBar');
+    if(!bar) return;
+    try{
+      const all = await (await fetch(DB + '/stories_list.json')).json() || {};
+      const now = Date.now();
+      const validByUser = {};
+      Object.entries(all).forEach(([uid, items]) => {
+        if(!items) return;
+        const arr = Object.values(items).filter(x => x && (x.txt || x.media) && (now - (x.t||0) < 86400000));
+        if(arr.length) validByUser[norm(uid)] = arr;
+      });
+
+      const myList = validByUser[me] || [];
+      bar.innerHTML = '';
+
+      // فقط یک دایره واحد: «وضعیت من» با عدد شمارشگر + دکمه کوچک افزودن
+      const myDiv = document.createElement('div');
+      myDiv.className = 'st-item';
+      if(myList.length === 0){
+        myDiv.innerHTML = `<div class="st-ring"><div class="st-av">＋</div></div><div style="font-size:11px;margin-top:4px">وضعیت من</div>`;
+        myDiv.onclick = () => window.addMyStory();
+      } else {
+        const last = myList[myList.length - 1];
+        const thumb = (last.media && last.mType !== 'video') ? `<img src="${last.media}" style="width:100%;height:100%;object-fit:cover;border-radius:50%">` : (last.mType==='video'?'🎬':(myName[0]||'ن'));
+        myDiv.innerHTML = `<div class="st-ring">
+          <span class="st-badge-cnt">${myList.length}</span>
+          <span class="st-badge-add" onclick="event.stopPropagation();window.addMyStory()">+</span>
+          <div class="st-av">${thumb}</div>
+        </div><div style="font-size:11px;margin-top:4px">وضعیت من</div>`;
+        myDiv.onclick = () => window.viewUserStories(myName, myList, 0);
+      }
+      bar.appendChild(myDiv);
+
+      // سایر مخاطبین (به جز خود کاربر)
+      Object.entries(validByUser).forEach(([uid, arr]) => {
+        if(uid === me) return;
+        const last = arr[arr.length - 1];
+        const uName = (typeof window.resolveLocalName === 'function') ? window.resolveLocalName(uid, last.name || uid) : (last.name || uid);
+        const thumb = (last.media && last.mType !== 'video') ? `<img src="${last.media}" style="width:100%;height:100%;object-fit:cover;border-radius:50%">` : (uName[0]||'ن');
+        const d = document.createElement('div'); d.className = 'st-item';
+        d.innerHTML = `<div class="st-ring"><span class="st-badge-cnt">${arr.length}</span><div class="st-av">${thumb}</div></div><div style="font-size:11px;margin-top:4px">${uName}</div>`;
+        d.onclick = () => window.viewUserStories(uName, arr, 0);
+        bar.appendChild(d);
+      });
+    }catch(e){}
+  };
+
+  // نمایش استوری با تایمر خودکار ۵ ثانیه‌ای و خط پیشرفت شبیه واتساپ
+  window.viewUserStories = function(uName, arr, idx){
+    clearTimeout(stTimer);
+    const m = document.getElementById('modalBox');
+    const st = arr[idx];
+    if(!st){ m.style.display = 'none'; return; }
+
+    let mediaHtml = '';
+    if(st.media && st.mType === 'video') mediaHtml = `<video src="${st.media}" controls autoplay style="width:100%;max-height:260px;border-radius:12px;margin:10px 0"></video>`;
+    else if(st.media) mediaHtml = `<img src="${st.media}" style="width:100%;max-height:260px;object-fit:contain;border-radius:12px;margin:10px 0">`;
+
+    m.innerHTML = `<div class="card" style="width:100%;max-width:350px;text-align:center;border:1.5px solid var(--cy);overflow:hidden">
+      <div style="height:4px;background:rgba(255,255,255,0.15);border-radius:4px;margin-bottom:10px;overflow:hidden">
+        <div id="stProgFill" style="height:100%;width:0%;background:#00f5e4;transition:width 5s linear"></div>
+      </div>
+      <div class="row"><b style="color:var(--cy)">📢 استوری ${uName}</b><span style="font-size:12px;color:var(--gr)">${idx+1} از ${arr.length}</span></div>
+      ${mediaHtml}
+      <p style="margin:10px 0;font-size:14px">${st.txt || ''}</p>
+      <div class="row">
+        <button class="btn-r" style="flex:1" onclick="clearTimeout(window._stAutoT);document.getElementById('modalBox').style.display='none'">بستن</button>
+      </div>
+    </div>`;
+    m.style.display = 'flex';
+
+    setTimeout(() => { const barFill = document.getElementById('stProgFill'); if(barFill) barFill.style.width = '100%'; }, 40);
+    stTimer = setTimeout(() => { window.viewUserStories(uName, arr, idx + 1); }, 5000);
+    window._stAutoT = stTimer;
+  };
+
+  window.loadGlassStories();
+})();
+</script>
+<script>
+(function(){
+  // ۱. جایگزینی منوی سفید مرورگر (<select>) در بخش استعلام کالا با دکمه‌های شیشه‌ای تیره نوا
+  window._selCatCheck = 'mobile';
+  window._selCatReg = 'mobile';
+
+  window.pickAssetCat = function(mode, val, btn){
+    if(mode === 'check') window._selCatCheck = val;
+    else window._selCatReg = val;
+    btn.parentNode.querySelectorAll('button').forEach(b => {
+      b.style.background = 'rgba(255,255,255,0.06)';
+      b.style.borderColor = 'var(--bdr)';
+      b.style.color = 'var(--tx)';
+    });
+    btn.style.background = 'rgba(0,245,228,0.18)';
+    btn.style.borderColor = '#00f5e4';
+    btn.style.color = '#00f5e4';
+  };
+
+  const _origOpenImei = window.openImeiTool;
+  window.openImeiTool = function(){
+    if(typeof _origOpenImei === 'function') _origOpenImei();
+    const buildPills = (mode) => `
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px">
+        <button type="button" class="btn-g" style="padding:8px 6px;font-size:12px;background:rgba(0,245,228,0.18);border-color:#00f5e4;color:#00f5e4" onclick="window.pickAssetCat('${mode}','mobile',this)">📱 موبایل (IMEI)</button>
+        <button type="button" class="btn-g" style="padding:8px 6px;font-size:12px" onclick="window.pickAssetCat('${mode}','car',this)">🚗 موتر (شاسی/پلیت)</button>
+        <button type="button" class="btn-g" style="padding:8px 6px;font-size:12px" onclick="window.pickAssetCat('${mode}','laptop',this)">💻 لپ‌تاپ (سریال)</button>
+        <button type="button" class="btn-g" style="padding:8px 6px;font-size:12px" onclick="window.pickAssetCat('${mode}','other',this)">📦 سایر کالاها</button>
+      </div>`;
+
+    const sel1 = document.getElementById('imCheckCat');
+    if(sel1) sel1.outerHTML = `<input type="hidden" id="imCheckCat" value="mobile">` + buildPills('check');
+    const sel2 = document.getElementById('imRegCat');
+    if(sel2) sel2.outerHTML = `<input type="hidden" id="imRegCat" value="mobile">` + buildPills('reg');
+
+    const _p = window.pickAssetCat;
+    window.pickAssetCat = function(mode, val, btn){
+      _p(mode, val, btn);
+      const hid = document.getElementById(mode === 'check' ? 'imCheckCat' : 'imRegCat');
+      if(hid) hid.value = val;
+    };
+  };
+
+  // ۲. جلوگیری از باز شدن پنجره سفید «فایل دوباره بارگیری شود؟» هنگام ذخیره رسید در گالری
+  const box = document.getElementById('modalBox');
+  if(box){
+    new MutationObserver(() => {
+      box.querySelectorAll('a[download^="NV-"]').forEach(a => {
+        if(!a.dataset.uniq){
+          a.dataset.uniq = '1';
+          a.setAttribute('download', a.getAttribute('download').replace('.jpg', '-' + Date.now().toString().slice(-4) + '.jpg'));
+        }
+      });
+    }).observe(box, {childList: true, subtree: true});
+  }
+})();
+</script>
 
 </body>
 </html>
