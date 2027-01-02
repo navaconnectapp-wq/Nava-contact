@@ -1,0 +1,22 @@
+{
+  "name": "نوا (Nava)",
+  "short_name": "نوا",
+  "start_url": "/Nava-contact/clean.html",
+  "scope": "/Nava-contact/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#041016",
+  "theme_color": "#041016",
+  "icons": [
+    {
+      "src": "52989.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "52989.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
