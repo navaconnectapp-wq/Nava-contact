@@ -6903,6 +6903,37 @@ button, .cnt-item, .st-item, .nav-btn, input, [onclick] {
   }, 600);
 })();
 </script>
+<script>
+(function(){
+  const box = document.getElementById('chatList');
+  if(!box) return;
+
+  // قفل ضدچشمک: جلوگیری از پاک شدن و بازسازی تکراری لیست چت‌ها در هر ثانیه
+  let lastSnapshot = '';
+  const origRender = window.renderContacts;
+  window.renderContacts = function(){
+    const q = (document.getElementById('searchInp')?.value || '').trim();
+    const rawList = localStorage.getItem('n_cnts') || '[]';
+    const snap = q + '|' + rawList;
+    if(snap === lastSnapshot && box.children.length > 0) return;
+    lastSnapshot = snap;
+    if(typeof origRender === 'function') origRender();
+  };
+
+  // پاکسازی سریع حافظه آلوده گوشی دوم (پشتیبانی نوا و ردیف‌های چشمک‌زن)
+  try{
+    let list = JSON.parse(localStorage.getItem('n_cnts') || '[]');
+    if(Array.isArray(list)){
+      const filtered = list.filter(x => x && x.num !== 'nava_bot' && !(x.name||'').includes('پشتیبانی نوا'));
+      if(filtered.length !== list.length){
+        localStorage.setItem('n_cnts', JSON.stringify(filtered));
+        lastSnapshot = '';
+        window.renderContacts();
+      }
+    }
+  }catch(e){}
+})();
+</script>
 
 </body>
 </html>
