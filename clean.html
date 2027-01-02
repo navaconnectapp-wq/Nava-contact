@@ -6396,6 +6396,57 @@ button, .cnt-item, .st-item, .nav-btn, input, [onclick] {
   }, 1000);
 })();
 </script>
+<script>
+(function(){
+  // ۱. پاکسازی ریشه‌ای مخاطب تکراری (frotan) و متن invaliddate از حافظه داخلی گوشی
+  function sanitizeStoredContacts(){
+    try{
+      let list = JSON.parse(localStorage.getItem('n_cnts') || '[]');
+      if(!Array.isArray(list)) return;
+      const seen = new Set();
+      const cleaned = [];
+      let changed = false;
+
+      for(const item of list){
+        if(!item) continue;
+        const nameKey = String(item.name || '').trim().toLowerCase();
+        const prev = String(item.lastMsg || item.preview || '').toLowerCase();
+
+        // حذف ردیف‌های خراب invaliddate یا تکراری هم‌نام
+        if(prev.includes('invaliddate')){ changed = true; continue; }
+        if(nameKey && seen.has(nameKey)){ changed = true; continue; }
+
+        if(nameKey) seen.add(nameKey);
+        // صفر کردن عدد پیام‌های نخوانده معلق که قبلاً باز شده‌اند
+        if(item.unread){ item.unread = 0; changed = true; }
+        cleaned.push(item);
+      }
+
+      if(changed){
+        localStorage.setItem('n_cnts', JSON.stringify(cleaned));
+        if(typeof window.renderContacts === 'function') window.renderContacts();
+      }
+    }catch(e){}
+  }
+
+  sanitizeStoredContacts();
+
+  // ۲. پاکسازی دائمی دایره‌های سبز معلق (1 و 2) و جلوگیری از پرش لیست
+  setInterval(() => {
+    sanitizeStoredContacts();
+    document.querySelectorAll('.cnt-item').forEach(row => {
+      const txt = (row.textContent || '').toLowerCase();
+      if(txt.includes('invaliddate')) row.remove();
+      row.querySelectorAll('span, div').forEach(badge => {
+        const val = (badge.textContent || '').trim();
+        if((val === '1' || val === '2') && badge.offsetWidth > 0 && badge.offsetWidth < 34 && badge.offsetHeight < 34){
+          badge.style.display = 'none';
+        }
+      });
+    });
+  }, 700);
+})();
+</script>
 
 </body>
 </html>
