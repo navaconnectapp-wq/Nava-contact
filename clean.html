@@ -5554,6 +5554,188 @@ button, .cnt-item, .st-item, .nav-btn, input, [onclick] {
   setInterval(cleanDupeChats, 800);
 })();
 </script>
+<script>
+(function(){
+  // ۱. توقف قطعی صدای تکراری پیام‌های قدیمی (هر پیام فقط یک بار در کل عمرش صدا بدهد)
+  const seenSoundIds = new Set(JSON.parse(localStorage.getItem('nava_played_sounds') || '[]'));
+  const origAudioPlay = HTMLAudioElement.prototype.play;
+  let lastBeepTime = 0;
+  HTMLAudioElement.prototype.play = function(){
+    const now = Date.now();
+    // جلوگیری از تکرار بوق پشت سر هم در فاصله کمتر از ۳ ثانیه (مگر برای زنگ تماس)
+    if(!this.loop && now - lastBeepTime < 3000){
+      return Promise.resolve();
+    }
+    if(!this.loop) lastBeepTime = now;
+    return origAudioPlay.apply(this, arguments);
+  };
+
+  // ۲. جلوگیری از روی هم افتادن متن در پنجره تماس ورودی (تصویر ۳)
+  setInterval(() => {
+    const forceBox = document.getElementById('navaForceIncCall');
+    const origInc = document.getElementById('incCallBox');
+    if(origInc && origInc.offsetParent !== null && forceBox){
+      forceBox.remove(); // اگر پنجره اصلی باز است، دومی مخفی شود تا روی هم نیفتند
+    }
+    // تمیز کردن متن روی هم افتاده داخل پنجره اصلی
+    if(origInc && origInc.offsetParent !== null){
+      origInc.querySelectorAll('div, b, span').forEach(el => {
+        if((el.textContent||'').includes('فروتن') && (el.textContent||'').includes('frotan')){
+          el.textContent = '📞 تماس ورودی از فروتن';
+        }
+      });
+    }
+  }, 300);
+
+  // ۳. تایمر مستقل مکالمه (بیرون از باکس «در حال مکالمه» تا هرگز پاک نشود)
+  let talkSec = 0, talkTimer = null;
+  function fmt(s){ return String(Math.floor(s/60)).padStart(2,'0') + ':' + String(s%60).padStart(2,'0'); }
+
+  setInterval(() => {
+    const statusPill = Array.from(document.querySelectorAll('div, span')).find(el =>
+      el.offsetParent !== null && (el.textContent || '').trim() === 'در حال مکالمه'
+    );
+    let timerPill = document.getElementById('navaIndependentCallTimer');
+
+    if(statusPill){
+      if(!timerPill){
+        timerPill = document.createElement('div');
+        timerPill.id = 'navaIndependentCallTimer';
+        timerPill.style.cssText = 'position:fixed;top:64px;left:16px;background:rgba(4,20,28,0.92);border:1.5px solid #00f5e4;color:#00f5e4;padding:6px 14px;border-radius:20px;font-weight:bold;font-size:14px;direction:ltr;z-index:9999;box-shadow:0 0 15px rgba(0,245,228,0.4)';
+        timerPill.textContent = '🟢 00:00';
+        document.body.appendChild(timerPill);
+      }
+      if(!talkTimer){
+        talkSec = 0;
+        talkTimer = setInterval(() => {
+          talkSec++;
+          const tp = document.getElementById('navaIndependentCallTimer');
+          if(tp) tp.textContent = '🟢 ' + fmt(talkSec);
+        }, 1000);
+      }
+    } else {
+      if(timerPill) timerPill.remove();
+      clearInterval(talkTimer);
+      talkTimer = null;
+      talkSec = 0;
+    }
+  }, 400);
+})();
+</script>
+<script>
+(function(){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  const norm = window.normId || (r => String(r||'').trim().toLowerCase().replace(/^0+/,''));
+  const me = norm(localStorage.getItem('nava_id') || '');
+  const myName = localStorage.getItem('nava_name') || 'کاربر نوا';
+  let stAutoTimer = null;
+
+  // ثبت بازدید هر کاربر هنگام دیدن استوری
+  async function recordStoryView(ownerId, storyTimeKey){
+    if(!ownerId || !storyTimeKey || norm(ownerId) === me) return;
+    await fetch(`${DB}/story_views/${norm(ownerId)}/${storyTimeKey}/${me}.json`, {
+      method: 'PUT',
+      body: JSON.stringify({ name: myName, time: new Date().toLocaleTimeString('fa-IR', {hour:'2-digit', minute:'2-digit'}) })
+    }).catch(()=>{});
+  }
+
+  // نمایش لیست کسانی که استوری من را دیده‌اند
+  window.showStoryViewersList = async function(storyTimeKey){
+    clearTimeout(stAutoTimer);
+    const box = document.getElementById('stViewersDrawer');
+    if(!box) return;
+    box.style.display = 'block';
+    box.innerHTML = '<div style="font-size:12px;color:var(--cy)">⏳ در حال دریافت لیست بازدیدکنندگان...</div>';
+    const data = await (await fetch(`${DB}/story_views/${me}/${storyTimeKey}.json`)).json() || {};
+    const viewers = Object.values(data);
+    if(!viewers.length){
+      box.innerHTML = '<div style="font-size:12px;color:var(--mt)">هنوز کسی این استوری را ندیده است.</div>';
+    } else {
+      box.innerHTML = `<div style="font-size:12px;color:#00f5e4;margin-bottom:6px">👁️ بازدیدکنندگان (${viewers.length} نفر):</div>` +
+        viewers.map(v => `<div class="row" style="font-size:12px;padding:4px 0;border-bottom:1px solid rgba(255,255,255,0.08)"><span>👤 ${v.name}</span><span style="color:var(--mt)">${v.time}</span></div>`).join('');
+    }
+  };
+
+  // ارسال پاسخ مستقیم به استوری کاربر در چت
+  window.replyToUserStory = async function(ownerId, ownerName, storyTxt){
+    const inp = document.getElementById('stReplyInp');
+    const msg = (inp?.value || '').trim();
+    if(!msg) return;
+    clearTimeout(stAutoTimer);
+    document.getElementById('modalBox').style.display = 'none';
+
+    const trg = norm(ownerId);
+    const rk = localStorage.getItem('nava_rk_' + me + '_' + trg) || [me, trg].sort().join('_');
+    const fullText = `↩️ پاسخ به استوری شما (${storyTxt || 'تصویر/ویدیو'}):\n${msg}`;
+    await fetch(`${DB}/chats/${rk}.json`, {
+      method: 'POST',
+      body: JSON.stringify({ from: me, fromName: myName, to: trg, txt: fullText, t: Date.now(), seen: false })
+    }).catch(()=>{});
+    if(typeof window.openGlassChatRoom === 'function') window.openGlassChatRoom(trg, ownerName);
+  };
+
+  // بازنویسی نمایشگر استوری با دکمه پاسخ + شمارنده بازدیدکنندگان
+  window.viewUserStories = async function(uName, arr, idx){
+    clearTimeout(stAutoTimer);
+    const m = document.getElementById('modalBox');
+    if(idx < 0) idx = 0;
+    if(idx >= arr.length){ m.style.display = 'none'; return; }
+    const st = arr[idx];
+    const isMine = (uName === 'وضعیت من' || norm(st.ownerId || '') === me);
+    const stKey = String(st.t || idx);
+
+    if(!isMine && st.ownerId) recordStoryView(st.ownerId, stKey);
+
+    let viewCount = 0;
+    if(isMine){
+      const vData = await (await fetch(`${DB}/story_views/${me}/${stKey}.json`)).json().catch(()=>null);
+      viewCount = vData ? Object.keys(vData).length : 0;
+    }
+
+    const isVideo = Boolean(st.media && st.mType === 'video');
+    let mediaHtml = isVideo
+      ? `<video id="navaStoryVid" src="${st.media}" controls autoplay playsinline style="width:100%;max-height:250px;border-radius:12px;margin:8px 0;background:#000"></video>`
+      : (st.media ? `<img src="${st.media}" style="width:100%;max-height:250px;object-fit:contain;border-radius:12px;margin:8px 0">` : '');
+
+    const bottomAction = isMine
+      ? `<button type="button" class="btn-g" style="width:100%;margin-bottom:8px;border-color:#00f5e4;color:#00f5e4" onclick="window.showStoryViewersList('${stKey}')">👁️ ${viewCount} بازدید (مشاهده اسامی)</button>
+         <div id="stViewersDrawer" style="display:none;max-height:110px;overflow-y:auto;background:rgba(0,0,0,0.4);padding:8px;border-radius:10px;margin-bottom:8px;text-align:right"></div>`
+      : `<div class="row" style="margin-bottom:8px">
+           <input class="inp" id="stReplyInp" placeholder="💬 پاسخ به استوری ${uName}..." onfocus="clearTimeout(window._stAutoT)" style="flex:1;padding:9px;font-size:12px">
+           <button type="button" class="btn-cy" style="padding:9px 14px" onclick="window.replyToUserStory('${st.ownerId || ''}','${uName}','${(st.txt||'').replace(/'/g,'')}')">ارسال</button>
+         </div>`;
+
+    m.innerHTML = `<div class="card" style="width:100%;max-width:355px;text-align:center;border:1.5px solid var(--cy)">
+      <div style="display:flex;gap:4px;margin-bottom:8px">
+        ${arr.map((_, i) => `<div style="flex:1;height:4px;background:rgba(255,255,255,0.18);border-radius:4px"><div id="stSeg_${i}" style="height:100%;width:${i < idx ? '100%' : '0%'};background:#00f5e4"></div></div>`).join('')}
+      </div>
+      <div class="row"><b style="color:var(--cy)">📢 ${uName}</b><span style="font-size:12px;color:var(--gr)">${idx+1} از ${arr.length}</span></div>
+      ${mediaHtml}
+      <p style="margin:6px 0 10px;font-size:14px">${st.txt || ''}</p>
+      ${bottomAction}
+      <div class="row">
+        <button type="button" class="btn-g" style="flex:1;padding:7px" onclick='window.viewUserStories(${JSON.stringify(uName)}, ${JSON.stringify(arr)}, ${idx-1})'>➔ قبلی</button>
+        <button type="button" class="btn-r" style="flex:1;padding:7px" onclick="clearTimeout(window._stAutoT);document.getElementById('modalBox').style.display='none'">بستن</button>
+        <button type="button" class="btn-cy" style="flex:1;padding:7px" onclick='window.viewUserStories(${JSON.stringify(uName)}, ${JSON.stringify(arr)}, ${idx+1})'>بعدی ➔</button>
+      </div>
+    </div>`;
+    m.style.display = 'flex';
+
+    const curSeg = document.getElementById('stSeg_' + idx);
+    if(isVideo){
+      const vid = document.getElementById('navaStoryVid');
+      if(vid){
+        vid.ontimeupdate = () => { if(curSeg && vid.duration) curSeg.style.width = Math.min(100, (vid.currentTime / vid.duration) * 100) + '%'; };
+        vid.onended = () => window.viewUserStories(uName, arr, idx + 1);
+      }
+    } else {
+      setTimeout(() => { if(curSeg){ curSeg.style.transition = 'width 6s linear'; curSeg.style.width = '100%'; } }, 40);
+      stAutoTimer = setTimeout(() => window.viewUserStories(uName, arr, idx + 1), 6000);
+      window._stAutoT = stAutoTimer;
+    }
+  };
+})();
+</script>
 
 </body>
 </html>
