@@ -7378,7 +7378,50 @@ button, .cnt-item, .st-item, .nav-btn, input, [onclick] {
   };
 })();
 </script>
+<script>
+(function(){
+  let ac = null, tmr = null, curMode = '';
+  function beep(f1, f2, sec){
+    try{
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if(!Ctx) return;
+      if(!ac || ac.state === 'closed') ac = new Ctx();
+      if(ac.state === 'suspended') ac.resume();
+      const t = ac.currentTime, g = ac.createGain();
+      g.gain.setValueAtTime(0.35, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + sec);
+      g.connect(ac.destination);
+      [f1, f2].forEach(f => {
+        const o = ac.createOscillator();
+        o.type = 'sine'; o.frequency.value = f; o.connect(g);
+        o.start(t); o.stop(t + sec);
+      });
+    }catch(e){}
+  }
 
+  window.navaRing = function(m){
+    clearInterval(tmr); tmr = null; curMode = '';
+    if(m === 'stop' || !m) return;
+    if((document.getElementById('callStTxt')?.textContent || '').includes('در حال مکالمه')) return;
+
+    curMode = m === true ? 'in' : 'out';
+    if(curMode === 'out'){
+      beep(425, 440, 1.2);
+      tmr = setInterval(() => {
+        if((document.getElementById('callStTxt')?.textContent || '').includes('در حال مکالمه')) return window.navaRing('stop');
+        beep(425, 440, 1.2);
+      }, 3000);
+    } else {
+      const ring = () => {
+        if(document.getElementById('incUI')?.style.display !== 'flex') return window.navaRing('stop');
+        beep(580, 760, 0.45);
+        setTimeout(() => { if(curMode === 'in') beep(580, 760, 0.45); }, 550);
+      };
+      ring(); tmr = setInterval(ring, 2400);
+    }
+  };
+})();
+</script>
 
 </body>
 </html>
