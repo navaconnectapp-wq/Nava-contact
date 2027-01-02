@@ -5756,6 +5756,258 @@ button, .cnt-item, .st-item, .nav-btn, input, [onclick] {
   };
 })();
 </script>
+<script>
+(function(){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  const norm = window.normId || (r => String(r||'').trim().toLowerCase().replace(/^0+/,''));
+  const me = norm(localStorage.getItem('nava_id') || '');
+  const tail9 = me.replace(/\D/g, '').slice(-9);
+
+  // ۱. قطع کامل صدای تکراری «توتو» (هم Audio و هم OscillatorNode)
+  let lastToneStamp = 0;
+  const OrigOsc = window.OscillatorNode;
+  if(OrigOsc && OrigOsc.prototype.start){
+    const origStart = OrigOsc.prototype.start;
+    OrigOsc.prototype.start = function(){
+      const now = Date.now();
+      if(now - lastToneStamp < 4000) return;
+      lastToneStamp = now;
+      return origStart.apply(this, arguments);
+    };
+  }
+
+  // ۲. توقف بالا و پایین پریدن بی‌دلیل لیست چت‌ها (بین پشتیبانی نوا و مخاطبین)
+  let lastBumpSig = '';
+  const _origBump = window.bumpContactToTop;
+  window.bumpContactToTop = function(id, name, preview){
+    const sig = norm(id) + '|' + String(preview || '').trim();
+    if(sig === lastBumpSig) return; // جلوگیری از جابه‌جایی تکراری
+    lastBumpSig = sig;
+    if(typeof _origBump === 'function') _origBump(id, name, preview);
+  };
+
+  // ۳. وقتی گوشی دوم دکمه رد تماس را می‌زند -> در دیتابیس وضعیت rejected ثبت شود تا گوشی اول فوری قطع شود
+  document.addEventListener('click', async e => {
+    const btn = e.target.closest('button');
+    if(!btn) return;
+    const isReject = btn.id === 'btnForceReject' || (btn.textContent || '').includes('رد تماس') || (btn.getAttribute('onclick') || '').includes('reject');
+    if(isReject && me){
+      try{
+        const calls = await (await fetch(DB + '/calls.json')).json() || {};
+        for(const [k, v] of Object.entries(calls)){
+          if(!v) continue;
+          const trg = norm(v.to || k);
+          if(trg === me || (tail9.length >= 8 && trg.replace(/\D/g,'').endsWith(tail9))){
+            await fetch(`${DB}/calls/${k}.json`, {
+              method: 'PATCH',
+              body: JSON.stringify({ status: 'rejected', rejectedAt: Date.now() })
+            }).catch(()=>{});
+          }
+        }
+      }catch(err){}
+    }
+  }, true);
+
+  // ۴. پایش گوشی اول: اگر طرف مقابل رد تماس زد، فوراً صفحه تماس گوشی اول بسته شود و پیام «تماس رد شد» بدهد
+  setInterval(async () => {
+    const inCallScreen = Array.from(document.querySelectorAll('div, span')).find(el =>
+      el.offsetParent !== null && ((el.textContent || '').includes('در حال زنگ زدن') || (el.textContent || '').includes('در حال تماس') || (el.textContent || '').includes('در حال زنگ خوردن'))
+    );
+    if(!inCallScreen || !me) return;
+
+    try{
+      const calls = await (await fetch(DB + '/calls.json')).json() || {};
+      const myOutCall = Object.entries(calls).find(([k, v]) => v && norm(v.from || '') === me);
+      if(myOutCall){
+        const [callKey, callData] = myOutCall;
+        if(callData.status === 'rejected'){
+          inCallScreen.textContent = '📵 تماس توسط مخاطب رد شد';
+          await fetch(`${DB}/calls/${callKey}.json`, { method: 'DELETE' }).catch(()=>{});
+          setTimeout(() => {
+            if(typeof window.endCall === 'function') window.endCall();
+            else document.querySelector('#callBox .btn-r, [onclick*="endCall"]')?.click();
+          }, 900);
+        }
+      }
+    }catch(err){}
+  }, 1000);
+})();
+</script>
+<script>
+(function(){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  const norm = window.normId || (r => String(r||'').trim().toLowerCase().replace(/^0+/,''));
+  const me = norm(localStorage.getItem('nava_id') || '');
+  const myName = localStorage.getItem('nava_name') || 'کاربر نوا';
+
+  // گرفتن لیست شماره‌های مخاطبین مجاز (۹ رقم آخر) برای استوری خصوصی
+  function getAllowedContacts9(){
+    let list = [];
+    try{ list = JSON.parse(localStorage.getItem('n_cnts') || '[]'); }catch(e){}
+    return list.map(c => norm(c.num).replace(/\D/g,'').slice(-9)).filter(x => x.length >= 8);
+  }
+
+  // ذخیره استوری همراه با مالک دقیق و لیست مخاطبین مجاز
+  const _origPub = window.publishGlassStory;
+  window.publishGlassStory = async function(){
+    const txt = (document.getElementById('glassStoryInp')?.value || '').trim();
+    const file = document.getElementById('glassStoryFile')?.files?.[0];
+    if(!txt && !file) return;
+    window._lastStoryAllowed = getAllowedContacts9();
+    if(typeof _origPub === 'function') await _origPub();
+  };
+
+  // فیلتر کردن استوری‌ها: فقط استوری خودت و کسانی که شماره‌شان را داری (و اجازه داده‌اند) نمایش داده شود
+  const myTail9 = me.replace(/\D/g,'').slice(-9);
+  window.loadGlassStories = async function(){
+    const bar = document.getElementById('storyBar');
+    if(!bar) return;
+    try{
+      const all = await (await fetch(DB + '/stories_list.json')).json() || {};
+      const now = Date.now();
+      const myContacts = getAllowedContacts9();
+      const validByUser = {};
+
+      Object.entries(all).forEach(([uid, items]) => {
+        if(!items) return;
+        const uNorm = norm(uid);
+        const uTail9 = uNorm.replace(/\D/g,'').slice(-9);
+        const isMe = (uNorm === me || (myTail9.length >= 8 && uTail9 === myTail9));
+        // اگر مال خودت نیست و شماره او در مخاطبین تو نیست، نمایش نده (خصوصی مثل واتساپ)
+        if(!isMe && !myContacts.includes(uTail9)) return;
+
+        const arr = Object.values(items)
+          .filter(x => x && (x.txt || x.media) && (now - (x.t||0) < 86400000))
+          .map(x => ({ ...x, ownerId: uNorm }));
+        if(arr.length) validByUser[isMe ? me : uNorm] = arr;
+      });
+
+      const myList = validByUser[me] || [];
+      bar.innerHTML = '';
+
+      const myDiv = document.createElement('div');
+      myDiv.className = 'st-item';
+      if(myList.length === 0){
+        myDiv.innerHTML = `<div class="st-ring"><div class="st-av">＋</div></div><div style="font-size:11px;margin-top:4px">وضعیت من</div>`;
+        myDiv.onclick = () => window.addMyStory();
+      } else {
+        const last = myList[myList.length - 1];
+        const thumb = (last.media && last.mType !== 'video') ? `<img src="${last.media}" style="width:100%;height:100%;object-fit:cover;border-radius:50%">` : (last.mType==='video'?'🎬':(myName[0]||'ن'));
+        myDiv.innerHTML = `<div class="st-ring"><span class="st-badge-cnt">${myList.length}</span><span class="st-badge-add" onclick="event.stopPropagation();window.addMyStory()">+</span><div class="st-av">${thumb}</div></div><div style="font-size:11px;margin-top:4px">وضعیت من</div>`;
+        myDiv.onclick = () => window.viewUserStories('وضعیت من', myList, 0);
+      }
+      bar.appendChild(myDiv);
+
+      Object.entries(validByUser).forEach(([uid, arr]) => {
+        if(uid === me) return;
+        const last = arr[arr.length - 1];
+        const uName = (typeof window.resolveLocalName === 'function') ? window.resolveLocalName(uid, last.name || uid) : (last.name || uid);
+        const thumb = (last.media && last.mType !== 'video') ? `<img src="${last.media}" style="width:100%;height:100%;object-fit:cover;border-radius:50%">` : (uName[0]||'ن');
+        const d = document.createElement('div'); d.className = 'st-item';
+        d.innerHTML = `<div class="st-ring"><span class="st-badge-cnt">${arr.length}</span><div class="st-av">${thumb}</div></div><div style="font-size:11px;margin-top:4px">${uName}</div>`;
+        d.onclick = () => window.viewUserStories(uName, arr, 0);
+        bar.appendChild(d);
+      });
+    }catch(e){}
+  };
+  window.loadGlassStories();
+})();
+</script>
+<script>
+(function(){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  const norm = window.normId || (r => String(r||'').trim().toLowerCase().replace(/^0+/,''));
+  const me = norm(localStorage.getItem('nava_id') || '');
+  const myName = localStorage.getItem('nava_name') || 'کاربر نوا';
+  const myTail9 = me.replace(/\D/g,'').slice(-9);
+  let stAutoTimer = null;
+
+  window.sendStoryEmojiReact = async function(ownerId, ownerName, emoji){
+    clearTimeout(stAutoTimer);
+    const trg = norm(ownerId);
+    const rk = localStorage.getItem('nava_rk_' + me + '_' + trg) || [me, trg].sort().join('_');
+    await fetch(`${DB}/chats/${rk}.json`, {
+      method: 'POST',
+      body: JSON.stringify({ from: me, fromName: myName, to: trg, txt: `${emoji} واکنش به استوری شما`, t: Date.now(), seen: false })
+    }).catch(()=>{});
+    const toast = document.getElementById('stEmojiToast');
+    if(toast){ toast.textContent = `✅ واکنش ${emoji} ارسال شد`; toast.style.display = 'block'; }
+  };
+
+  window.viewUserStories = async function(uName, arr, idx){
+    clearTimeout(stAutoTimer);
+    const m = document.getElementById('modalBox');
+    if(idx < 0) idx = 0;
+    if(idx >= arr.length){ m.style.display = 'none'; return; }
+    const st = arr[idx];
+
+    const ownerNorm = norm(st.ownerId || '');
+    const ownerTail9 = ownerNorm.replace(/\D/g,'').slice(-9);
+    const isMine = (uName === 'وضعیت من' || ownerNorm === me || (myTail9.length >= 8 && ownerTail9 === myTail9));
+    const stKey = String(st.t || idx);
+
+    // ثبت بازدید برای استوری دیگران
+    if(!isMine && ownerNorm){
+      fetch(`${DB}/story_views/${ownerNorm}/${stKey}/${me}.json`, {
+        method: 'PUT',
+        body: JSON.stringify({ name: myName, time: new Date().toLocaleTimeString('fa-IR', {hour:'2-digit', minute:'2-digit'}) })
+      }).catch(()=>{});
+    }
+
+    let viewCount = 0;
+    if(isMine){
+      const vData = await (await fetch(`${DB}/story_views/${me}/${stKey}.json`)).json().catch(()=>null);
+      viewCount = vData ? Object.keys(vData).length : 0;
+    }
+
+    const isVideo = Boolean(st.media && st.mType === 'video');
+    let mediaHtml = isVideo
+      ? `<video id="navaStoryVid" src="${st.media}" controls autoplay playsinline style="width:100%;max-height:240px;border-radius:12px;margin:8px 0;background:#000"></video>`
+      : (st.media ? `<img src="${st.media}" style="width:100%;max-height:240px;object-fit:contain;border-radius:12px;margin:8px 0">` : '');
+
+    const bottomArea = isMine
+      ? `<button type="button" class="btn-g" style="width:100%;margin-bottom:8px;border-color:#00f5e4;color:#00f5e4" onclick="window.showStoryViewersList('${stKey}')">👁️ ${viewCount} بازدید (مشاهده اسامی)</button>
+         <div id="stViewersDrawer" style="display:none;max-height:110px;overflow-y:auto;background:rgba(0,0,0,0.45);padding:8px;border-radius:10px;margin-bottom:8px;text-align:right"></div>`
+      : `<div style="display:flex;justify-content:center;gap:10px;margin-bottom:8px">
+           ${['❤️','😍','😂','👍','🙏'].map(em => `<button type="button" onclick="window.sendStoryEmojiReact('${ownerNorm}','${uName}','${em}')" style="background:rgba(255,255,255,0.08);border:1px solid var(--bdr);border-radius:50%;width:38px;height:38px;font-size:18px;cursor:pointer">${em}</button>`).join('')}
+         </div>
+         <div id="stEmojiToast" style="display:none;font-size:11px;color:#10b981;margin-bottom:6px"></div>
+         <div class="row" style="margin-bottom:8px">
+           <input class="inp" id="stReplyInp" placeholder="💬 پاسخ به استوری ${uName}..." onfocus="clearTimeout(window._stAutoT)" style="flex:1;padding:9px;font-size:12px">
+           <button type="button" class="btn-cy" style="padding:9px 14px" onclick="window.replyToUserStory('${ownerNorm}','${uName}','${(st.txt||'').replace(/'/g,'')}')">ارسال</button>
+         </div>`;
+
+    m.innerHTML = `<div class="card" style="width:100%;max-width:355px;text-align:center;border:1.5px solid var(--cy)">
+      <div style="display:flex;gap:4px;margin-bottom:8px">
+        ${arr.map((_, i) => `<div style="flex:1;height:4px;background:rgba(255,255,255,0.18);border-radius:4px"><div id="stSeg_${i}" style="height:100%;width:${i < idx ? '100%' : '0%'};background:#00f5e4"></div></div>`).join('')}
+      </div>
+      <div class="row"><b style="color:var(--cy)">📢 ${isMine ? 'وضعیت من' : uName}</b><span style="font-size:12px;color:var(--gr)">${idx+1} از ${arr.length}</span></div>
+      ${mediaHtml}
+      <p style="margin:6px 0 10px;font-size:14px">${st.txt || ''}</p>
+      ${bottomArea}
+      <div class="row">
+        <button type="button" class="btn-g" style="flex:1;padding:7px" onclick='window.viewUserStories(${JSON.stringify(uName)}, ${JSON.stringify(arr)}, ${idx-1})'>➔ قبلی</button>
+        <button type="button" class="btn-r" style="flex:1;padding:7px" onclick="clearTimeout(window._stAutoT);document.getElementById('modalBox').style.display='none'">بستن</button>
+        <button type="button" class="btn-cy" style="flex:1;padding:7px" onclick='window.viewUserStories(${JSON.stringify(uName)}, ${JSON.stringify(arr)}, ${idx+1})'>بعدی ➔</button>
+      </div>
+    </div>`;
+    m.style.display = 'flex';
+
+    const curSeg = document.getElementById('stSeg_' + idx);
+    if(isVideo){
+      const vid = document.getElementById('navaStoryVid');
+      if(vid){
+        vid.ontimeupdate = () => { if(curSeg && vid.duration) curSeg.style.width = Math.min(100, (vid.currentTime / vid.duration) * 100) + '%'; };
+        vid.onended = () => window.viewUserStories(uName, arr, idx + 1);
+      }
+    } else {
+      setTimeout(() => { if(curSeg){ curSeg.style.transition = 'width 6s linear'; curSeg.style.width = '100%'; } }, 40);
+      stAutoTimer = setTimeout(() => window.viewUserStories(uName, arr, idx + 1), 6000);
+      window._stAutoT = stAutoTimer;
+    }
+  };
+})();
+</script>
 
 </body>
 </html>
