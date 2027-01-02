@@ -4422,6 +4422,44 @@ window.filterGlassCurs = function(q){
   };
 })();
 </script>
+<script>
+window.sendReceiptToNavaChat = async function(peerNum, peerName, dataUrl){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  const norm = window.normId || (r => String(r||'').trim().toLowerCase().replace(/^0+/,''));
+  const me = norm(localStorage.getItem('nava_id') || '');
+  const myName = localStorage.getItem('nava_name') || 'کاربر نوا';
+  const trg = norm(peerNum);
+  const tail9 = trg.slice(-9);
+
+  document.getElementById('navaRecPeerPop')?.remove();
+  document.getElementById('modalBox').style.display = 'none';
+
+  // پیدا کردن کلید دقیق اتاق چت واقعی بین تو و مخاطب در فایربیس
+  let realRk = [me, trg].sort().join('_');
+  try{
+    const all = await (await fetch(DB + '/chats.json?shallow=true')).json() || {};
+    const found = Object.keys(all).find(k => {
+      const parts = k.split('_');
+      return parts.some(x => norm(x) === me) && parts.some(x => norm(x) === trg || (tail9.length >= 8 && norm(x).endsWith(tail9)));
+    });
+    if(found) realRk = found;
+  }catch(e){}
+
+  // ارسال تصویر رسید مستقیم در همان اتاق چت واقعی
+  await fetch(DB + '/chats/' + realRk + '.json', {
+    method: 'POST',
+    body: JSON.stringify({from: me, fromName: myName, to: trg, img: dataUrl, txt: '🧾 رسید دیجیتال رسمی نوا', t: Date.now(), seen: false})
+  }).catch(()=>{});
+
+  if(typeof window.bumpContactToTop === 'function') window.bumpContactToTop(trg, peerName, '🧾 رسید دیجیتال نوا');
+  if(typeof window.openGlassChatRoom === 'function'){
+    await window.openGlassChatRoom(trg, peerName);
+    const box = document.getElementById('cBox');
+    if(box) box.dataset.sig = '';
+    if(typeof window.loadChat === 'function') window.loadChat();
+  }
+};
+</script>
 
 </body>
 </html>
