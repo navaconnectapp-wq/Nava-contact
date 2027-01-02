@@ -4348,6 +4348,80 @@ window.filterGlassCurs = function(q){
   };
 })();
 </script>
+<script>
+(function(){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  const norm = window.normId || (r => String(r||'').trim().toLowerCase().replace(/^0+/,''));
+  const me = norm(localStorage.getItem('nava_id') || '');
+  const myName = localStorage.getItem('nava_name') || 'کاربر نوا';
+
+  // بازنویسی خروجی صدور رسید با دکمه‌های ارسال به چت نوا و اشتراک‌گذاری واتساپ/تلگرام
+  const _origIssue = window.issueOfficialReceipt;
+  window.issueOfficialReceipt = async function(){
+    if(typeof _origIssue === 'function') await _origIssue();
+    const imgEl = document.querySelector('#recResultBox img');
+    const codeTxt = document.getElementById('recCanvas')?.dataset?.lastCode || 'NV-NAVA';
+    if(imgEl){
+      const dataUrl = imgEl.src;
+      document.getElementById('recResultBox').innerHTML = `
+        <img src="${dataUrl}" style="width:100%;border-radius:14px;display:block;margin-bottom:10px">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:6px">
+          <button type="button" class="btn-cy" style="padding:10px 6px;font-size:12px" onclick="window.pickNavaPeerForReceipt('${dataUrl}')">💬 ارسال در چت نوا</button>
+          <button type="button" class="btn-gr" style="padding:10px 6px;font-size:12px" onclick="window.shareReceiptExternal('${dataUrl}')">📲 واتساپ / تلگرام / گالری</button>
+        </div>
+        <div id="recSaveStatus"></div>
+      `;
+    }
+  };
+
+  // ۱. اشتراک‌گذاری مستقیم فایل تصویر در واتساپ، تلگرام یا ذخیره بدون کادر سفید کروم
+  window.shareReceiptExternal = async function(dataUrl){
+    const st = document.getElementById('recSaveStatus');
+    try{
+      const blob = await (await fetch(dataUrl)).blob();
+      const file = new File([blob], 'Nava-Receipt-' + Date.now().toString().slice(-4) + '.jpg', { type: 'image/jpeg' });
+      if(navigator.canShare && navigator.canShare({ files: [file] })){
+        await navigator.share({ files: [file], title: 'رسید دیجیتال نوا (Nava)' });
+        if(st) st.innerHTML = '<div style="margin-top:6px;padding:7px;border-radius:10px;background:rgba(16,185,129,0.16);border:1px solid #10b981;color:#a7f3d0;font-size:12px">✅ رسید با موفقیت ارسال / ذخیره شد</div>';
+        return;
+      }
+    }catch(e){
+      if(e && e.name === 'AbortError') return;
+    }
+    if(st) st.innerHTML = '<div style="margin-top:6px;padding:7px;border-radius:10px;background:rgba(251,191,36,0.15);border:1px solid #fbbf24;color:#fde68a;font-size:12px">انگشت خود را روی تصویر رسید نگه دارید و گزینه ذخیره یا اشتراک‌گذاری را بزنید</div>';
+  };
+
+  // ۲. انتخاب مخاطب در نوا و ارسال فوری تصویر رسید به چت او
+  window.pickNavaPeerForReceipt = function(dataUrl){
+    let list = []; try{ list = JSON.parse(localStorage.getItem('n_cnts') || '[]'); }catch(e){}
+    let pop = document.getElementById('navaRecPeerPop');
+    if(pop) pop.remove();
+    pop = document.createElement('div');
+    pop.id = 'navaRecPeerPop';
+    pop.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.85);backdrop-filter:blur(8px);z-index:140;display:flex;align-items:center;justify-content:center;padding:16px';
+    pop.innerHTML = `<div class="card" style="width:100%;max-width:340px;max-height:75vh;display:flex;flex-direction:column;border:1.5px solid var(--cy)">
+      <div class="row" style="margin-bottom:8px"><b style="color:var(--cy)">💬 انتخاب مخاطب در نوا</b><button class="btn-g" style="padding:4px 10px" onclick="document.getElementById('navaRecPeerPop').remove()">✕</button></div>
+      <div style="overflow-y:auto;display:flex;flex-direction:column;gap:7px">
+        ${list.length ? list.map(c => `<button type="button" class="btn-g" style="text-align:right;padding:10px" onclick="window.sendReceiptToNavaChat('${c.num}','${c.name}','${dataUrl}')">👤 ${c.name}</button>`).join('') : '<div style="font-size:12px;color:var(--mt)">ابتدا یک مخاطب در نوا اضافه کنید</div>'}
+      </div>
+    </div>`;
+    document.body.appendChild(pop);
+  };
+
+  window.sendReceiptToNavaChat = async function(peerNum, peerName, dataUrl){
+    document.getElementById('navaRecPeerPop')?.remove();
+    document.getElementById('modalBox').style.display = 'none';
+    const trg = norm(peerNum);
+    const rk = [me, trg].sort().join('_');
+    await fetch(DB + '/chats/' + rk + '.json', {
+      method: 'POST',
+      body: JSON.stringify({from: me, fromName: myName, to: trg, img: dataUrl, txt: '🧾 رسید دیجیتال رسمی نوا', t: Date.now(), seen: false})
+    }).catch(()=>{});
+    if(typeof window.bumpContactToTop === 'function') window.bumpContactToTop(trg, peerName, '🧾 رسید دیجیتال نوا');
+    if(typeof window.openGlassChatRoom === 'function') window.openGlassChatRoom(trg, peerName);
+  };
+})();
+</script>
 
 </body>
 </html>
