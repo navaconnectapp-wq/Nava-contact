@@ -8227,6 +8227,31 @@ button, .cnt-item, .st-item, .nav-btn, input, [onclick] {
   };
 })();
 </script>
+<script>
+(function(){
+  function updateNetModeBadge(){
+    const el = Array.from(document.querySelectorAll('div, span')).find(d =>
+      d.children.length === 0 && (d.textContent || '').includes('حالت اقتصادی (اینترنت ضعیف)')
+    );
+    if(!el) return;
+
+    const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+    const type = conn?.effectiveType || '4g';
+    const down = conn?.downlink || 10;
+    const isStrong = (type === '4g' && down >= 2.5);
+
+    if(isStrong){
+      el.textContent = '🚀 حالت کیفیت HD (اینترنت قوی): فعال';
+      el.style.color = '#10b981';
+    } else {
+      el.textContent = '📶 حالت اقتصادی (اینترنت ضعیف): فعال';
+      el.style.color = '#f59e0b';
+    }
+  }
+  updateNetModeBadge();
+  setInterval(updateNetModeBadge, 3000);
+})();
+</script>
 
 </body>
 </html>
