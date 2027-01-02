@@ -7210,6 +7210,34 @@ button, .cnt-item, .st-item, .nav-btn, input, [onclick] {
   }, 700);
 })();
 </script>
+<script>
+(function(){
+  const clearChatCacheForPeer = () => {
+    const peer = String(window.curPeer || '').trim();
+    if(peer) localStorage.removeItem('nava_fast_chat_' + peer);
+    if(window.curRoomKey) localStorage.removeItem('nava_msgs_' + window.curRoomKey);
+    const box = document.getElementById('cBox');
+    if(box) box.dataset.sig = '';
+  };
+
+  // پاکسازی فوری حافظه گوشی هنگام حذف تکی پیام یا حذف کل چت
+  const _origDelMsg = window.delMsgGlass;
+  window.delMsgGlass = async function(rk, key){
+    clearChatCacheForPeer();
+    if(typeof _origDelMsg === 'function') await _origDelMsg.apply(this, arguments);
+    clearChatCacheForPeer();
+  };
+
+  const _origDelAll = window.deleteWholeChat;
+  window.deleteWholeChat = async function(){
+    clearChatCacheForPeer();
+    const box = document.getElementById('cBox');
+    if(box) box.innerHTML = '';
+    if(typeof _origDelAll === 'function') await _origDelAll.apply(this, arguments);
+    clearChatCacheForPeer();
+  };
+})();
+</script>
 
 </body>
 </html>
