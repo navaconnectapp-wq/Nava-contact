@@ -7571,6 +7571,31 @@ button, .cnt-item, .st-item, .nav-btn, input, [onclick] {
   }, 1000);
 })();
 </script>
+<script>
+(function(){
+  // یکپارچه‌سازی برچسب اعلان‌های تماس و پاکسازی کامل اعلان‌های قبلی پس از قطع تماس
+  const origShowNotif = ServiceWorkerRegistration.prototype.showNotification;
+  ServiceWorkerRegistration.prototype.showNotification = function(title, opts){
+    if(opts && (opts.tag === 'nava-ring-alert' || opts.tag === 'nava-call' || opts.tag === 'nava-bg-ring')){
+      opts.tag = 'nava-single-call'; // یکسان‌سازی برچسب تا هرگز دو اعلان جداگانه نیفتد
+    }
+    return origShowNotif.call(this, title, opts);
+  };
+
+  setInterval(() => {
+    const isRinging = document.getElementById('incUI')?.style.display === 'flex';
+    if(!isRinging){
+      navigator.serviceWorker?.getRegistration().then(reg => {
+        reg?.getNotifications().then(list => {
+          list.forEach(n => {
+            if(n.tag && n.tag.startsWith('nava-')) n.close();
+          });
+        });
+      }).catch(()=>{});
+    }
+  }, 1500);
+})();
+</script>
 
 </body>
 </html>
