@@ -7715,6 +7715,99 @@ button, .cnt-item, .st-item, .nav-btn, input, [onclick] {
   };
 })();
 </script>
+<script>
+(function(){
+  // ۱. منوی لمس طولانی (نگه داشتن انگشت به مدت ۰.۶ ثانیه) روی هر گروه یا مخاطب برای تغییر نام و حذف
+  let pressTimer = null;
+  document.addEventListener('touchstart', e => {
+    const row = e.target.closest('#chatList .cnt-item');
+    if(!row) return;
+    pressTimer = setTimeout(() => {
+      const titleEl = row.querySelector('b');
+      const curName = (titleEl?.textContent || '').trim();
+      if(!curName) return;
+
+      const m = document.getElementById('modalBox');
+      m.innerHTML = `<div class="card" style="width:100%;max-width:330px;text-align:center;border:1.5px solid var(--cy)">
+        <b style="color:var(--cy);font-size:15px;display:block;margin-bottom:12px">⚙️ مدیریت «${curName}»</b>
+        <button type="button" class="btn-cy" style="width:100%;margin-bottom:8px" id="btnRenameItem">✏️ تغییر نام</button>
+        <button type="button" class="btn-r" style="width:100%;margin-bottom:8px" id="btnDeleteItem">🗑️ حذف از لیست</button>
+        <button type="button" class="btn-g" style="width:100%" onclick="document.getElementById('modalBox').style.display='none'">انصراف</button>
+      </div>`;
+      m.style.display = 'flex';
+
+      document.getElementById('btnRenameItem').onclick = () => {
+        const newName = prompt('نام جدید را وارد کنید:', curName);
+        if(newName && newName.trim()){
+          let list = []; try{ list = JSON.parse(localStorage.getItem('n_cnts') || '[]'); }catch(e){}
+          const item = list.find(x => (x.name || '').trim() === curName);
+          if(item){
+            item.name = newName.trim();
+            localStorage.setItem('n_cnts', JSON.stringify(list));
+            window.renderContacts?.();
+          }
+        }
+        m.style.display = 'none';
+      };
+
+      document.getElementById('btnDeleteItem').onclick = () => {
+        let list = []; try{ list = JSON.parse(localStorage.getItem('n_cnts') || '[]'); }catch(e){}
+        list = list.filter(x => (x.name || '').trim() !== curName);
+        localStorage.setItem('n_cnts', JSON.stringify(list));
+        window.renderContacts?.();
+        m.style.display = 'none';
+      };
+    }, 600);
+  }, { passive: true });
+
+  ['touchend', 'touchmove', 'touchcancel'].forEach(ev => {
+    document.addEventListener(ev, () => clearTimeout(pressTimer), { passive: true });
+  });
+
+  // ۲. تمیز کردن زیرنویس کد گروه (grp_...) به «گروه گفتگوی نوا»
+  setInterval(() => {
+    document.querySelectorAll('#chatList .cnt-item div').forEach(d => {
+      if(d.children.length === 0 && (d.textContent || '').trim().startsWith('grp_')){
+        d.textContent = '👥 گروه گفتگوی نوا';
+      }
+    });
+  }, 600);
+})();
+</script>
+<script>
+(function(){
+  // ۱. حذف موارد تکراری از منوی سریع دکمه + (چون در صفحه پروفایل و صرافی هستند)
+  const modalBox = document.getElementById('modalBox');
+  if(modalBox){
+    new MutationObserver(() => {
+      if((modalBox.textContent || '').includes('منوی سریع ابزارهای نوا')){
+        modalBox.querySelectorAll('button').forEach(btn => {
+          const t = btn.textContent || '';
+          if(t.includes('صدور رسید دیجیتال') || t.includes('استعلام اصالت گوشی')){
+            btn.style.display = 'none';
+          }
+        });
+      }
+    }).observe(modalBox, { childList: true, subtree: true });
+  }
+
+  // ۲. چرخیدن خودکار علامت فلش (▼ به ▲) هنگام باز و بسته کردن باکس‌های نرخ ارز در صرافی
+  document.addEventListener('click', e => {
+    const header = e.target.closest('[onclick]');
+    if(!header) return;
+    const arrow = Array.from(header.querySelectorAll('span, div')).find(el => {
+      const txt = (el.textContent || '').trim();
+      return txt === '▼' || txt === '▲';
+    });
+    if(arrow){
+      setTimeout(() => {
+        const cur = (arrow.textContent || '').trim();
+        arrow.textContent = (cur === '▼') ? '▲' : '▼';
+      }, 60);
+    }
+  });
+})();
+</script>
 
 </body>
 </html>
