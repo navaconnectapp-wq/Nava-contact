@@ -7855,6 +7855,38 @@ button, .cnt-item, .st-item, .nav-btn, input, [onclick] {
   }, true);
 })();
 </script>
+<script>
+(function(){
+  document.addEventListener('click', e => {
+    const btn = e.target.closest('button');
+    if(!btn || !(btn.textContent || '').includes('ویرایش')) return;
+
+    const curName = localStorage.getItem('nava_name') || 'کاربر نوا';
+    const m = document.getElementById('modalBox');
+    m.innerHTML = `<div class="card" style="width:100%;max-width:345px;border:1.5px solid #00f5e4;text-align:right">
+      <b style="color:#00f5e4;font-size:15px;display:block;margin-bottom:12px">✏️ ویرایش پروفایل نوا</b>
+      <label style="font-size:12px;color:var(--mt)">نام نمایشی شما:</label>
+      <input class="inp" id="editProfNameInp" value="${curName}" style="margin:6px 0 12px">
+      <div class="row">
+        <button type="button" class="btn-cy" style="flex:1" id="saveProfEditBtn">ذخیره تغییرات ✓</button>
+        <button type="button" class="btn-r" style="flex:1" onclick="document.getElementById('modalBox').style.display='none'">بستن</button>
+      </div>
+    </div>`;
+    m.style.display = 'flex';
+
+    document.getElementById('saveProfEditBtn').onclick = () => {
+      const newName = (document.getElementById('editProfNameInp')?.value || '').trim();
+      if(newName){
+        localStorage.setItem('nava_name', newName);
+        document.querySelectorAll('#scrProf b, #scrProf h3').forEach(el => {
+          if((el.textContent || '').trim() === curName) el.textContent = newName;
+        });
+      }
+      m.style.display = 'none';
+    };
+  });
+})();
+</script>
 
 </body>
 </html>
