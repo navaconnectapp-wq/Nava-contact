@@ -5528,6 +5528,32 @@ button, .cnt-item, .st-item, .nav-btn, input, [onclick] {
   }, 1500);
 })();
 </script>
+<script>
+(function(){
+  const cleanDupeChats = () => {
+    const listBox = document.getElementById('cntList') || document.querySelector('#scrChat .cnt-item')?.parentNode;
+    if(!listBox) return;
+    const seenNames = new Set();
+    listBox.querySelectorAll('.cnt-item').forEach(item => {
+      const txt = item.textContent || '';
+      // اصلاح متن invaliddate در لیست چت‌ها
+      item.querySelectorAll('div, span').forEach(el => {
+        if(el.children.length === 0 && (el.textContent || '').toLowerCase().includes('invalid')){
+          el.textContent = '💬 پیام جدید';
+        }
+      });
+      // حذف ردیف تکراری هم‌نام در لیست چت
+      const nameEl = item.querySelector('b, strong') || item.querySelector('div');
+      const key = (nameEl?.textContent || '').trim().toLowerCase();
+      if(key && key.length > 1){
+        if(seenNames.has(key)) item.style.display = 'none';
+        else seenNames.add(key);
+      }
+    });
+  };
+  setInterval(cleanDupeChats, 800);
+})();
+</script>
 
 </body>
 </html>
