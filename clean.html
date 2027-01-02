@@ -7422,6 +7422,106 @@ button, .cnt-item, .st-item, .nav-btn, input, [onclick] {
   };
 })();
 </script>
+<script>
+(function(){
+  let ctx = null, bOut = null, bIn = null, activeTimer = null, currentState = '';
+
+  function ensureSoundReady(){
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if(!AC) return null;
+    if(!ctx || ctx.state === 'closed') ctx = new AC();
+    if(ctx.state === 'suspended') ctx.resume().catch(()=>{});
+
+    if(!bOut){
+      // بوق انتظار بلند و کشیده (۱.۶ ثانیه)
+      const sr = ctx.sampleRate, len = Math.floor(sr * 1.6);
+      bOut = ctx.createBuffer(1, len, sr);
+      const d = bOut.getChannelData(0);
+      for(let i = 0; i < len; i++){
+        const t = i / sr;
+        d[i] = (Math.sin(2 * Math.PI * 425 * t) + Math.sin(2 * Math.PI * 450 * t)) * 0.5;
+      }
+    }
+    if(!bIn){
+      // زنگ دوام‌دار و بلند گوشی دوم (۱.۲ ثانیه)
+      const sr = ctx.sampleRate, len = Math.floor(sr * 1.2);
+      bIn = ctx.createBuffer(1, len, sr);
+      const d = bIn.getChannelData(0);
+      for(let i = 0; i < len; i++){
+        const t = i / sr;
+        if(t < 0.5 || t > 0.65){
+          d[i] = (Math.sin(2 * Math.PI * 640 * t) + Math.sin(2 * Math.PI * 860 * t)) * 0.5;
+        }
+      }
+    }
+    return ctx;
+  }
+
+  function fireBuffer(buf){
+    try{
+      const c = ensureSoundReady();
+      if(!c || !buf) return;
+      if(c.state === 'suspended') c.resume();
+      const s = c.createBufferSource();
+      s.buffer = buf;
+      s.connect(c.destination);
+      s.start(0);
+    }catch(e){}
+  }
+
+  // باز کردن قفل صوتی کروم با هر لمس روی صفحه
+  ['touchstart', 'touchend', 'click'].forEach(ev => {
+    document.addEventListener(ev, ensureSoundReady, { passive: true });
+  });
+
+  // افزودن دکمه تست فوری صدا در بالای صفحه برای باز کردن دائمی کانال صوتی کروم
+  const hdr = document.querySelector('.hdr');
+  if(hdr && !document.getElementById('btnTestAudioUnlock')){
+    const tBtn = document.createElement('button');
+    tBtn.type = 'button';
+    tBtn.id = 'btnTestAudioUnlock';
+    tBtn.className = 'btn-g';
+    tBtn.style.cssText = 'padding:6px 10px;font-size:11px;border-color:#00f5e4;color:#00f5e4;margin-left:6px';
+    tBtn.textContent = '🔊 تست صدا';
+    tBtn.onclick = () => { ensureSoundReady(); fireBuffer(bOut); };
+    hdr.appendChild(tBtn);
+  }
+
+  // پایش مستقیم صفحه تماس و تماس ورودی برای پخش خودکار و قطعی بوق و زنگ
+  setInterval(() => {
+    const callUI = document.getElementById('callUI');
+    const incUI = document.getElementById('incUI');
+    const stTxt = document.getElementById('callStTxt')?.textContent || '';
+
+    const isIncoming = Boolean(incUI && incUI.style.display === 'flex');
+    const isOutgoingRinging = Boolean(callUI && callUI.style.display === 'block' && !stTxt.includes('در حال مکالمه') && !stTxt.includes('رد شد'));
+
+    if(isIncoming){
+      if(currentState !== 'in'){
+        clearInterval(activeTimer);
+        currentState = 'in';
+        fireBuffer(bIn);
+        if(navigator.vibrate) navigator.vibrate([600, 300, 600]);
+        activeTimer = setInterval(() => {
+          fireBuffer(bIn);
+          if(navigator.vibrate) navigator.vibrate([600, 300, 600]);
+        }, 2200);
+      }
+    } else if(isOutgoingRinging){
+      if(currentState !== 'out'){
+        clearInterval(activeTimer);
+        currentState = 'out';
+        fireBuffer(bOut);
+        activeTimer = setInterval(() => fireBuffer(bOut), 3200);
+      }
+    } else if(currentState !== ''){
+      clearInterval(activeTimer);
+      activeTimer = null;
+      currentState = '';
+    }
+  }, 400);
+})();
+</script>
 
 </body>
 </html>
