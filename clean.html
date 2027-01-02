@@ -4978,6 +4978,78 @@ button, .cnt-item, .st-item, .nav-btn, input, [onclick] {
   };
 })();
 </script>
+<script>
+(function(){
+  let callSecTimer = null;
+  let callSeconds = 0;
+
+  function formatCallTime(sec){
+    const m = String(Math.floor(sec / 60)).padStart(2, '0');
+    const s = String(sec % 60).padStart(2, '0');
+    return m + ':' + s;
+  }
+
+  function stopCallTimer(){
+    clearInterval(callSecTimer);
+    callSecTimer = null;
+    callSeconds = 0;
+  }
+
+  function startCallTimer(peerLabel){
+    if(callSecTimer) return;
+    callSeconds = 0;
+    const stEl = document.getElementById('callStatus');
+    if(stEl) stEl.textContent = '🟢 در حال مکالمه با ' + peerLabel + ' • 00:00';
+    callSecTimer = setInterval(() => {
+      callSeconds++;
+      const el = document.getElementById('callStatus');
+      if(el) el.textContent = '🟢 در حال مکالمه با ' + peerLabel + ' • ' + formatCallTime(callSeconds);
+    }, 1000);
+  }
+
+  // زیر نظر گرفتن تغییرات وضعیت تماس برای نمایش دقیق ۳ حالت + تایمر مکالمه
+  const stBox = document.getElementById('callStatus');
+  if(stBox){
+    new MutationObserver(() => {
+      const txt = stBox.textContent || '';
+      const rawPeer = window.curPeerName || window.curPeer || '';
+      const cleanName = (typeof window.resolveLocalName === 'function') ? window.resolveLocalName(rawPeer, rawPeer) : rawPeer;
+
+      if(txt.includes('در حال مکالمه') && !txt.includes('•')){
+        startCallTimer(cleanName);
+      } else if(txt.includes('زنگ زدن')){
+        stopCallTimer();
+        // اگر هنوز وصل نشده، اول «در حال تماس» و بعد «در حال زنگ خوردن» نشان دهد
+        if(!stBox.dataset.ringStep){
+          stBox.dataset.ringStep = '1';
+          stBox.textContent = '📡 در حال تماس با ' + cleanName + '...';
+          setTimeout(() => {
+            if(document.getElementById('callBox')?.style.display !== 'none' && !callSecTimer){
+              stBox.textContent = '🔔 در حال زنگ خوردن • ' + cleanName;
+            }
+          }, 1800);
+        }
+      }
+    }).observe(stBox, { childList: true, characterData: true, subtree: true });
+  }
+
+  // پایش مستقیم اتصال صوتی/تصویری (WebRTC) برای شروع فوری تایمر در لحظه وصل شدن مکالمه
+  setInterval(() => {
+    const cBox = document.getElementById('callBox');
+    if(!cBox || cBox.style.display === 'none'){
+      stopCallTimer();
+      if(stBox) delete stBox.dataset.ringStep;
+      return;
+    }
+    const pc = window.pc || window.peerConnection;
+    if(pc && (pc.iceConnectionState === 'connected' || pc.iceConnectionState === 'completed' || pc.connectionState === 'connected')){
+      const rawPeer = window.curPeerName || window.curPeer || '';
+      const cleanName = (typeof window.resolveLocalName === 'function') ? window.resolveLocalName(rawPeer, rawPeer) : rawPeer;
+      startCallTimer(cleanName);
+    }
+  }, 800);
+})();
+</script>
 
 </body>
 </html>
