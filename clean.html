@@ -3898,6 +3898,153 @@ window.alert = function(msg){
   };
 })();
 </script>
+<script>
+(function(){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  const norm = window.normId || (r => String(r||'').trim().toLowerCase().replace(/^0+/,''));
+  window._assetCtx = {
+    DB,
+    me: norm(localStorage.getItem('nava_id') || ''),
+    myName: localStorage.getItem('nava_name') || 'کاربر نوا',
+    isValidImei: function(num){
+      const s = String(num || '').replace(/\D/g, '');
+      if(s.length !== 15 || /^(\d)\1{14}$/.test(s)) return false;
+      let sum = 0;
+      for(let i = 0; i < 15; i++){
+        let d = parseInt(s[i], 10);
+        if(i % 2 === 1){ d *= 2; if(d > 9) d -= 9; }
+        sum += d;
+      }
+      return (sum % 10) === 0;
+    },
+    cleanKey: function(raw){
+      return String(raw || '').trim().toUpperCase().replace(/[^A-Z0-9-]/g, '');
+    }
+  };
+
+  document.querySelectorAll('button').forEach(b => {
+    if((b.textContent || '').includes('IMEI')) b.innerHTML = '🛡️ استعلام و ثبت اصالت کالا (موبایل، موتر، لپ‌تاپ)';
+  });
+
+  window.openImeiTool = function(){
+    const m = document.getElementById('modalBox');
+    m.innerHTML = `<div class="card" style="width:100%;max-width:360px;max-height:88vh;overflow-y:auto;border:1.5px solid var(--cy)">
+      <b style="color:var(--cy);font-size:15px;display:block;margin-bottom:8px">🛡️ سامانه ثبت مالکیت و استعلام اصالت کالا</b>
+      <div style="display:flex;gap:6px;margin-bottom:10px">
+        <button class="btn-cy" id="tabImCheck" style="flex:1;padding:7px;font-size:12px" onclick="window.switchImeiTab('check')">🔍 استعلام خرید</button>
+        <button class="btn-g" id="tabImReg" style="flex:1;padding:7px;font-size:12px" onclick="window.switchImeiTab('reg')">📝 ثبت / اعلام سرقت</button>
+      </div>
+      <div id="imeiPaneCheck">
+        <select class="inp" id="imCheckCat" style="margin-bottom:8px">
+          <option value="mobile">📱 تلفن همراه (IMEI ۱۵ رقمی)</option>
+          <option value="car">🚗 موتر / خودرو (شماره شاسی VIN یا پلیت)</option>
+          <option value="laptop">💻 لپ‌تاپ و تبلت (Serial Number)</option>
+          <option value="other">📦 سایر وسایل و اسناد سریال‌دار</option>
+        </select>
+        <input class="inp" id="imCheckInp" placeholder="شماره IMEI / شاسی / سریال را وارد کنید" style="direction:ltr;text-align:center;margin-bottom:8px">
+        <div id="imCheckOut" style="font-size:13px;line-height:1.6;margin-bottom:10px"></div>
+        <div class="row">
+          <button class="btn-cy" style="flex:1" onclick="window.runAssetCheck()">بررسی اصالت</button>
+          <button class="btn-r" onclick="document.getElementById('modalBox').style.display='none'">بستن</button>
+        </div>
+      </div>
+      <div id="imeiPaneReg" style="display:none">
+        <select class="inp" id="imRegCat" style="margin-bottom:8px">
+          <option value="mobile">📱 تلفن همراه (IMEI)</option>
+          <option value="car">🚗 موتر / موتورسایکلت (شاسی VIN)</option>
+          <option value="laptop">💻 لپ‌تاپ و وسایل الکترونیکی</option>
+          <option value="other">📦 سایر کالاهای سریال‌دار</option>
+        </select>
+        <input class="inp" id="imRegNum" placeholder="شماره سریال / شاسی / IMEI" style="direction:ltr;text-align:center;margin-bottom:8px">
+        <input class="inp" id="imRegModel" placeholder="نام و مدل (مثلاً: Toyota Corolla / Samsung A54)" style="margin-bottom:8px">
+        <select class="inp" id="imRegStatus" style="margin-bottom:8px">
+          <option value="safe">✅ ثبت مالکیت سالم به نام من</option>
+          <option value="stolen">🚨 اعلام سرقتی / مفقودی</option>
+        </select>
+        <div id="imRegOut" style="font-size:12px;margin-bottom:10px"></div>
+        <div class="row">
+          <button class="btn-gr" style="flex:1" onclick="window.saveAssetRecord()">ثبت در شبکه نوا</button>
+          <button class="btn-r" onclick="document.getElementById('modalBox').style.display='none'">بستن</button>
+        </div>
+      </div>
+    </div>`;
+    m.style.display = 'flex';
+  };
+})();
+</script>
+<script>
+(function(){
+  const ctx = window._assetCtx;
+  if(!ctx) return;
+
+  window.switchImeiTab = function(t){
+    document.getElementById('imeiPaneCheck').style.display = t === 'check' ? 'block' : 'none';
+    document.getElementById('imeiPaneReg').style.display = t === 'reg' ? 'block' : 'none';
+    document.getElementById('tabImCheck').className = t === 'check' ? 'btn-cy' : 'btn-g';
+    document.getElementById('tabImReg').className = t === 'reg' ? 'btn-cy' : 'btn-g';
+  };
+
+  window.runAssetCheck = async function(){
+    const cat = document.getElementById('imCheckCat')?.value || 'mobile';
+    const key = ctx.cleanKey(document.getElementById('imCheckInp')?.value || '');
+    const out = document.getElementById('imCheckOut');
+
+    if(cat === 'mobile' && !ctx.isValidImei(key)){
+      out.innerHTML = `<div style="padding:8px;border-radius:10px;background:rgba(239,68,68,0.16);border:1px solid #ef4444;color:#fca5a5">❌ <b>شماره IMEI نامعتبر است!</b><br>با کد <b>*#06#</b> شماره ۱۵ رقمی واقعی گوشی را وارد کنید.</div>`;
+      return;
+    }
+    if(key.length < 5){
+      out.innerHTML = '<span style="color:#ef4444">❌ شماره سریال یا شاسی واردشده بسیار کوتاه است.</span>';
+      return;
+    }
+
+    out.innerHTML = '<span style="color:var(--cy)">⏳ در حال استعلام از شبکه نوا...</span>';
+    try{
+      const rec = await (await fetch(ctx.DB + '/asset_registry/' + key + '.json')).json();
+      if(!rec){
+        out.innerHTML = `<div style="padding:8px;border-radius:10px;background:rgba(251,191,36,0.12);border:1px solid #fbbf24;color:#fde68a">⚠️ <b>در سامانه نوا ثبت نشده است</b><br>شناسه <b>${key}</b> هنوز توسط هیچ مالکی ثبت یا سرقتی اعلام نشده است.</div>`;
+      } else if(rec.status === 'stolen'){
+        out.innerHTML = `<div style="padding:10px;border-radius:10px;background:rgba(239,68,68,0.22);border:1.5px solid #ef4444;color:#fecaca">🚨 <b>هشدار جدی: این کالا سرقتی اعلام شده است!</b><br>مشخصات: <b>${rec.model}</b><br>مالک قانونی: ${rec.ownerName}<br>تاریخ ثبت: ${rec.date || ''}<br>از معامله این کالا خودداری کنید.</div>`;
+      } else {
+        out.innerHTML = `<div style="padding:10px;border-radius:10px;background:rgba(16,185,129,0.15);border:1px solid #10b981;color:#a7f3d0">✅ <b>تأیید مالکیت قانونی در نوا</b><br>مشخصات: <b>${rec.model}</b><br>مالک ثبت‌شده: ${rec.ownerName}<br>وضعیت: سالم و بدون گزارش سرقتی</div>`;
+      }
+    }catch(e){ out.textContent = 'خطا در اتصال به سرور'; }
+  };
+
+  window.saveAssetRecord = async function(){
+    const cat = document.getElementById('imRegCat')?.value || 'mobile';
+    const key = ctx.cleanKey(document.getElementById('imRegNum')?.value || '');
+    const model = (document.getElementById('imRegModel')?.value || '').trim();
+    const status = document.getElementById('imRegStatus')?.value || 'safe';
+    const out = document.getElementById('imRegOut');
+
+    if(cat === 'mobile' && !ctx.isValidImei(key)){
+      out.innerHTML = '<span style="color:#ef4444">❌ شماره IMEI موبایل باید ۱۵ رقم واقعی و معتبر باشد.</span>';
+      return;
+    }
+    if(key.length < 5 || !model){
+      out.innerHTML = '<span style="color:#ef4444">❌ شماره سریال/شاسی و نام مدل کالا را کامل وارد کنید.</span>';
+      return;
+    }
+
+    const existing = await (await fetch(ctx.DB + '/asset_registry/' + key + '.json')).json();
+    if(existing && existing.ownerId && existing.ownerId !== ctx.me){
+      out.innerHTML = '<span style="color:#ef4444">⛔ این شماره سریال قبلاً به نام مالک دیگری ثبت شده است!</span>';
+      return;
+    }
+
+    const dateStr = new Date().toLocaleDateString('fa-IR');
+    await fetch(ctx.DB + '/asset_registry/' + key + '.json', {
+      method: 'PUT',
+      body: JSON.stringify({serial: key, cat, model, status, ownerId: ctx.me, ownerName: ctx.myName, date: dateStr, t: Date.now()})
+    }).catch(()=>{});
+
+    out.innerHTML = status === 'stolen'
+      ? '<span style="color:#fca5a5">🚨 گزارش <b>سرقتی / مفقودی</b> با موفقیت در شبکه نوا ثبت شد.</span>'
+      : '<span style="color:#10b981">✅ مالکیت کالا با موفقیت به نام شما ثبت و قفل شد.</span>';
+  };
+})();
+</script>
 
 </body>
 </html>
