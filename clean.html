@@ -6146,6 +6146,111 @@ button, .cnt-item, .st-item, .nav-btn, input, [onclick] {
   };
 })();
 </script>
+<script>
+(function(){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  const norm = window.normId || (r => String(r||'').trim().toLowerCase().replace(/^0+/,''));
+  const me = norm(localStorage.getItem('nava_id') || '');
+
+  // زیرساخت ضدقفل باز کردن تمام چت‌ها، گروه‌ها و پیام‌های شخصی در صفر ثانیه
+  window.openGlassChatRoom = async function(num, name){
+    const rawId = String(num || '').trim();
+    const trg = norm(rawId);
+    const label = name || rawId;
+
+    window.curPeer = rawId.startsWith('grp_') ? rawId : trg;
+    window.curPeerName = label;
+
+    const room = document.getElementById('chatRoom');
+    const titleEl = document.getElementById('crTitle');
+    const subEl = document.getElementById('crSub');
+    const box = document.getElementById('cBox');
+
+    if(titleEl) titleEl.textContent = label;
+    if(subEl) subEl.textContent = rawId.startsWith('grp_') ? 'گروه گفتگوی نوا' : 'آنلاین • ارتباط امن نوا';
+    if(room) room.style.display = 'flex';
+    if(!box) return;
+
+    // ۱. نمایش فوری کش حافظه گوشی (صفر ثانیه بدون معطلی)
+    const cacheKey = 'nava_fast_chat_' + (rawId.startsWith('grp_') ? rawId : trg);
+    const cached = localStorage.getItem(cacheKey);
+    box.innerHTML = cached || '';
+    box.scrollTop = box.scrollHeight;
+
+    // ۲. پشتیبانی هوشمند نوا
+    if(rawId.toLowerCase().includes('support') || rawId.toLowerCase().includes('nava') || label.includes('پشتیبانی نوا')){
+      if(!box.innerHTML.trim()){
+        box.innerHTML = `<div style="background:rgba(0,245,228,0.12);border:1px solid rgba(0,245,228,0.35);color:#f1f5f9;padding:12px 14px;border-radius:16px;max-width:85%;font-size:13px;line-height:1.7;margin:8px 0">
+          👋 <b>سلام! به پیام‌رسان نوا (Nava) خوش آمدید.</b><br>هر سوالی دارید همین‌جا بنویسید تا راهنمایی‌تان کنم.
+        </div>`;
+      }
+      return;
+    }
+
+    // ۳. جستجوی موازی و سریع در تمام مسیرهای احتمالی فایربیس با تایم‌اوت ۲.۵ ثانیه‌ای (هرگز جام نمی‌کند)
+    const controller = new AbortController();
+    const abortT = setTimeout(() => controller.abort(), 3000);
+
+    try{
+      let candidateKeys = [];
+      if(rawId.startsWith('grp_')){
+        candidateKeys = [rawId];
+      } else {
+        const savedRk = localStorage.getItem('nava_rk_' + me + '_' + trg);
+        candidateKeys = Array.from(new Set([savedRk, [me, trg].sort().join('_'), me + '_' + trg, trg + '_' + me].filter(Boolean)));
+      }
+
+      const fetches = candidateKeys.flatMap(k => [
+        fetch(`${DB}/chats/${k}.json`, { signal: controller.signal }).then(r => r.json()).then(d => ({ k, d })).catch(()=>null),
+        fetch(`${DB}/groups/${k}/msgs.json`, { signal: controller.signal }).then(r => r.json()).then(d => ({ k, d })).catch(()=>null)
+      ]);
+
+      const results = await Promise.all(fetches);
+      clearTimeout(abortT);
+
+      let foundMsgs = [];
+      let activeKey = candidateKeys[0];
+
+      for(const res of results){
+        if(res && res.d && typeof res.d === 'object'){
+          const vals = Object.values(res.d).filter(m => m && (m.txt || m.img || m.aud));
+          if(vals.length > foundMsgs.length){
+            foundMsgs = vals;
+            activeKey = res.k;
+          }
+        }
+      }
+
+      window.curRoomKey = activeKey;
+      if(!rawId.startsWith('grp_')) localStorage.setItem('nava_rk_' + me + '_' + trg, activeKey);
+
+      if(foundMsgs.length > 0){
+        const html = foundMsgs.sort((a,b) => (a.t||0) - (b.t||0)).map(m => {
+          const isMine = norm(m.from || '') === me;
+          const timeTxt = m.t ? new Date(m.t).toLocaleTimeString('fa-IR', {hour:'2-digit', minute:'2-digit'}) : '';
+          return `<div style="align-self:${isMine ? 'flex-start' : 'flex-end'};background:${isMine ? 'rgba(0,245,228,0.16)' : 'rgba(255,255,255,0.08)'};border:1px solid ${isMine ? 'rgba(0,245,228,0.3)' : 'rgba(255,255,255,0.1)'};padding:9px 13px;border-radius:16px;max-width:82%;margin:4px 0;font-size:13px;line-height:1.6">
+            ${(!isMine && rawId.startsWith('grp_')) ? `<div style="font-size:10px;color:#00f5e4;margin-bottom:2px">${m.fromName || m.from}</div>` : ''}
+            ${m.img ? `<img src="${m.img}" style="max-width:100%;border-radius:10px;margin-bottom:4px;display:block">` : ''}
+            ${m.aud ? `<audio src="${m.aud}" controls style="max-width:210px;height:36px"></audio>` : ''}
+            <div>${m.txt || ''}</div>
+            <div style="font-size:10px;color:var(--mt);text-align:left;margin-top:3px">${timeTxt}</div>
+          </div>`;
+        }).join('');
+        box.innerHTML = html;
+        box.scrollTop = box.scrollHeight;
+        try{ localStorage.setItem(cacheKey, html); }catch(e){}
+      } else if(!box.innerHTML.trim()){
+        box.innerHTML = `<div style="text-align:center;color:var(--mt);font-size:12px;margin-top:30px">💬 گفتگوی امن با <b>${label}</b> آماده است؛ اولین پیام را بنویسید.</div>`;
+      }
+    }catch(e){
+      clearTimeout(abortT);
+      if(!box.innerHTML.trim()){
+        box.innerHTML = `<div style="text-align:center;color:var(--mt);font-size:12px;margin-top:30px">💬 آماده ارسال پیام به <b>${label}</b></div>`;
+      }
+    }
+  };
+})();
+</script>
 
 </body>
 </html>
