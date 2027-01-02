@@ -7092,6 +7092,52 @@ button, .cnt-item, .st-item, .nav-btn, input, [onclick] {
   }, 800);
 })();
 </script>
+<script>
+(function(){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  const norm = window.normId || (r => String(r||'').trim().toLowerCase().replace(/^0+/,''));
+  const me = norm(localStorage.getItem('nava_id') || '');
+  const meAlt = me.startsWith('0') ? me.replace(/^0+/, '') : ('0' + me);
+
+  // ۱. ارسال سیگنال قطع تماس هم‌زمان به هر دو فرمت شماره طرف مقابل (با صفر و بدون صفر)
+  const _origEnd = window.endCall;
+  window.endCall = async function(notify){
+    const peer = norm(window.navaCallState?.peer || window.curPeer || '');
+    if(notify && peer){
+      const pAlt = peer.startsWith('0') ? peer.replace(/^0+/, '') : ('0' + peer);
+      const targets = Array.from(new Set([peer, pAlt].filter(Boolean)));
+      targets.forEach(t => {
+        fetch(`${DB}/calls/${t}.json`, { method: 'PUT', body: JSON.stringify({ hangup: true, t: Date.now() }) }).catch(()=>{});
+        setTimeout(() => fetch(`${DB}/calls/${t}.json`, { method: 'DELETE' }).catch(()=>{}), 2000);
+      });
+    }
+    if(me) fetch(`${DB}/calls/${me}.json`, { method: 'DELETE' }).catch(()=>{});
+    if(meAlt && meAlt !== me) fetch(`${DB}/calls/${meAlt}.json`, { method: 'DELETE' }).catch(()=>{});
+    if(typeof _origEnd === 'function') return _origEnd.call(this, false);
+  };
+
+  // ۲. پایش مداوم سیگنال قطع/رد تماس روی گره خودمان (چه در حال زنگ خوردن و چه در حین مکالمه)
+  setInterval(async () => {
+    const inCall = document.getElementById('callUI')?.style.display === 'block';
+    const inRing = document.getElementById('incUI')?.style.display === 'flex';
+    if((!inCall && !inRing) || !me) return;
+
+    const paths = Array.from(new Set([me, meAlt].filter(Boolean)));
+    for(const p of paths){
+      try{
+        const node = await (await fetch(`${DB}/calls/${p}.json`)).json();
+        if(node && node.hangup === true){
+          const stTxt = document.getElementById('callStTxt');
+          if(stTxt && inCall) stTxt.textContent = '📵 تماس پایان یافت / رد شد';
+          await fetch(`${DB}/calls/${p}.json`, { method: 'DELETE' }).catch(()=>{});
+          setTimeout(() => window.endCall(false), 500);
+          break;
+        }
+      }catch(e){}
+    }
+  }, 750);
+})();
+</script>
 
 </body>
 </html>
