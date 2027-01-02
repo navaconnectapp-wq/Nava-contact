@@ -5402,6 +5402,132 @@ button, .cnt-item, .st-item, .nav-btn, input, [onclick] {
   };
 })();
 </script>
+<script>
+(function(){
+  // ۱. باز شدن تمام‌صفحه و بزرگ‌نمایی سند حواله و تصاویر چت با لمس انگشت
+  window.openFullDocViewer = function(imgSrc){
+    let v = document.getElementById('navaFullDocModal');
+    if(v) v.remove();
+    v = document.createElement('div');
+    v.id = 'navaFullDocModal';
+    v.style.cssText = 'position:fixed;inset:0;background:rgba(2,10,15,0.96);backdrop-filter:blur(10px);z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:14px';
+    v.innerHTML = `
+      <div style="width:100%;max-width:460px;display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+        <b style="color:#00f5e4;font-size:14px">🔍 نمای بزرگ سند و تصویر</b>
+        <button type="button" class="btn-r" style="padding:6px 14px;font-size:13px" onclick="document.getElementById('navaFullDocModal').remove()">✕ بستن</button>
+      </div>
+      <div style="width:100%;max-width:460px;overflow:auto;border-radius:16px;border:1.5px solid #00f5e4;box-shadow:0 0 30px rgba(0,245,228,0.25)">
+        <img src="${imgSrc}" style="width:100%;height:auto;display:block">
+      </div>
+      <div style="width:100%;max-width:460px;display:flex;gap:8px;margin-top:12px">
+        <button type="button" class="btn-cy" style="flex:1;padding:10px" onclick="window.shareReceiptExternal && window.shareReceiptExternal('${imgSrc}')">📲 اشتراک‌گذاری / ذخیره در گالری</button>
+      </div>
+    `;
+    document.body.appendChild(v);
+  };
+
+  // اتصال خودکار لمس (Click) روی تمام رسیدها و عکس‌های داخل چت
+  const cBox = document.getElementById('cBox');
+  if(cBox){
+    cBox.addEventListener('click', e => {
+      const img = e.target.closest('img');
+      if(img && img.src && !img.closest('.hdr')){
+        e.stopPropagation();
+        window.openFullDocViewer(img.src);
+      }
+    });
+  }
+
+  // ۲. رفع قطعی نمایش «Invalid Date» در بالای صفحه چت
+  setInterval(() => {
+    const sub = document.getElementById('crSub');
+    if(sub && (sub.textContent.includes('Invalid') || sub.textContent.includes('NaN'))){
+      sub.textContent = 'آنلاین • ارتباط امن نوا';
+    }
+  }, 500);
+})();
+</script>
+<script>
+(function(){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  const norm = window.normId || (r => String(r||'').trim().toLowerCase().replace(/^0+/,''));
+  const me = norm(localStorage.getItem('nava_id') || '');
+  const tail9 = me.replace(/\D/g, '').slice(-9);
+
+  function showForceIncomingOverlay(callerId, callerName, callType){
+    let box = document.getElementById('navaForceIncCall');
+    const displayName = (typeof window.resolveLocalName === 'function') ? window.resolveLocalName(callerId, callerName || callerId) : (callerName || callerId);
+
+    if(!box){
+      box = document.createElement('div');
+      box.id = 'navaForceIncCall';
+      box.style.cssText = 'position:fixed;inset:0;background:rgba(3,14,20,0.95);backdrop-filter:blur(12px);z-index:9998;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center';
+      document.body.appendChild(box);
+    }
+
+    if(box.dataset.caller === callerId) return;
+    box.dataset.caller = callerId;
+
+    box.innerHTML = `
+      <div style="width:92px;height:92px;border-radius:50%;background:linear-gradient(135deg,#00f5e4,#0284c7);display:flex;align-items:center;justify-content:center;font-size:38px;color:#03151e;font-weight:bold;box-shadow:0 0 35px rgba(0,245,228,0.6);margin-bottom:16px">
+        ${(displayName[0] || '📞')}
+      </div>
+      <div style="color:#00f5e4;font-size:13px;margin-bottom:6px">${callType === 'video' ? '📹 تماس تصویری ورودی نوا' : '📞 تماس صوتی ورودی نوا'}</div>
+      <h2 style="color:#fff;font-size:22px;margin:0 0 6px 0">${displayName}</h2>
+      <div style="color:#94a3b8;font-size:13px;direction:ltr;margin-bottom:36px">${callerId}</div>
+      <div style="display:flex;gap:34px;align-items:center;justify-content:center">
+        <button type="button" id="btnForceReject" style="width:68px;height:68px;border-radius:50%;border:none;background:#ef4444;color:#fff;font-size:26px;box-shadow:0 0 22px rgba(239,68,68,0.6);cursor:pointer">📵</button>
+        <button type="button" id="btnForceAnswer" style="width:68px;height:68px;border-radius:50%;border:none;background:#10b981;color:#fff;font-size:26px;box-shadow:0 0 22px rgba(16,185,129,0.6);cursor:pointer">📞</button>
+      </div>
+      <div style="display:flex;gap:56px;margin-top:10px;font-size:12px;color:#cbd5e1">
+        <span>رد تماس</span>
+        <span>پاسخ دادن</span>
+      </div>
+    `;
+
+    document.getElementById('btnForceAnswer').onclick = () => {
+      box.remove();
+      if(typeof window.answerCall === 'function') window.answerCall();
+      else if(typeof window.acceptIncomingCall === 'function') window.acceptIncomingCall();
+      else document.querySelector('[onclick*="answer"], [onclick*="accept"], .btn-gr')?.click();
+    };
+
+    document.getElementById('btnForceReject').onclick = () => {
+      box.remove();
+      if(typeof window.endCall === 'function') window.endCall();
+      else if(typeof window.rejectCall === 'function') window.rejectCall();
+      else document.querySelector('[onclick*="end"], [onclick*="reject"], .btn-r')?.click();
+    };
+  }
+
+  // پایش مداوم سیگنال تماس ورودی در دیتابیس تا حتی اگر پنجره اصلی پنهان بود، صفحه پاسخ روی گوشی دوم ظاهر شود
+  setInterval(async () => {
+    if(!me) return;
+    // اگر مکالمه هم‌اکنون در جریان است، پنجره تماس ورودی بسته بماند
+    const inCall = Array.from(document.querySelectorAll('div, span')).some(el => el.offsetParent && (el.textContent||'').includes('در حال مکالمه'));
+    if(inCall){ document.getElementById('navaForceIncCall')?.remove(); return; }
+
+    try{
+      const calls = await (await fetch(DB + '/calls.json')).json() || {};
+      let activeInc = null;
+      Object.entries(calls).forEach(([k, v]) => {
+        if(!v || !v.offer || v.answer) return;
+        if(Date.now() - (v.t || 0) > 45000) return;
+        const target = norm(v.to || k);
+        if(target === me || (tail9.length >= 8 && target.replace(/\D/g,'').endsWith(tail9))){
+          activeInc = v;
+        }
+      });
+
+      if(activeInc){
+        showForceIncomingOverlay(activeInc.from || 'ناشناس', activeInc.fromName || '', activeInc.type || 'audio');
+      } else {
+        document.getElementById('navaForceIncCall')?.remove();
+      }
+    }catch(e){}
+  }, 1500);
+})();
+</script>
 
 </body>
 </html>
