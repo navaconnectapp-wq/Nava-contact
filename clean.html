@@ -8117,6 +8117,27 @@ button, .cnt-item, .st-item, .nav-btn, input, [onclick] {
   };
 })();
 </script>
+<script>
+(function(){
+  // تنظیم هوشمند و خودکار کیفیت تماس تصویری و صوتی بر اساس سرعت اینترنت (اروپا HD / اینترنت ضعیف فشرده)
+  const origGetMedia = navigator.mediaDevices?.getUserMedia?.bind(navigator.mediaDevices);
+  if(origGetMedia){
+    navigator.mediaDevices.getUserMedia = async function(constraints){
+      const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+      const netType = conn?.effectiveType || '4g';
+      const downlink = conn?.downlink || 10; // مگابیت بر ثانیه
+
+      if(constraints && constraints.video){
+        const isStrongNet = (netType === '4g' && downlink >= 2.5);
+        constraints.video = isStrongNet
+          ? { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } } // کیفیت HD شفاف برای اروپا و اینترنت قوی
+          : { width: { ideal: 360 }, height: { ideal: 240 }, frameRate: { ideal: 15 } }; // حالت فوق‌سبک برای اینترنت ضعیف
+      }
+      return origGetMedia(constraints);
+    };
+  }
+})();
+</script>
 
 </body>
 </html>
