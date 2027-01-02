@@ -7238,6 +7238,71 @@ button, .cnt-item, .st-item, .nav-btn, input, [onclick] {
   };
 })();
 </script>
+<script>
+(function(){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  const norm = window.normId || (r => String(r||'').trim().toLowerCase().replace(/^0+/,''));
+  const me = norm(localStorage.getItem('nava_id') || '');
+  const meTail9 = me.replace(/\D/g, '').slice(-9);
+
+  // ۱. به‌روزرسانی بی‌صدا و بدون چشمک داخل اتاق چت (برای تیک دوم ✓✓ و دریافت پیام فوری)
+  setInterval(async () => {
+    const room = document.getElementById('chatRoom');
+    if(!room || room.style.display !== 'flex' || !window.curPeer) return;
+    if(typeof window.loadChat === 'function') window.loadChat();
+  }, 2200);
+
+  // ۲. بررسی پیام‌های جدید در صفحه اول و روشن کردن نشانگر سبز بدون چشمک زدن لیست
+  let lastUnreadSig = '';
+  setInterval(async () => {
+    const roomOpen = document.getElementById('chatRoom')?.style.display === 'flex';
+    if(roomOpen || !me) return;
+
+    try{
+      const all = await (await fetch(`${DB}/chats.json?shallow=true`)).json() || {};
+      const myRooms = Object.keys(all).filter(k => {
+        const parts = k.split('_');
+        return parts.some(p => norm(p) === me || (meTail9.length >= 8 && norm(p).endsWith(meTail9)));
+      });
+
+      const counts = {};
+      for(const rk of myRooms){
+        const msgs = await (await fetch(`${DB}/chats/${rk}.json?orderBy="$key"&limitToLast=8`)).json();
+        if(!msgs) continue;
+        Object.values(msgs).forEach(m => {
+          const sender = norm(m?.from || '');
+          const sTail9 = sender.replace(/\D/g, '').slice(-9);
+          const isFromMe = (sender === me || (meTail9.length >= 8 && sTail9 === meTail9));
+          if(m && sender && !isFromMe && m.seen !== true){
+            const key9 = sTail9.length >= 8 ? sTail9 : sender;
+            counts[key9] = (counts[key9] || 0) + 1;
+          }
+        });
+      }
+
+      const sig = JSON.stringify(counts);
+      if(sig === lastUnreadSig) return;
+      lastUnreadSig = sig;
+
+      let list = []; try{ list = JSON.parse(localStorage.getItem('n_cnts') || '[]'); }catch(e){}
+      document.querySelectorAll('#chatList .cnt-item').forEach((row, idx) => {
+        const c = list[idx];
+        if(!c) return;
+        const cTail9 = norm(c.num).replace(/\D/g, '').slice(-9);
+        const cnt = counts[cTail9] || counts[norm(c.num)] || 0;
+        const iconSpan = row.querySelector('span');
+        if(cnt > 0){
+          row.style.borderColor = '#10b981';
+          if(iconSpan) iconSpan.outerHTML = `<span style="background:#10b981;color:#03151e;min-width:24px;height:24px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:bold;padding:0 6px">${cnt}</span>`;
+        } else {
+          row.style.borderColor = 'rgba(0, 245, 228, 0.38)';
+          if(iconSpan && /^\d+$/.test(iconSpan.textContent.trim())) iconSpan.outerHTML = '<span style="color:var(--cy)">💬</span>';
+        }
+      });
+    }catch(e){}
+  }, 3000);
+})();
+</script>
 
 </body>
 </html>
