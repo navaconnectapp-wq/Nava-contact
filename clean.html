@@ -6934,6 +6934,164 @@ button, .cnt-item, .st-item, .nav-btn, input, [onclick] {
   }catch(e){}
 })();
 </script>
+<script>
+(function(){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  const norm = window.normId || (r => String(r||'').trim().toLowerCase().replace(/^0+/,''));
+  const me = norm(localStorage.getItem('nava_id') || '');
+
+  // ۱. پاکسازی تمام تایمرهای تکراری که باعث چشمک‌زدن پیام‌ها و تغییر اسم فارسی/انگلیسی می‌شدند
+  const maxId = window.setInterval(() => {}, 999999);
+  for(let i = 1; i <= maxId; i++){ window.clearInterval(i); }
+
+  // ۲. رندر ثابت و بدون چشمک لیست چت‌ها
+  let lastChatHash = '';
+  window.renderContacts = function(){
+    const q = (document.getElementById('searchInp')?.value || '').trim().toLowerCase();
+    const box = document.getElementById('chatList');
+    if(!box) return;
+    let list = []; try{ list = JSON.parse(localStorage.getItem('n_cnts') || '[]'); }catch(e){}
+    const clean = [], seen = new Set();
+    list.forEach(c => {
+      if(!c || !c.num || c.num === 'nava_bot') return;
+      const k = norm(c.num);
+      if(seen.has(k)) return;
+      seen.add(k); clean.push(c);
+    });
+    const filtered = clean.filter(c => !q || (c.name||'').toLowerCase().includes(q) || (c.num||'').includes(q));
+    const hash = filtered.map(c => c.num + ':' + c.name + ':' + (c.lastTxt||'')).join('|');
+    if(hash === lastChatHash && box.children.length > 0) return;
+    lastChatHash = hash;
+
+    box.innerHTML = filtered.length ? '' : '<div class="card" style="text-align:center;color:var(--mt)">مخاطبی ثبت نشده؛ با دکمه <b>＋</b> اضافه کنید.</div>';
+    filtered.forEach(c => {
+      const d = document.createElement('div');
+      d.className = 'cnt-item';
+      d.innerHTML = `<div class="wa-av">${(c.name||'?')[0]}</div>
+        <div style="flex:1;overflow:hidden"><b>${c.name}</b>
+        <div style="font-size:12px;color:var(--mt);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${c.lastTxt || c.num}</div></div>
+        <span style="color:var(--cy)">💬</span>`;
+      d.onclick = () => window.openGlassChatRoom?.(c.num, c.name);
+      box.appendChild(d);
+    });
+  };
+  window.renderContacts();
+
+  // ۳. قطع و رد تماس فوری با اولین لمس + پاکسازی سرور برای تماس‌های پیاپی (سوم و چهارم)
+  window._ignoreCallsUntil = 0;
+  window.endCall = async function(notify){
+    window._ignoreCallsUntil = Date.now() + 4000;
+    window.navaRing?.('stop');
+    document.getElementById('callUI').style.display = 'none';
+    document.getElementById('incUI').style.display = 'none';
+    document.getElementById('navaCallMiniPill')?.remove();
+
+    const st = window.navaCallState || {};
+    clearTimeout(st.cut30);
+    if(st.wake){ try{ st.wake.release(); }catch(e){} st.wake = null; }
+    if(st.stream){ st.stream.getTracks().forEach(t => t.stop()); st.stream = null; }
+    if(st.pc){ try{ st.pc.close(); }catch(e){} st.pc = null; }
+
+    const peer = norm(st.peer || window.curPeer || '');
+    st.peer = '';
+    if(me) fetch(`${DB}/calls/${me}.json`, { method: 'DELETE' }).catch(()=>{});
+    if(notify && peer){
+      await fetch(`${DB}/calls/${peer}.json`, { method: 'PUT', body: JSON.stringify({ hangup: true, t: Date.now() }) }).catch(()=>{});
+      setTimeout(() => fetch(`${DB}/calls/${peer}.json`, { method: 'DELETE' }).catch(()=>{}), 1500);
+    }
+  };
+  window.rejectCall = function(){ window.endCall(true); };
+
+  const _origStart = window.startCall;
+  window.startCall = async function(isVid){
+    window._ignoreCallsUntil = 0;
+    window._callDialStamp = Date.now();
+    const trg = norm(document.getElementById('trgId')?.value || window.curPeer || '');
+    if(me) await fetch(`${DB}/calls/${me}.json`, { method: 'DELETE' }).catch(()=>{});
+    if(trg) await fetch(`${DB}/calls/${trg}.json`, { method: 'DELETE' }).catch(()=>{});
+    if(typeof _origStart === 'function') return _origStart.apply(this, arguments);
+  };
+})();
+</script>
+<script>
+(function(){
+  const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
+  const norm = window.normId || (r => String(r||'').trim().toLowerCase().replace(/^0+/,''));
+  const me = norm(localStorage.getItem('nava_id') || '');
+  let talkStart = 0, lastIncOfferTs = 0, outDialStart = 0;
+  const fmt = s => String(Math.floor(s/60)).padStart(2,'0') + ':' + String(s%60).padStart(2,'0');
+
+  setInterval(async () => {
+    if(!me) return;
+    const callUI = document.getElementById('callUI');
+    const stTxt = document.getElementById('callStTxt');
+    const incUI = document.getElementById('incUI');
+
+    // الف) مدیریت صفحه تماس خروجی و ۳ مرحله وضعیت + تایمر مکالمه
+    if(callUI && callUI.style.display === 'block' && stTxt){
+      if(!outDialStart) outDialStart = Date.now();
+      const peer = norm(window.navaCallState?.peer || window.curPeer || '');
+      const pName = window.resolveLocalName ? window.resolveLocalName(peer, peer) : peer;
+      const pc = window.navaCallState?.pc;
+      const connected = Boolean(pc && (pc.iceConnectionState === 'connected' || pc.connectionState === 'connected' || pc.currentRemoteDescription));
+
+      if(connected){
+        window.navaRing?.('stop');
+        if(!talkStart) talkStart = Date.now();
+        const talkSec = Math.floor((Date.now() - talkStart) / 1000);
+        stTxt.textContent = `🟢 در حال مکالمه با ${pName} • ${fmt(talkSec)}`;
+        return;
+      }
+
+      talkStart = 0;
+      const cNode = await fetch(`${DB}/calls/${peer}.json`).then(r => r.json()).catch(()=>null);
+      if(cNode && cNode.hangup === true){
+        window.navaRing?.('stop');
+        stTxt.textContent = '📵 تماس توسط مخاطب رد شد';
+        setTimeout(() => window.endCall(false), 800);
+        return;
+      }
+
+      // مرحله ۱: تا ۱.۸ ثانیه «📡 در حال تماس...» | مرحله ۲: پس از ثبت درخواست در سرور «🔔 در حال زنگ خوردن • نام مخاطب»
+      const offerSent = Boolean(cNode && cNode.offer) || (Date.now() - outDialStart > 1800);
+      stTxt.textContent = offerSent ? `🔔 در حال زنگ خوردن • ${pName}` : `📡 در حال تماس با ${pName}...`;
+      return;
+    }
+
+    outDialStart = 0;
+    talkStart = 0;
+    if(Date.now() < (window._ignoreCallsUntil || 0)) return;
+
+    // ب) پایش تماس ورودی (یک‌بار، بدون تغییر اسم و هماهنگ با اعلان پس‌زمینه)
+    try{
+      const c = await (await fetch(`${DB}/calls/${me}.json`)).json();
+      if(!c || c.hangup === true || !c.offer || !c.offer.sdp || (Date.now() - (c.offer.t || 0) > 35000)){
+        if(incUI && incUI.style.display === 'flex'){
+          incUI.style.display = 'none';
+          window.navaRing?.('stop');
+        }
+        return;
+      }
+
+      if(c.offer.t !== lastIncOfferTs){
+        lastIncOfferTs = c.offer.t;
+        window.navaCallState.peer = norm(c.offer.from);
+        const callerLabel = window.resolveLocalName ? window.resolveLocalName(c.offer.from, c.offer.fromName || c.offer.from) : (c.offer.fromName || c.offer.from);
+        document.getElementById('incFrom').textContent = callerLabel + (c.offer.vid ? ' (تصویری)' : ' (صوتی)');
+        document.getElementById('incTopic').textContent = c.offer.topic ? ('🏷️ موضوع: ' + c.offer.topic) : '';
+        incUI.style.display = 'flex';
+        window.navaRing?.(true);
+
+        if(document.hidden && Notification.permission === 'granted'){
+          navigator.serviceWorker?.getRegistration().then(reg => {
+            reg?.showNotification('📞 تماس ورودی نوا', { body: callerLabel, icon: '52989.png', tag: 'nava-call', requireInteraction: true });
+          }).catch(()=>{});
+        }
+      }
+    }catch(e){}
+  }, 800);
+})();
+</script>
 
 </body>
 </html>
