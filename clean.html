@@ -7303,101 +7303,82 @@ button, .cnt-item, .st-item, .nav-btn, input, [onclick] {
   }, 3000);
 })();
 </script>
-<script>
+  <script>
 (function(){
   const DB = 'https://nava-7e52d-default-rtdb.' + 'firebaseio.com';
   const norm = window.normId || (r => String(r||'').trim().toLowerCase().replace(/^0+/,''));
   const me = norm(localStorage.getItem('nava_id') || '');
   const myName = localStorage.getItem('nava_name') || 'کاربر نوا';
 
-  // ۱. شکار و نابود کردن مستقیم تمام شیءهای Audio (حتی مخفی‌ها) تا پلیر صفحه قفل محو شود
-  const createdAudios = [];
-  const OrigAudio = window.Audio;
-  window.Audio = function(...args){
-    const a = new OrigAudio(...args);
-    createdAudios.push(a);
-    return a;
+  // ۱. توقف قطعی هر فایل صوتی WAV و پاکسازی کامل پلیر صفحه قفل
+  HTMLAudioElement.prototype.play = function(){
+    if(!this.controls){ try{ this.pause(); this.src = ''; }catch(e){} return Promise.resolve(); }
+    return Object.getPrototypeOf(this).play.apply(this, arguments);
   };
-  window.Audio.prototype = OrigAudio.prototype;
+  if('mediaSession' in navigator){ try{ navigator.mediaSession.metadata = null; navigator.mediaSession.playbackState = 'none'; }catch(e){} }
 
-  function killAllRingAudio(){
-    createdAudios.forEach(a => {
-      try{ a.pause(); a.src = ''; a.removeAttribute('src'); a.load(); }catch(e){}
-    });
-    document.querySelectorAll('audio').forEach(a => {
-      if(!a.controls){ try{ a.pause(); a.src = ''; a.load(); }catch(e){} }
-    });
-    if('mediaSession' in navigator){
-      try{ navigator.mediaSession.metadata = null; navigator.mediaSession.playbackState = 'none'; }catch(e){}
-    }
+  // ۲. موتور زنگ تمیز با پالس صوتی کوتاه (بدون ایجاد پلیر در صفحه قفل و با قطع فوری در مکالمه)
+  let beepCtx = null, ringInterval = null, activeMode = '';
+  function pulseTone(f1, f2, ms){
+    try{
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if(!AC) return;
+      if(!beepCtx || beepCtx.state === 'closed') beepCtx = new AC();
+      if(beepCtx.state === 'suspended') beepCtx.resume();
+      const now = beepCtx.currentTime, g = beepCtx.createGain();
+      g.gain.setValueAtTime(0.3, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + ms/1000);
+      g.connect(beepCtx.destination);
+      [f1, f2].forEach(f => {
+        const o = beepCtx.createOscillator(); o.frequency.value = f; o.connect(g);
+        Object.getPrototypeOf(o).start.call(o, now); o.stop(now + ms/1000);
+      });
+    }catch(e){}
   }
 
-  const _origRing = window.navaRing;
-  window.navaRing = function(inc){
-    if(inc === 'stop'){ killAllRingAudio(); return; }
-    if(typeof _origRing === 'function') _origRing(inc);
+  window.navaRing = function(mode){
+    clearInterval(ringInterval); ringInterval = null; activeMode = '';
+    if(mode === 'stop' || !mode) return;
+    if((document.getElementById('callStTxt')?.textContent || '').includes('در حال مکالمه')) return;
+
+    activeMode = mode === true ? 'in' : 'out';
+    if(activeMode === 'out'){
+      pulseTone(425, 440, 1100);
+      ringInterval = setInterval(() => {
+        if((document.getElementById('callStTxt')?.textContent || '').includes('در حال مکالمه')){ window.navaRing('stop'); return; }
+        pulseTone(425, 440, 1100);
+      }, 3000);
+    } else {
+      const dbl = () => {
+        if(document.getElementById('incUI')?.style.display !== 'flex'){ window.navaRing('stop'); return; }
+        pulseTone(580, 760, 420);
+        setTimeout(() => { if(activeMode === 'in') pulseTone(580, 760, 420); }, 520);
+      };
+      dbl(); ringInterval = setInterval(dbl, 2400);
+    }
   };
 
-  // ۲. ثبت خودکار «تماس بی‌پاسخ» در چت هنگامی که تماس قبل از وصل شدن قطع یا رد شود
+  // ۳. ثبت تماس بی‌پاسخ در چت هنگام قطع کردن قبل از وصل شدن مکالمه
   const _origEnd = window.endCall;
   window.endCall = async function(notify){
-    killAllRingAudio();
+    window.navaRing('stop');
     const st = window.navaCallState || {};
     const peer = norm(st.peer || window.curPeer || '');
     const stTxt = document.getElementById('callStTxt')?.textContent || '';
-    const wasUnanswered = Boolean(notify && peer && !stTxt.includes('در حال مکالمه'));
-
-    if(wasUnanswered && me){
+    if(notify && peer && !stTxt.includes('در حال مکالمه') && me){
       const isVid = Boolean(document.getElementById('locVid')?.srcObject?.getVideoTracks()?.length);
-      const missTxt = isVid ? '📵 تماس تصویری بی‌پاسخ' : '📵 تماس صوتی بی‌پاسخ';
       const rk = localStorage.getItem('nava_rk_' + me + '_' + peer) || [me, peer].sort().join('_');
       fetch(`${DB}/chats/${rk}.json`, {
         method: 'POST',
-        body: JSON.stringify({ from: me, fromName: myName, to: peer, txt: missTxt, t: Date.now(), seen: false })
+        body: JSON.stringify({ from: me, fromName: myName, to: peer, txt: isVid ? '📵 تماس تصویری بی‌پاسخ' : '📵 تماس صوتی بی‌پاسخ', t: Date.now(), seen: false })
       }).catch(()=>{});
       if(typeof window.loadChat === 'function') setTimeout(() => window.loadChat(), 400);
     }
-
     if(typeof _origEnd === 'function') return _origEnd.call(this, notify);
   };
 })();
 </script>
-<script>
-(function(){
-  // ۱. قفل کردن کامل پلیر موسیقی صفحه قفل و قطع صددرصدی زنگ هنگام وصل شدن یا قطع شدن مکالمه
-  const origAudioPlay = HTMLAudioElement.prototype.play;
-  HTMLAudioElement.prototype.play = function(){
-    const stTxt = document.getElementById('callStTxt')?.textContent || '';
-    const isTalking = stTxt.includes('در حال مکالمه');
-    const isVoiceMsg = Boolean(this.controls); // فقط پیام‌های صوتی داخل چت مجاز به پخش هستند
 
-    if(!isVoiceMsg && (isTalking || document.getElementById('callUI')?.style.display !== 'block' && document.getElementById('incUI')?.style.display !== 'flex')){
-      try{ this.pause(); this.currentTime = 0; }catch(e){}
-      return Promise.resolve();
-    }
-    return origAudioPlay.apply(this, arguments);
-  };
-
-  // ۲. پایش مداوم: به محض وصل شدن مکالمه یا بسته شدن صفحه تماس، تمام صداهای زنگ و پلیر صفحه قفل نابود شوند
-  setInterval(() => {
-    const stTxt = document.getElementById('callStTxt')?.textContent || '';
-    const callOpen = document.getElementById('callUI')?.style.display === 'block';
-    const incOpen = document.getElementById('incUI')?.style.display === 'flex';
-    const isTalking = stTxt.includes('در حال مکالمه');
-
-    if(isTalking || (!callOpen && !incOpen)){
-      document.querySelectorAll('audio').forEach(a => {
-        if(!a.controls){
-          try{ a.pause(); a.src = ''; a.removeAttribute('src'); a.load(); }catch(e){}
-        }
-      });
-      if('mediaSession' in navigator){
-        try{ navigator.mediaSession.metadata = null; navigator.mediaSession.playbackState = 'none'; }catch(e){}
-      }
-    }
-  }, 300);
-})();
-</script>
 
 </body>
 </html>
